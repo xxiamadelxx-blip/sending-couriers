@@ -51,7 +51,9 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          MUTATION_LINES="$(python3 tools/quality/mutation_lines.py web/core.mjs calculateScenario)"
+          SCENARIO_LINES="$(python3 tools/quality/mutation_lines.py web/core.mjs calculateScenario)"
+          RANGE_BASE_LINES="$(python3 tools/quality/mutation_lines.py web/core.mjs financialRangeHourlyBase)"
+          MUTATION_LINES="$(printf '%s,%s' "$SCENARIO_LINES" "$RANGE_BASE_LINES")"
           tools/quality/mutator/mutator --no-coverage --lines "$MUTATION_LINES" --test-command "node --test tests/forecast-finance-mutation.test.mjs" --max-workers 3 web/core.mjs | tee "$RUNNER_TEMP/core-mutation-report.txt"
       - name: Enforce financial projection mutation threshold
         run: |

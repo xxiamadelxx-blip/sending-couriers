@@ -107,6 +107,23 @@ test('incomplete past fact remains unknown instead of becoming zero',()=>{
   assert.equal(result.rows[0].accountedMin,null);
 });
 
+
+test('financial range groups accounted minutes at each effective hourly rate',()=>{
+  let state=stateWithTerms();
+  state=setPaymentTerms(state,{
+    effectivePeriodStart:'2026-10-23',hourlyRate:500,basePace:1.8,premiumPace:2.8,
+    paceBonusPercent:5,cycleBonusPercent:5,minimumHours:80,criticalPace:1.8
+  });
+  const rangeStart='2026-10-22';
+  for(let i=0;i<7;i++) state.forecast=saveDay(state.forecast,{
+    date:addDays(rangeStart,i),orders:30,ordersConfirmed:true,completed:true,
+    workConfirmed:true,workingMin:540,precision:'total',appAccountedMin:840,accountedConfirmed:true
+  });
+  const result=forecastFinances(state,rangeStart,{},'2026-10-29').weekFinancial;
+  assert.equal(result.hours,98);
+  assert.equal(result.hourlyBase,47040);
+});
+
 test('financial week follows the selected start while payout totals use the anchored fortnight',()=>{
   const state=stateWithTerms(),periodStart=start;
   for(let i=0;i<14;i++) state.forecast=saveDay(state.forecast,{

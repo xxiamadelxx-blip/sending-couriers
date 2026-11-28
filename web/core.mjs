@@ -370,10 +370,9 @@ function resolveFinancialDay(state, date, clockDate, plannedDay) {
   };
 }
 
-function calculateFinancialRange(state, from, count, clockDate, plannedDay) {
+function collectFinancialRangeRows(state,from,count,clockDate,plannedDay) {
   let orders = 0, hours = 0, complete = true, hasPrediction = false;
   const rows = [];
-
   for (let i = 0; i < count; i++) {
     const date = addDays(from, i);
     const resolved = resolveFinancialDay(state, date, clockDate, plannedDay);
@@ -383,7 +382,52 @@ function calculateFinancialRange(state, from, count, clockDate, plannedDay) {
     hours += (resolved.row.accountedMin ?? 0) / 60;
     rows.push(resolved.row);
   }
+  return {orders,hours,complete,hasPrediction,rows};
+}
 
+function financialRangeHourlyBase(state,rows,complete) {
+  const byRate = new Map();
+  for (const row of rows) {
+    if (row.accountedMin == null) continue;
+    const rate = paymentTermsFor(state, row.date).hourlyRate;
+    byRate.set(rate, (byRate.get(rate) ?? 0) + row.accountedMin);
+  }
+  return complete
+    ? [...byRate].reduce((sum, [rate, minutes]) =>
+      sum + Math.round(baseForHours(Math.round(minutes / 60 * 100), rate) * 100), 0) / 100
+    : null;
+}
+
+function financialRangeResult(scenario,base,terms) {
+  return {
+    ...scenario,
+    hourlyBase: base,
+    pacePremium: scenario.pacePremium == null
+      ? null
+      : scenario.pacePremium === 0 ? 0 : percentage(base, terms.paceBonusPercent)
+  };
+}
+
+function financialRangeOrderBounds(rows) {
+  const lowerOrders = rows.every(row => row.lower != null)
+    ? rows.reduce((sum, row) => sum + row.lower, 0)
+    : null;
+  const upperOrders = rows.every(row => row.upper != null)
+    ? rows.reduce((sum, row) => sum + row.upper, 0)
+    : null;
+  return {lowerOrders,upperOrders};
+}
+
+function financialRangeRisk(complete,hours,minimumHours,result,hasPrediction,lowerOrders) {
+  if (!complete) return 'unknown';
+  if (hours < minimumHours || result.missingNorm > 0) return 'high';
+  if (hasPrediction && lowerOrders < result.normOrders) return 'medium';
+  return hasPrediction ? 'conditional' : 'met';
+}
+
+function calculateFinancialRange(state, from, count, clockDate, plannedDay) {
+  const {orders,hours,complete,hasPrediction,rows} =
+    collectFinancialRangeRows(state,from,count,clockDate,plannedDay);
   const to = addDays(from, count - 1);
   const asOf = to < clockDate ? to : clockDate < from ? from : clockDate;
   const terms = paymentTermsFor(state, asOf);
@@ -392,34 +436,13 @@ function calculateFinancialRange(state, from, count, clockDate, plannedDay) {
     hours: complete ? hours.toFixed(2) : '',
     orders: complete ? orders : ''
   }, terms);
-  const byRate = new Map();
-  for (const row of rows) {
-    if (row.accountedMin == null) continue;
-    const rate = paymentTermsFor(state, row.date).hourlyRate;
-    byRate.set(rate, (byRate.get(rate) ?? 0) + row.accountedMin);
-  }
-  const base = complete
-    ? [...byRate].reduce((sum, [rate, minutes]) =>
-      sum + Math.round(baseForHours(Math.round(minutes / 60 * 100), rate) * 100), 0) / 100
-    : null;
-  const result = {
-    ...scenario,
-    hourlyBase: base,
-    pacePremium: scenario.pacePremium == null
-      ? null
-      : scenario.pacePremium === 0 ? 0 : percentage(base, terms.paceBonusPercent)
-  };
+  const base = financialRangeHourlyBase(state,rows,complete);
+  const result = financialRangeResult(scenario,base,terms);
   const critical = calculateScenario({
     hours: complete ? hours.toFixed(2) : '',
     orders: complete ? orders : ''
   }, { ...terms, basePace: terms.criticalPace ?? terms.basePace });
-  const lowerOrders = rows.every(row => row.lower != null)
-    ? rows.reduce((sum, row) => sum + row.lower, 0)
-    : null;
-  const upperOrders = rows.every(row => row.upper != null)
-    ? rows.reduce((sum, row) => sum + row.upper, 0)
-    : null;
-
+  const {lowerOrders,upperOrders} = financialRangeOrderBounds(rows);
   return {
     ...result,
     from,
@@ -433,17 +456,10 @@ function calculateFinancialRange(state, from, count, clockDate, plannedDay) {
     upperOrders,
     belowCritical: complete ? critical.missingNorm > 0 : null,
     missingHours: complete ? Math.max(0, minimumHours - hours) : null,
-    risk: !complete
-      ? 'unknown'
-      : hours < minimumHours || result.missingNorm > 0
-        ? 'high'
-        : hasPrediction && lowerOrders < result.normOrders
-          ? 'medium'
-          : hasPrediction ? 'conditional' : 'met',
+    risk: financialRangeRisk(complete,hours,minimumHours,result,hasPrediction,lowerOrders),
     conditionalIncome: complete ? result.hourlyBase : null
   };
 }
-
 export function forecastFinances(state, start, overrides = {}, clockDate = today()) {
   const week = weekPlan(state.forecast, start, overrides);
   // A day is predicted once per evaluation, shared by the week and fortnight.
