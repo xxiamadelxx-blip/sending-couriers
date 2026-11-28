@@ -548,49 +548,80 @@ function calculatePaymentConditions({entries,hoursRecorded,ordersRecorded,pendin
   return paymentConditions;
 }
 
-export function calculate(state, id, asOf = null) {
-  const entries = entriesFor(state, id);
-  const period = periodFor(id);
-  const terms = paymentTermsFor(state,asOf ?? (period.end < today() ? period.end : today() < period.start ? period.start : today()));
-  const latest = entries.at(-1);
-  const sum = key => entries.reduce((acc, row) => acc + Math.round(row[key] * 100), 0) / 100;
+function periodCounterTotals(state,id,entries) {
   const hoursRecorded = entries.filter(e => e.dailyHours != null).length;
   const ordersRecorded = entries.filter(e => e.dailyOrders != null).length;
   const pendingCount = pendingLegacy(state, id).length;
   const hoursHundredths = entries.reduce((acc, e) => acc + Math.round((e.dailyHours ?? 0) * 100), 0);
   const hours = pendingCount || !hoursRecorded ? null : hoursHundredths / 100;
   const orders = pendingCount || !ordersRecorded ? null : entries.reduce((acc, e) => acc + (e.dailyOrders ?? 0), 0);
+  return {hoursRecorded,ordersRecorded,pendingCount,hoursHundredths,hours,orders};
+}
+
+function periodMoneyTotal(entries,key) {
+  return entries.reduce((acc,row)=>acc+Math.round(row[key]*100),0)/100;
+}
+
+function periodRateAndRewardTotals(state,entries,latest,hours) {
   const rateBreakdown = hours == null ? [] : ratedHours(state, entries)
     .map(part => ({ hourlyRate: part.hourlyRate, hours: part.hundredths / 100, base: part.base }));
   const base = hours == null ? null : Math.round(rateBreakdown.reduce((sum, part) => sum + Math.round(part.base * 100), 0)) / 100;
-  const paidReward = latest ? sum('reward') : null;
-  const tips = latest ? sum('tips') : null;
-  const separateBonus = latest ? sum('separateBonus') : null;
+  const paidReward = latest ? periodMoneyTotal(entries,'reward') : null;
+  const tips = latest ? periodMoneyTotal(entries,'tips') : null;
+  const separateBonus = latest ? periodMoneyTotal(entries,'separateBonus') : null;
+  return {rateBreakdown,base,paidReward,tips,separateBonus};
+}
+
+function periodProgress(entries,counters,earnings,terms) {
   const matchedCounters = entries.every(e => (e.dailyHours == null) === (e.dailyOrders == null));
-  // Independent optional counters contribute to period totals. Missing cells stay
-  // unknown in storage; they do not suppress a ratio of the recorded totals.
-  const pace = hours > 0 && orders != null ? orders / hours : null;
-  // Compare integer counters, not the rounded pace displayed in the interface.
-  const pacePremium = pace == null ? null : reachesPace(hoursHundredths,orders,terms.premiumPace) ? percentage(base,terms.paceBonusPercent) : 0;
+  // Independent optional counters contribute to period totals; missing cells remain unknown.
+  const pace = counters.hours > 0 && counters.orders != null ? counters.orders / counters.hours : null;
+  // Compare integer counters rather than the displayed, rounded pace.
+  const pacePremium = pace == null ? null : reachesPace(counters.hoursHundredths,counters.orders,terms.premiumPace)
+    ? percentage(earnings.base,terms.paceBonusPercent) : 0;
   const hiddenMinutes = entries.some(e => e.legacyReading?.interpretation === 'cumulative' && !e.legacyReading.hoursEdited) ? 59 : 0;
   const paymentConditions = calculatePaymentConditions({
-    entries, hoursRecorded, ordersRecorded, pendingCount, hiddenMinutes,
-    hoursHundredths, hours, orders, pace, terms
+    entries, hoursRecorded:counters.hoursRecorded, ordersRecorded:counters.ordersRecorded,
+    pendingCount:counters.pendingCount, hiddenMinutes, hoursHundredths:counters.hoursHundredths,
+    hours:counters.hours, orders:counters.orders, pace, terms
   });
-  const tax = latest ? sum('tax') : null;
-  const parkCommission = latest ? sum('parkCommission') : null;
+  return {matchedCounters,pace,pacePremium,hiddenMinutes,paymentConditions};
+}
+
+function periodSettlement(entries,latest,earnings) {
+  const tax = latest ? periodMoneyTotal(entries,'tax') : null;
+  const parkCommission = latest ? periodMoneyTotal(entries,'parkCommission') : null;
   const deductions = tax == null && parkCommission == null ? null : Math.round(((tax ?? 0) + (parkCommission ?? 0)) * 100) / 100;
-  const accrued = base == null ? null : accruedIncome(base, tips ?? 0, tax ?? 0, parkCommission ?? 0);
-  const remaining = accrued == null ? null : accruedIncome(accrued, -(paidReward ?? 0));
+  const accrued = earnings.base == null ? null : accruedIncome(earnings.base, earnings.tips ?? 0, tax ?? 0, parkCommission ?? 0);
+  const remaining = accrued == null ? null : accruedIncome(accrued, -(earnings.paidReward ?? 0));
+  const grossUserIncome = accrued == null ? null : accruedIncome(accrued, earnings.separateBonus ?? 0);
+  return {tax,parkCommission,deductions,accruedIncome:accrued,remaining,grossUserIncome};
+}
+
+export function calculate(state, id, asOf = null) {
+  const entries = entriesFor(state, id);
+  const period = periodFor(id);
+  const terms = paymentTermsFor(state,asOf ?? (period.end < today() ? period.end : today() < period.start ? period.start : today()));
+  const latest = entries.at(-1);
+  const counters = periodCounterTotals(state,id,entries);
+  const earnings = periodRateAndRewardTotals(state,entries,latest,counters.hours);
+  const progress = periodProgress(entries,counters,earnings,terms);
+  const settlement = periodSettlement(entries,latest,earnings);
   return {
-    paymentConditions,
-    entries, latest, hours, orders, pace, terms, requiredOrders: hours == null ? null : requiredOrderCount(hoursHundredths,terms.basePace), hoursRecorded, ordersRecorded, pendingCount, matchedCounters, hiddenMinutes,
+    paymentConditions: progress.paymentConditions,
+    entries, latest, hours: counters.hours, orders: counters.orders, pace: progress.pace, terms,
+    requiredOrders: counters.hours == null ? null : requiredOrderCount(counters.hoursHundredths,terms.basePace),
+    hoursRecorded: counters.hoursRecorded, ordersRecorded: counters.ordersRecorded,
+    pendingCount: counters.pendingCount, matchedCounters: progress.matchedCounters,
+    hiddenMinutes: progress.hiddenMinutes,
     dayCount: new Set(entries.map(e => e.date)).size,
-    reserve: pace != null ? reserveMinutes(hours, orders, hiddenMinutes,terms.basePace) : null,
-    hourlyBase: base, rateBreakdown, paidReward, tips, separateBonus, pacePremium,
-    tax, parkCommission, deductions, accruedIncome: accrued,
-    grossUserIncome: accrued == null ? null : accruedIncome(accrued, separateBonus ?? 0),
-    estimatedYandexOwed: remaining,
+    reserve: progress.pace != null ? reserveMinutes(counters.hours,counters.orders,progress.hiddenMinutes,terms.basePace) : null,
+    hourlyBase: earnings.base, rateBreakdown: earnings.rateBreakdown,
+    paidReward: earnings.paidReward, tips: earnings.tips, separateBonus: earnings.separateBonus,
+    pacePremium: progress.pacePremium,
+    tax: settlement.tax, parkCommission: settlement.parkCommission, deductions: settlement.deductions,
+    accruedIncome: settlement.accruedIncome, grossUserIncome: settlement.grossUserIncome,
+    estimatedYandexOwed: settlement.remaining,
     closure: state.closures[id] ?? null
   };
 }

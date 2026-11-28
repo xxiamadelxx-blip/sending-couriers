@@ -28,5 +28,6 @@
 - The M4 workflow's exact-SHA emulator probe passed at `c3479e3` in run #46136223655, including failed-import cleanup, facts write/restart, continuous two-slot handling, cross-source reconciliation, offline recovery and reboot checks. The preceding `isOneFrameTimeReversal` refactor reduced Crapper CC 16 to CC 3; local suites on that source SHA passed (`npm test` 281/281, Python 99/99). The later `discardScanReversals` extraction was stopped after three failed diagnostic cycles; the attempt and added row-count test were restored to this known checkpoint because their failure cause could not be established without the assertion details. The M4 workflow's 1-day JUnit report upload remains enabled and was confirmed by artifact upload in #46140299547.
 
 
-## Next independent cleanup
-- Source complexity report from UI audit #46140303627 ranks `calculate` in `web.core` at CC 39. It is the next candidate after the M4 baseline is reverified; inspect current call sites and existing tests before changing it.
+## Current cleanup: `calculate`
+- Source complexity report in UI audit #46140303627 ranked `calculate` in `web.core` at CC 39. Existing tests cover period totals and money rounding (`core.test.mjs`), premium thresholds and payout dates (`premiums.test.mjs`), missing/zero counters and the 76/42 and 62/43 cases (`payout-conditions.test.mjs`), and effective payment terms (`payment-terms.test.mjs`).
+- The refactor separates recorded counters, rate/reward totals, pace/payment conditions, and settlement. No formula, state mutation, or result field is intentionally changed. Exact-SHA JavaScript, Python, quality/mutation, Android 35, and M4 verification are pending.
