@@ -113,3 +113,26 @@ test('on Nov 1 a tariff dated Oct 23 recalculates both periods and supersedes th
  assert.equal(november.terms.basePace,2.1);
  assert.equal(JSON.stringify(s.entries),before);
 });
+
+
+test('backup import preserves current cycle opening provenance and merges distinct dated rules',()=>{
+ const opening={cycleStart:'2026-08-21',through:'2026-10-15',grossIncome:80000.12,source:'manual'};
+ const s=updateSettings(setPaymentTerms(emptyState(),rule()),{theme:'light',premiumCycleStart:opening.cycleStart,cycleOpening:opening});
+ const incoming=updateSettings(setPaymentTerms(emptyState(),rule(next,{hourlyRate:390})),{premiumCycleStart:opening.cycleStart,cycleOpening:{...opening,source:'chatgpt'}});
+ const before=JSON.stringify(s),backup=JSON.stringify(incoming),merged=mergeImport(s,incoming);
+ assert.deepEqual(merged.settings.cycleOpening,s.settings.cycleOpening);
+ assert.deepEqual(merged.settings.paymentRules.map(r=>[r.effectivePeriodStart,r.hourlyRate]),[[current,420],[next,390]]);
+ assert.equal(merged.settings.premiumCycleStart,opening.cycleStart);
+ assert.equal(JSON.stringify(s),before);assert.equal(JSON.stringify(incoming),backup);
+ assert.deepEqual(mergeImport(merged,incoming),merged);
+});
+test('backup conflicts reject atomically in cycle-date, payment-rule, opening-amount order',()=>{
+ const opening={cycleStart:'2026-08-21',through:'2026-10-15',grossIncome:80000.12,source:'manual'};
+ const s=updateSettings(setPaymentTerms(emptyState(),rule()),{premiumCycleStart:opening.cycleStart,cycleOpening:opening});
+ const before=JSON.stringify(s);
+ const conflict=(start,hourlyRate,grossIncome)=>updateSettings(setPaymentTerms(emptyState(),rule(current,{hourlyRate})),{premiumCycleStart:start,cycleOpening:{...opening,cycleStart:start,grossIncome}});
+ assert.throws(()=>mergeImport(s,conflict('2026-08-22',999,90000)),/другая дата начала 12-недельного цикла/);
+ assert.throws(()=>mergeImport(s,conflict(opening.cycleStart,999,90000)),/другие условия оплаты/);
+ assert.throws(()=>mergeImport(s,conflict(opening.cycleStart,420,80000.13)),/другая накопленная сумма/);
+ assert.equal(JSON.stringify(s),before);
+});

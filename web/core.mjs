@@ -812,10 +812,7 @@ function readState(raw) {
 export function normalizeState(raw) {
   return resolveOldReadings(readState(raw));
 }
-function mergeImportSettings(state, incoming, parsed) {
-  const currentStart = state.settings?.premiumCycleStart ?? null;
-  const incomingStart = parsed.settings.premiumCycleStart;
-  if (currentStart && incomingStart && currentStart !== incomingStart) throw new Error('В копии другая дата начала 12-недельного цикла. Сначала укажите нужную дату во вкладке «Период» и повторите импорт. Записи не изменены.');
+function mergeImportPaymentRules(state, incoming, parsed) {
   const rules = new Map((state.settings?.paymentRules ?? []).map(r=>[r.effectivePeriodStart,r]));
   if (incoming.settings?.paymentRules != null) {
     for (const rule of parsed.settings.paymentRules) {
@@ -825,6 +822,10 @@ function mergeImportSettings(state, incoming, parsed) {
       rules.set(rule.effectivePeriodStart,existing??rule);
     }
   }
+  return [...rules.values()];
+}
+
+function mergeImportCycleOpening(state, incoming, parsed) {
   const currentOpening = state.settings?.cycleOpening ?? null;
   const incomingOpening = incoming.settings?.cycleOpening != null ? parsed.settings.cycleOpening : null;
   if (currentOpening && incomingOpening && (
@@ -832,9 +833,18 @@ function mergeImportSettings(state, incoming, parsed) {
     currentOpening.through !== incomingOpening.through ||
     Math.round(currentOpening.grossIncome*100) !== Math.round(incomingOpening.grossIncome*100)
   )) throw new Error('В копии другая накопленная сумма за 12 недель. Исправьте её вручную перед импортом. Записи не изменены.');
+  return currentOpening ?? incomingOpening;
+}
+
+function mergeImportSettings(state, incoming, parsed) {
+  const currentStart = state.settings?.premiumCycleStart ?? null;
+  const incomingStart = parsed.settings.premiumCycleStart;
+  if (currentStart && incomingStart && currentStart !== incomingStart) throw new Error('В копии другая дата начала 12-недельного цикла. Сначала укажите нужную дату во вкладке «Период» и повторите импорт. Записи не изменены.');
+  const paymentRules = mergeImportPaymentRules(state, incoming, parsed);
+  const cycleOpening = mergeImportCycleOpening(state, incoming, parsed);
   const settings = normalizeSettings({ ...state.settings, ...(incoming.settings ?? {}),
-    paymentRules:[...rules.values()], premiumCycleStart: currentStart ?? incomingStart,
-    cycleOpening:currentOpening ?? incomingOpening });
+    paymentRules, premiumCycleStart: currentStart ?? incomingStart,
+    cycleOpening });
   return settings;
 }
 
