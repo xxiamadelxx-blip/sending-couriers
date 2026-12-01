@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  periodFor, shiftPeriod, isoDate, parseMoney, parseInteger, parseHours, emptyState, upsertEntry,
+  periodFor, shiftPeriod, isoDate, parseMoney, parseInteger, parseHours, emptyState, upsertEntry, normalizeEntry,
   calculate, reserveMinutes, reserveText, markdownReport, mergeImport, normalizeState,
   deductionChecks, pendingLegacy, setPaymentTerms, ruNumber, paceText, plural, accruedIncome, goalText, money
 } from '../web/core.mjs';
@@ -440,4 +440,29 @@ test('Markdown exports daily hours, the new money formula, provenance and closur
   assert.match(md,/Осталось выплатить = начислено − сумма reward/);
   assert.match(md,/\| Выплачено \| Чаевые \| Налог \| Комиссия парка \|/);
   assert.doesNotMatch(md,/NaN|Infinity|Текущий спидометр|Изменение отображаемых/i);
+});
+
+
+test('entry normalization preserves explicit zero, unknown counters and optional signed money', () => {
+  const now='2026-10-16T12:00:00Z', date='2026-10-16';
+  const input={id:'entry-test',date,dailyHours:'6:30',dailyOrders:'0',reward:'1 234,56',tax:'12,34',parkCommission:'0',tips:'0,01',separateBonus:'',displayedNet:'0',finalAdjustment:'-12,34',note:'  test  ',createdAt:'2026-10-16T01:00:00Z'};
+  const before=JSON.stringify(input);
+  assert.deepEqual(normalizeEntry(input,now),{id:'entry-test',date,periodId:date,dailyHours:6.5,dailyOrders:0,createdAt:input.createdAt,updatedAt:now,note:'test',reward:1234.56,tax:12.34,parkCommission:0,tips:0.01,separateBonus:0,displayedNet:0,finalAdjustment:-12.34});
+  assert.equal(JSON.stringify(input),before);
+  const missing=normalizeEntry({...input,dailyHours:' ',dailyOrders:null,displayedNet:' ',finalAdjustment:null},now);
+  assert.equal(missing.dailyHours,null);assert.equal(missing.dailyOrders,null);
+  assert.equal(Object.hasOwn(missing,'displayedNet'),false);assert.equal(Object.hasOwn(missing,'finalAdjustment'),false);
+});
+
+test('entry normalization preserves legacy provenance and validation priority', () => {
+  const now='2026-10-16T12:00:00Z',date='2026-10-16';
+  const input={id:'legacy-test',date,dailyHours:null,dailyOrders:'',legacyReading:{hours:'43',orders:'62',interpretation:'pending'}};
+  const row=normalizeEntry(input,now);
+  assert.deepEqual(row.legacyReading,{date,hours:43,orders:62,interpretation:'pending',edited:false,hoursEdited:false,fromDate:null});
+  const cumulative=normalizeEntry({...input,dailyHours:6.5,dailyOrders:16,legacyReading:{...input.legacyReading,interpretation:'cumulative',edited:true,hoursEdited:true,fromDate:'2026-10-15'}},now);
+  assert.deepEqual(cumulative.legacyReading,{date,hours:43,orders:62,interpretation:'cumulative',edited:true,hoursEdited:true,fromDate:'2026-10-15'});
+  assert.throws(()=>normalizeEntry({...input,dailyOrders:0},now),/Прежние показания ещё не перенесены/);
+  assert.throws(()=>normalizeEntry({...input,legacyReading:{...input.legacyReading,fromDate:'2026-02-30'}},now),/Проверьте дату/);
+  assert.throws(()=>normalizeEntry({...input,reward:'-1',legacyReading:{interpretation:'invalid'}},now),/Вознаграждение/);
+  assert.throws(()=>normalizeEntry({...input,dailyHours:'bad',reward:'-1'},now),/Часы за день/);
 });

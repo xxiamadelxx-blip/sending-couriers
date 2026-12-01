@@ -671,23 +671,14 @@ export function calculatePeriodPayout(state, id, asOf = today()) {
 export function calculateDay(state, date) {
   return calculate({ ...state, entries: state.entries.filter(e => e.date === date) }, periodFor(date).id, date);
 }
-export function normalizeEntry(input, now = new Date().toISOString()) {
-  if (!input || typeof input !== 'object') throw new Error('Проверьте запись дня.');
-  const date = String(input.date ?? '');
-  const periodId = periodFor(date).id;
+function normalizeEntryMoney(row, input) {
   const labels = { reward: 'Вознаграждение', tax: 'Налог', parkCommission: 'Комиссия парка', tips: 'Чаевые', separateBonus: 'Отдельные бонусы' };
-  const hoursMissing = input.dailyHours == null || String(input.dailyHours).trim() === '';
-  const ordersMissing = input.dailyOrders == null || String(input.dailyOrders).trim() === '';
-  const row = {
-    id: checkEntryId(input.id ?? newEntryId()), date, periodId,
-    dailyHours: hoursMissing ? null : parseHours(input.dailyHours),
-    dailyOrders: ordersMissing ? null : parseInteger(input.dailyOrders, 'Заказы за день'),
-    createdAt: typeof input.createdAt === 'string' ? input.createdAt : now, updatedAt: now,
-    note: String(input.note ?? '').trim().slice(0, 4000)
-  };
   for (const field of moneyFields) row[field] = parseMoney(input[field], labels[field]);
   if (input.displayedNet != null && String(input.displayedNet).trim() !== '') row.displayedNet = parseMoney(input.displayedNet, 'Итоговая сумма');
   if (input.finalAdjustment != null && String(input.finalAdjustment).trim() !== '') row.finalAdjustment = parseMoney(input.finalAdjustment, 'Финальная доплата', true);
+}
+
+function normalizeEntryLegacyReading(row, input, date) {
   if (input.legacyReading != null) {
     const legacy = input.legacyReading;
     if (!legacy || typeof legacy !== 'object' || !['pending', 'daily', 'cumulative'].includes(legacy.interpretation)) throw new Error('Проверьте формат прежних показаний.');
@@ -701,6 +692,23 @@ export function normalizeEntry(input, now = new Date().toISOString()) {
     if (row.legacyReading.fromDate != null) dateMillis(row.legacyReading.fromDate);
     if (legacy.interpretation === 'pending' && (row.dailyHours != null || row.dailyOrders != null || row.legacyReading.edited || row.legacyReading.hoursEdited || sourceDate !== date)) throw new Error('Прежние показания ещё не перенесены.');
   }
+}
+
+export function normalizeEntry(input, now = new Date().toISOString()) {
+  if (!input || typeof input !== 'object') throw new Error('Проверьте запись дня.');
+  const date = String(input.date ?? '');
+  const periodId = periodFor(date).id;
+  const hoursMissing = input.dailyHours == null || String(input.dailyHours).trim() === '';
+  const ordersMissing = input.dailyOrders == null || String(input.dailyOrders).trim() === '';
+  const row = {
+    id: checkEntryId(input.id ?? newEntryId()), date, periodId,
+    dailyHours: hoursMissing ? null : parseHours(input.dailyHours),
+    dailyOrders: ordersMissing ? null : parseInteger(input.dailyOrders, 'Заказы за день'),
+    createdAt: typeof input.createdAt === 'string' ? input.createdAt : now, updatedAt: now,
+    note: String(input.note ?? '').trim().slice(0, 4000)
+  };
+  normalizeEntryMoney(row, input);
+  normalizeEntryLegacyReading(row, input, date);
   return row;
 }
 function normalizeLegacyEntry(input, now) {
