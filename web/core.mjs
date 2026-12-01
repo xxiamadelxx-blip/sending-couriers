@@ -315,57 +315,51 @@ function forecastRemainingToday(state, date, fact, planned) {
   };
 }
 
+function pastFinancialDay(fact, slots) {
+  const orders = fact?.completed && fact.ordersConfirmed && !fact.conflicts.length
+    ? fact.orders
+    : slots.length && slots.every(e => e.dailyOrders != null)
+      ? slots.reduce((sum, e) => sum + e.dailyOrders, 0)
+      : null;
+  const accountedMin = fact?.accountedConfirmed
+    ? fact.appAccountedMin
+    : slots.length && slots.every(e => e.dailyHours != null)
+      ? slots.reduce((sum, e) => sum + e.dailyHours * 60, 0)
+      : null;
+  return { orders, accountedMin, source: 'fact', lower: orders, upper: orders, hasPrediction: false };
+}
+
+function currentOrPlannedFinancialDay(state, date, clockDate, fact, planned) {
+  if (date === clockDate && fact?.ordersConfirmed && !fact.conflicts.length) {
+    if (fact.completed) {
+      const orders = fact.orders;
+      const accountedMin = fact.accountedConfirmed ? fact.appAccountedMin : null;
+      return { orders, accountedMin, source: 'fact', lower: orders, upper: orders, hasPrediction: false };
+    }
+    return forecastRemainingToday(state, date, fact, planned);
+  }
+  if (planned) {
+    return {
+      orders: planned.forecast.central, accountedMin: planned.accountedMin, source: 'scenario',
+      hasPrediction: true, lower: planned.forecast.lower, upper: planned.forecast.upper
+    };
+  }
+  return { orders: null, accountedMin: null, source: 'unknown', lower: null, upper: null, hasPrediction: false };
+}
+
 function resolveFinancialDay(state, date, clockDate, plannedDay) {
   const fact = state.forecast.days[date];
   const planned = date < clockDate ? null : plannedDay(date);
   const slots = state.entries.filter(e => e.date === date && !e.legacyReading?.fromDate);
-  let orders = null, accountedMin = null, source = 'unknown', lower = null, upper = null;
-  let hasPrediction = false;
-
-  if (date < clockDate) {
-    orders = fact?.completed && fact.ordersConfirmed && !fact.conflicts.length
-      ? fact.orders
-      : slots.length && slots.every(e => e.dailyOrders != null)
-        ? slots.reduce((sum, e) => sum + e.dailyOrders, 0)
-        : null;
-    accountedMin = fact?.accountedConfirmed
-      ? fact.appAccountedMin
-      : slots.length && slots.every(e => e.dailyHours != null)
-        ? slots.reduce((sum, e) => sum + e.dailyHours * 60, 0)
-        : null;
-    source = 'fact';
-    lower = upper = orders;
-  } else if (date === clockDate && fact?.ordersConfirmed && !fact.conflicts.length) {
-    if (fact.completed) {
-      orders = fact.orders;
-      accountedMin = fact.accountedConfirmed ? fact.appAccountedMin : null;
-      source = 'fact';
-      lower = upper = orders;
-    } else {
-      const remainingDay = forecastRemainingToday(state, date, fact, planned);
-      orders = remainingDay.orders;
-      accountedMin = remainingDay.accountedMin;
-      source = remainingDay.source;
-      hasPrediction = remainingDay.hasPrediction;
-      lower = remainingDay.lower;
-      upper = remainingDay.upper;
-    }
-  } else if (planned) {
-    orders = planned.forecast.central;
-    accountedMin = planned.accountedMin;
-    source = 'scenario';
-    hasPrediction = true;
-    lower = planned.forecast.lower;
-    upper = planned.forecast.upper;
-  }
-
+  const { orders, accountedMin, source, lower, upper, hasPrediction } = date < clockDate
+    ? pastFinancialDay(fact, slots)
+    : currentOrPlannedFinancialDay(state, date, clockDate, fact, planned);
   const workingMin = date < clockDate || date === clockDate && fact?.completed
     ? fact?.workConfirmed ? fact.workingMin : null
     : planned.workingMin;
-  if (accountedMin > 1440) accountedMin = null;
 
   return {
-    row: { date, orders, accountedMin, workingMin, source, lower, upper },
+    row: { date, orders, accountedMin: accountedMin > 1440 ? null : accountedMin, workingMin, source, lower, upper },
     hasPrediction
   };
 }

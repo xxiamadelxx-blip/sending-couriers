@@ -108,6 +108,21 @@ test('incomplete past fact remains unknown instead of becoming zero',()=>{
 });
 
 
+test('past financial day prefers confirmed facts and falls back to complete nonlegacy slots',()=>{
+  const state=stateWithTerms(),past=addDays(start,-1);
+  state.entries=[
+    {date:past,dailyOrders:10,dailyHours:7},
+    {date:past,dailyOrders:6,dailyHours:4},
+    {date:past,dailyOrders:99,dailyHours:10,legacyReading:{fromDate:addDays(past,-1)}}
+  ];
+  const row=()=>forecastFinances(state,past,{},start).weekFinancial.rows[0];
+  assert.deepEqual(row(),{date:past,orders:27,accountedMin:840,workingMin:540,source:'fact',lower:27,upper:27});
+  delete state.forecast.days[past];
+  assert.deepEqual(row(),{date:past,orders:16,accountedMin:660,workingMin:null,source:'fact',lower:16,upper:16});
+  state.entries[0].dailyOrders=null;
+  assert.deepEqual(row(),{date:past,orders:null,accountedMin:660,workingMin:null,source:'fact',lower:null,upper:null});
+});
+
 test('financial range groups accounted minutes at each effective hourly rate',()=>{
   let state=stateWithTerms();
   state=setPaymentTerms(state,{
