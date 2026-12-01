@@ -45,6 +45,31 @@ function renderForecastShell(ctx,title,body,active,heading,nav,leave) {
   bindDurations(root);bindIntervals(root);nav();window.scrollTo(0,0);
 }
 
+function applyForecastWeekConfig(ctx,force=false) {
+ if(!ctx.weekConfig)return;
+ for(let i=0;i<7;i++){
+  const date=addDays(ctx.start,i),base=planDay(ctx.data(),date),fact=ctx.data().days[date];
+  if(fact?.completed&&fact.ordersConfirmed&&date<=ctx.current().date||!force&&ctx.data().plans[date])continue;
+  const rest=base.rest&&(base.slotMin??base.accountedMin)===0;
+  const workingMin=rest?0:ctx.weekConfig.workingMin,same=base.workingMin===workingMin;
+  ctx.overrides[date]={
+   workingMin,slotMin:rest?0:ctx.weekConfig.slotMin,accountedMin:null,
+   intervals:rest?[]:ctx.weekConfig.intervals??(same?base.intervals.filter(i=>i.state==='WORK'):[]),
+   precision:rest?'total':ctx.weekConfig.precision??(same&&base.intervals.length?'intervals':'total'),
+   accountingAssumption:true
+  };
+ }
+}
+
+function readForecastDurationPair(ctx,root,workId,slotId) {
+ const value=ctx.$('#'+workId).closest('[data-interval]')
+  ?intervalValue(root,workId)
+  :{workingMin:readForecastHours(ctx.$('#'+workId).value)};
+ const workingMin=value.workingMin,slotMin=readForecastHours(ctx.$('#'+slotId).value);
+ if(slotMin!=null&&workingMin>slotMin)throw new Error('Рабочее время не может превышать номинальный слот.');
+ return {...value,workingMin,slotMin};
+}
+
 function createForecastContext(options) {
  const {root,getState,commit,heading,nav,leave,notify,Native}=options,initial=options.initial??'today';
  const ctx={root,getState,commit,heading,nav,leave,notify,Native,updateModel:()=>{},flushPlan:()=>true,modelFailure:false,screen:initial,start:null,overrides:{},dayDate:null,pending:null,weekConfig:null,weekConfigDraftValid:true};
@@ -53,13 +78,13 @@ function createForecastContext(options) {
  ctx.start=forecastClock(ctx.data()).date;
  ctx.dayDate=ctx.start;
  ctx.weekConfig=ctx.data().weekConfig??null;
- ctx.useWeekConfig=(force=false)=>{if(!ctx.weekConfig)return;for(let i=0;i<7;i++){const date=addDays(ctx.start,i),base=planDay(ctx.data(),date),fact=ctx.data().days[date];if(fact?.completed&&fact.ordersConfirmed&&date<=ctx.current().date||!force&&ctx.data().plans[date])continue;const rest=base.rest&&(base.slotMin??base.accountedMin)===0,workingMin=rest?0:ctx.weekConfig.workingMin,same=base.workingMin===workingMin;ctx.overrides[date]={workingMin,slotMin:rest?0:ctx.weekConfig.slotMin,accountedMin:null,intervals:rest?[]:ctx.weekConfig.intervals??(same?base.intervals.filter(i=>i.state==='WORK'):[]),precision:rest?'total':ctx.weekConfig.precision??(same&&base.intervals.length?'intervals':'total'),accountingAssumption:true};}};
+ ctx.useWeekConfig=(force=false)=>applyForecastWeekConfig(ctx,force);
  ctx.current=()=>forecastClock(ctx.data());
  ctx.write=(next,{nowcast=true}={})=>{let f=evaluateForecasts(next);f=ensureForecast(f);if(nowcast)f=ensureForecast(f,new Date(),'NOWCAST');commit({...getState(),forecast:f});};
  ctx.showError=error=>{const element=ctx.$('#forecastError');if(element){element.textContent=error.message;element.hidden=false;}else notify(error.message);};
  ctx.run=fn=>{try{fn();}catch(error){ctx.showError(error);}};
  ctx.shell=(title,body,active=ctx.screen)=>renderForecastShell(ctx,title,body,active,heading,nav,leave);
- ctx.readPair=(workId,slotId)=>{const value=ctx.$('#'+workId).closest('[data-interval]')?intervalValue(root,workId):{workingMin:readForecastHours(ctx.$('#'+workId).value)},workingMin=value.workingMin,slotMin=readForecastHours(ctx.$('#'+slotId).value);if(slotMin!=null&&workingMin>slotMin)throw new Error('Рабочее время не может превышать номинальный слот.');return {...value,workingMin,slotMin};};
+ ctx.readPair=(workId,slotId)=>readForecastDurationPair(ctx,root,workId,slotId);
  ctx.planResult=(date,plan,estimate)=>planResult(ctx,date,plan,estimate);
  ctx.periodResult=periodResult;
  ctx.displayWeekDay=day=>displayWeekDay(ctx,day);

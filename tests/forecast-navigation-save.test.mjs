@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState} from '../web/core.mjs';
-import {forecastClock,saveForecastHours} from '../web/forecast.mjs';
+import {forecastClock,saveForecastHours,saveDay,addDays} from '../web/forecast.mjs';
 import {mountForecast} from '../web/forecast-ui.mjs';
 
 // Only the simple forecast's DOM contract is needed here. Layout, pointer input,
@@ -90,7 +90,7 @@ class Timers {
   }
 }
 
-function fixture(t,RootType=Root) {
+function fixture(t,RootType=Root,setup=state=>state) {
   const timers=new Timers(),root=new RootType();
   const originals={setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,window:Object.getOwnPropertyDescriptor(globalThis,'window')};
   globalThis.setTimeout=timers.setTimeout;
@@ -105,6 +105,7 @@ function fixture(t,RootType=Root) {
   let state=emptyState(),attempts=0,commits=0,failure=null;
   const date=forecastClock(state.forecast).date;
   state={...state,forecast:saveForecastHours(state.forecast,date,840,480)};
+  state=setup(state,date);
   const mount=(initial='today')=>mountForecast({
     root,getState:()=>state,
     commit:next=>{
@@ -382,4 +383,23 @@ test('week plan compares, saves, and reloads active hours separately from the fu
   assert.equal(f.state.forecast.plans[f.date].workingMin,540);
   assert.equal(f.state.forecast.plans[f.date].slotMin,840);
   assert.equal(f.commits,1,'Loading a scenario must not write new facts');
+});
+
+
+test('week defaults preserve saved day plans and completed facts when the screen opens',t=>{
+  const f=fixture(t,WeekRoot,(state,date)=>{
+    const forecast=saveDay(state.forecast,{date,orders:23,ordersConfirmed:true,completed:true,workConfirmed:true,workingMin:390,precision:'total',appAccountedMin:720,accountedConfirmed:true});
+    const tomorrow=addDays(date,1);
+    return {...state,forecast:{...forecast,plans:{...forecast.plans,[tomorrow]:{workingMin:300,slotMin:660,intervals:[],precision:'total'}}}};
+  });
+  const before=JSON.stringify(f.state);
+  f.mount('week');
+  assert.equal(f.root.querySelector('#weekWork0').value,'6.5');
+  assert.equal(f.root.querySelector('#weekSlot0').value,'12');
+  assert.equal(f.root.querySelector('#weekWork1').value,'5');
+  assert.equal(f.root.querySelector('#weekSlot1').value,'11');
+  assert.equal(f.root.querySelector('#weekWork2').value,'8');
+  assert.equal(f.root.querySelector('#weekSlot2').value,'14');
+  assert.equal(f.commits,0);
+  assert.equal(JSON.stringify(f.state),before);
 });

@@ -52,7 +52,11 @@
 
 ## Current cleanup: normalizeEntry
 - Latest Crapper CC 29. Extract money normalization and legacy-reading normalization from entry identity/counter normalization; preserve field insertion order, validation order, money parsing, explicit zeros vs unknown counters, optional fields, and legacy provenance. No schema, financial formula, UI, or migration policy change.
-- Two public regression tests passed on old and candidate code in isolated V8 execution (exact core module, unused import/export syntax stripped; real validators). Deterministic differential comparison: 12000 synthetic inputs (2970 accepted, 9030 rejected), zero differences including exact error messages, zero input mutations. Full repo/Android checks NOT RUN until new CI completes.
+- Two public regression tests passed on old and candidate code in isolated V8 execution (exact core module, unused import/export syntax stripped; real validators). Deterministic differential comparison: 12000 synthetic inputs (2970 accepted, 9030 rejected), zero differences including exact error messages, zero input mutations. Source `a37fa3b954d37d81e286a8f8928d15d2a137f3b3`: JS/Python, code quality, mutation thresholds, source APK builds and M4 #46733487315 PASS. Crapper 29 → 11; helpers 14 and 6 (aggregate 31). UI audit #46733503488 native Android gate was still running when this candidate was staged; require successful completion before advancing branch.
+
+## Current cleanup: createForecastContext
+- Crapper CC 29. Extract weekly override application and active/slot duration pair reading into internal helpers. Preserve initialization, callback interface, existing plan precedence, completed facts, rest days, validation/error messages, persistence and all HTML.
+- Candidate documented in [PR #19 comment](https://github.com/xxiamadelxx-blip/sending-couriers/pull/19#issuecomment-7324540421). Old and new exact modules passed 14 navigation/fixture tests each (including new completed-fact and saved-plan regression); 64 weekly configuration comparisons matched with no input mutations. V8 with repository fake DOM/timers; real browser and Android not exercised by these checks. Full CI NOT RUN for candidate.
 
 ## Next step
-- Verify current-source JS/Python, quality, Android UI and M4; if PASS, select the next confirmed responsibility or duplication issue. Production signing and visual acceptance remain open.
+- Verify prior full UI audit before advancing this candidate. Then run current-source CI and measure complexity; choose next demonstrated issue only after acceptance. Production signing and visual acceptance remain open.
