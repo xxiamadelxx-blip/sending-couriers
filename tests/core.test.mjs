@@ -466,3 +466,16 @@ test('entry normalization preserves legacy provenance and validation priority', 
   assert.throws(()=>normalizeEntry({...input,reward:'-1',legacyReading:{interpretation:'invalid'}},now),/Вознаграждение/);
   assert.throws(()=>normalizeEntry({...input,dailyHours:'bad',reward:'-1'},now),/Часы за день/);
 });
+
+
+test('state restore preserves legacy identities, signed closure money and explicit zero counters',()=>{
+ const at='2026-10-16T00:00:00Z',date='2026-10-02';
+ const raw={schemaVersion:2,entries:[{date,dailyHours:0,dailyOrders:0,createdAt:at,updatedAt:at,reward:'12,34'}],closures:{[date]:{finalAdjustment:'-12,34',note:'close',closedAt:at}},settings:{soundEnabled:false}};
+ const before=JSON.stringify(raw),state=normalizeState(raw);
+ assert.equal(state.entries[0].id,'day-'+date);assert.equal(state.entries[0].dailyHours,0);assert.equal(state.entries[0].dailyOrders,0);assert.equal(state.entries[0].reward,12.34);
+ assert.deepEqual(state.closures[date],{finalAdjustment:-12.34,note:'close',closedAt:at});
+ assert.equal(state.settings.soundEnabled,false);assert.equal(JSON.stringify(raw),before);
+ assert.deepEqual(normalizeState(state),state);
+ assert.throws(()=>normalizeState({...raw,entries:[{...raw.entries[0],dailyHours:'bad'}],closures:{'2026-10-03':raw.closures[date]}}),/Часы за день/);
+ assert.throws(()=>normalizeState({...raw,closures:{'2026-10-03':raw.closures[date]}}),/дату начала закрытого периода/);
+});

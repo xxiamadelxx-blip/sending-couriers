@@ -787,11 +787,7 @@ export function validateSequence(entries) {
     ids.add(row.id);
   }
 }
-function readState(raw) {
-  const data = Array.isArray(raw) ? { entries: raw } : raw;
-  if (!data || typeof data !== 'object' || !Array.isArray(data.entries)) throw new Error('В файле должен быть список entries или массив дней.');
-  if (data.schemaVersion != null && ![1, 2, 3, 4, 5, SCHEMA_VERSION].includes(data.schemaVersion)) throw new Error('Эта версия файла пока не поддерживается.');
-  if (data.entries.length > 10000) throw new Error('В файле слишком много записей.');
+function readStateEntries(data) {
   const entries = data.entries.map(e => {
     if (!e || typeof e !== 'object') throw new Error('Проверьте запись дня.');
     const isLegacy = data.schemaVersion === 1 || (data.schemaVersion == null && ('displayedHours' in e || 'displayedOrders' in e));
@@ -802,11 +798,25 @@ function readState(raw) {
     return (isLegacy ? normalizeLegacyEntry : normalizeEntry)(identified, e.updatedAt ?? new Date().toISOString());
   }).sort(entryOrder);
   validateSequence(entries);
+  return entries;
+}
+
+function readStateClosures(data) {
   const closures = {};
   for (const [id, value] of Object.entries(data.closures ?? {})) {
     if (periodFor(id).id !== id) throw new Error('Проверьте дату начала закрытого периода.');
     closures[id] = { finalAdjustment: parseMoney(value.finalAdjustment, 'Финальная доплата', true), note: String(value.note ?? '').slice(0, 4000), closedAt: String(value.closedAt ?? new Date().toISOString()) };
   }
+  return closures;
+}
+
+function readState(raw) {
+  const data = Array.isArray(raw) ? { entries: raw } : raw;
+  if (!data || typeof data !== 'object' || !Array.isArray(data.entries)) throw new Error('В файле должен быть список entries или массив дней.');
+  if (data.schemaVersion != null && ![1, 2, 3, 4, 5, SCHEMA_VERSION].includes(data.schemaVersion)) throw new Error('Эта версия файла пока не поддерживается.');
+  if (data.entries.length > 10000) throw new Error('В файле слишком много записей.');
+  const entries = readStateEntries(data);
+  const closures = readStateClosures(data);
   return { schemaVersion: SCHEMA_VERSION, entries, closures, settings: normalizeSettings(data.settings), forecast:normalizeForecast(data.forecast) };
 }
 export function normalizeState(raw) {

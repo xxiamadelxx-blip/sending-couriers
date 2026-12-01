@@ -334,17 +334,29 @@ function normalizeForecastRecords(input,result) {
   result.scenarios=safeRecords(input.scenarios??[],1000,'сценарии').map(scenario);
   result.imports=safeRecords(input.imports??[],1000,'импорт').map(s=>{recordId(s.id);timestamp(s.at);return {...s,days:integer(s.days,5000),changed:integer(s.changed,5000),conflicts:integer(s.conflicts,100000)};});
 }
-function normalizeForecastSettings(input,result) {
+function normalizeForecastPlans(input,result) {
   if(Object.keys(input.plans??{}).length>5000)fail('Слишком много планов.');
   for(const [date,p] of Object.entries(input.plans??{})){dayStamp(date);const v=weekConfiguration(p);result.plans[date]={workingMin:v.workingMin,...(Object.hasOwn(p,'slotMin')?{slotMin:v.slotMin}:{}),...(v.intervals?{intervals:v.intervals,precision:v.precision}:{}),...(v.mode?{mode:v.mode}:{})};}
-  result.weekConfig=weekConfiguration(input.weekConfig);
-  result.trainedModel=validCountModel(input.trainedModel)?copy(input.trainedModel):null;
+}
+
+function normalizeForecastEnvironment(input,result) {
   result.weather=input.weather==null?null:copy(input.weather);
   result.location=input.location==null?null:{weatherCity:String(input.location.weatherCity??'').slice(0,120),timezone:validZone(String(input.location.timezone??'Europe/Moscow')),source:String(input.location.source??'settings').slice(0,200)};
   if(input.typicalPlan)result.typicalPlan={intervals:intervals(input.typicalPlan.intervals??[]),timezone:validZone(String(input.typicalPlan.timezone??'Europe/Moscow')),zone:String(input.typicalPlan.zone??'').slice(0,120),source:String(input.typicalPlan.source??'history').slice(0,200),status:'RECONSTRUCTED'};
-  result.archive = normalizeForecastArchive(input.archive);
+}
+
+function restoreLegacyExposureJustification(input,result) {
   // Legacy imports already contain source-tagged reconstructed totals. They stay reconstructed.
   for(const d of Object.values(result.days))if(d.source.startsWith('sheets_import:')&&!d.manualTime&&!d.workConfirmed&&d.workingMin>0&&!d.estimatedIntervals.length&&!input.days[d.date].fieldSources?.workingMin?.status)d.estimatedExposureJustified=true;
+}
+
+function normalizeForecastSettings(input,result) {
+  normalizeForecastPlans(input,result);
+  result.weekConfig=weekConfiguration(input.weekConfig);
+  result.trainedModel=validCountModel(input.trainedModel)?copy(input.trainedModel):null;
+  normalizeForecastEnvironment(input,result);
+  result.archive = normalizeForecastArchive(input.archive);
+  restoreLegacyExposureJustification(input,result);
 }
 export function normalizeForecast(input) {
   if(input==null) return emptyForecast();

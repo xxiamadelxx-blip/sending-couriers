@@ -385,3 +385,20 @@ test('inferred plan respects repeated work intervals, justified estimates and sa
  const saved=inferredPlan(data(rows,{intervals:other,zone:'T',timezone:'UTC',source:'saved'}),date);
  assert.equal(saved.workingMin,360);assert.deepEqual(saved.intervals,other);assert.equal(saved.zone,'T');assert.equal(saved.timezone,'UTC');assert.equal(saved.source,'saved');
 });
+
+
+test('forecast settings restore plan shape, location and reconstructed template without changing inputs',()=>{
+ const date='2026-10-16',work=parseWindows('09:00–15:30');
+ const input={...emptyForecast(),plans:{[date]:{workingMin:390},'2026-10-17':{workingMin:0,slotMin:0,intervals:[],precision:'total',mode:'simple'}},
+ weekConfig:{workingMin:390,slotMin:840},weather:{source:'fixture'},location:{weatherCity:'QA',timezone:'UTC',source:'manual'},
+ typicalPlan:{intervals:work,timezone:'UTC',zone:'QA',source:'history'}};
+ const before=JSON.stringify(input),out=normalizeForecast(input);
+ assert.deepEqual(out.plans[date],{workingMin:390});
+ assert.deepEqual(out.plans['2026-10-17'],{workingMin:0,slotMin:0,intervals:[],precision:'total',mode:'simple'});
+ assert.equal(out.weekConfig.workingMin,390);assert.equal(out.weekConfig.slotMin,840);
+ assert.deepEqual(out.location,{weatherCity:'QA',timezone:'UTC',source:'manual'});
+ assert.equal(out.typicalPlan.status,'RECONSTRUCTED');assert.deepEqual(out.typicalPlan.intervals,[{start:540,end:930,state:'WORK',paymentCounted:'UNKNOWN',reason:'OTHER'}]);
+ assert.deepEqual(out.weather,{source:'fixture'});assert.equal(JSON.stringify(input),before);
+ assert.deepEqual(normalizeForecast(out),out);
+ assert.throws(()=>normalizeForecast({...input,plans:{[date]:{workingMin:840,slotMin:390}},location:{timezone:'invalid'}}),/не может превышать/);
+});
