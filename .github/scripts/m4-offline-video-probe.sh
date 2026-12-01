@@ -139,9 +139,43 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 adb shell pm clear "$package"
 adb logcat -c
 adb shell am start -W -n "$package/$activity"
+# Reproduce the observed Activity relaunch during the same synthetic import.
+original_font_scale=$(adb shell settings get system font_scale | tr -d '\r')
+restore_font_scale() {
+  if [[ "$original_font_scale" == "null" || -z "$original_font_scale" ]]; then
+    adb shell settings delete system font_scale >/dev/null
+  else
+    adb shell settings put system font_scale "$original_font_scale"
+  fi
+}
+trap restore_font_scale EXIT
+test_font_scale=1.15
+if [[ "$original_font_scale" == "$test_font_scale" ]]; then test_font_scale=1.3; fi
+adb shell settings put system font_scale "$test_font_scale"
+reattached=0
+for attempt in $(seq 1 30); do
+  probe_log=$(adb logcat -d -s M4DeviceProbe:I 2>/dev/null || true)
+  if grep -Fq "M4 PROBE SESSION REATTACHED" <<<"$probe_log"; then
+    reattached=1
+    break
+  fi
+  sleep 1
+done
+if [[ "$reattached" -ne 1 ]]; then
+  echo "M4 harness did not observe Activity recreation"
+  fail_with_diagnostics
+fi
 wait_for_m4_probe "M4 FORECAST WRITE PASS" "M4 FORECAST QA FAIL" 90
+probe_log=$(adb logcat -d -s M4DeviceProbe:I)
+if [[ "$(grep -Fc 'STAGE: copy fixture' <<<"$probe_log")" -ne 1 ]] || grep -Fq "M4 FORECAST QA FAIL" <<<"$probe_log"; then
+  echo "M4 Activity recreation started another import or produced a failure"
+  fail_with_diagnostics
+fi
+echo "M4 ACTIVITY RECREATION PASS: one import, retained UI status"
 capture_screen m4-forecast-write.png
 adb shell am force-stop "$package"
+restore_font_scale
+trap - EXIT
 adb shell am start -W -n "$package/$activity" --ez m4.verifyRestart true
 wait_for_marker "M4 FORECAST RESTART PASS" "M4 FORECAST RESTART FAIL" 30
 capture_screen m4-forecast-restart.png

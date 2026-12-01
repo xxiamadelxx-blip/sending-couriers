@@ -35,22 +35,50 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Android-only probe for video frame extraction, local OCR, and structured review candidates. */
 public final class M4DeviceProbeActivity extends Activity {
     private static final String PROBE_TAG="M4DeviceProbe";
-    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    // Debug-only session: keep the running task and its last status across recreation.
+    private static final class ProbeSession {
+        final ExecutorService worker=Executors.newSingleThreadExecutor();
+        String status="M4 synthetic offline video probe…";
+        TextView view;
+
+        void attach(TextView next) {
+            view=next;
+            view.setText(status);
+        }
+
+        void detach(TextView previous) {
+            if(view==previous) view=null;
+        }
+
+        void show(String text) {
+            status=text;
+            if(view!=null) view.setText(text);
+        }
+    }
+    private ProbeSession session;
     private TextView label;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         label=new TextView(this);label.setTextColor(Color.WHITE);label.setBackgroundColor(Color.rgb(18,24,29));
         label.setTextSize(22);label.setGravity(Gravity.CENTER);label.setPadding(32,32,32,32);
-        setContentView(label);label.setText("M4 synthetic offline video probe…");
-        if(getIntent().getBooleanExtra("m4.verifyReal",false)) worker.execute(this::verifyRealAfterRestart);
-        else if(getIntent().getBooleanExtra("m4.verifyRestart",false)) worker.execute(this::verifyForecastAfterRestart);
-        else if(getIntent().getBooleanExtra("m6.verifyWorker",false)) worker.execute(this::verifyM6Worker);
-        else if(getIntent().getBooleanExtra("m6.verifyRestart",false)) worker.execute(this::verifyM6Restart);
-        else if(getIntent().getBooleanExtra("m6.checkOffline",false)) worker.execute(this::checkM6Offline);
-        else if(getIntent().getBooleanExtra("m6.queueReboot",false)) worker.execute(this::queueM6RebootWork);
-        else if(getIntent().getBooleanExtra("m6.verifyReboot",false)) worker.execute(this::verifyM6Reboot);
-        else worker.execute(this::runProbe);
+        setContentView(label);
+        session=(ProbeSession)getLastNonConfigurationInstance();
+        if(session!=null) {
+            session.attach(label);
+            Log.i(PROBE_TAG,"M4 PROBE SESSION REATTACHED");
+            return;
+        }
+        session=new ProbeSession();
+        session.attach(label);
+        if(getIntent().getBooleanExtra("m4.verifyReal",false)) session.worker.execute(this::verifyRealAfterRestart);
+        else if(getIntent().getBooleanExtra("m4.verifyRestart",false)) session.worker.execute(this::verifyForecastAfterRestart);
+        else if(getIntent().getBooleanExtra("m6.verifyWorker",false)) session.worker.execute(this::verifyM6Worker);
+        else if(getIntent().getBooleanExtra("m6.verifyRestart",false)) session.worker.execute(this::verifyM6Restart);
+        else if(getIntent().getBooleanExtra("m6.checkOffline",false)) session.worker.execute(this::checkM6Offline);
+        else if(getIntent().getBooleanExtra("m6.queueReboot",false)) session.worker.execute(this::queueM6RebootWork);
+        else if(getIntent().getBooleanExtra("m6.verifyReboot",false)) session.worker.execute(this::verifyM6Reboot);
+        else session.worker.execute(this::runProbe);
     }
 
     private void runProbe() {
@@ -643,6 +671,13 @@ public final class M4DeviceProbeActivity extends Activity {
         return null;
     }
 
-    private void show(String text) { runOnUiThread(()->label.setText(text)); }
-    @Override protected void onDestroy() { worker.shutdownNow();super.onDestroy(); }
+    private void show(String text) { runOnUiThread(()->session.show(text)); }
+
+    @Override public Object onRetainNonConfigurationInstance() { return session; }
+
+    @Override protected void onDestroy() {
+        session.detach(label);
+        if(!isChangingConfigurations()) session.worker.shutdownNow();
+        super.onDestroy();
+    }
 }
