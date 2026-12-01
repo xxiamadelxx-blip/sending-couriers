@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyForecast,saveProfile,planDay,parseWindows,saveDay,saveTimeline,importDays,normalizeForecast,predict,backtest,ensureForecast,evaluateForecasts,weekPlan,saveScenario,localClock,addDays,syncSlots,forecastClock,mergeForecast,videoImportReceipt,restoreVideoOrderEvidence,forecastReport} from '../web/forecast.mjs';
+import {emptyForecast,saveProfile,planDay,inferredPlan,parseWindows,saveDay,saveTimeline,importDays,normalizeForecast,predict,backtest,ensureForecast,evaluateForecasts,weekPlan,saveScenario,localClock,addDays,syncSlots,forecastClock,mergeForecast,videoImportReceipt,restoreVideoOrderEvidence,forecastReport} from '../web/forecast.mjs';
 import {emptyState,normalizeState,mergeImport,upsertEntry,calculate,forecastFinances,setPaymentTerms} from '../web/core.mjs';
 import {COUNT_CONFIG,validCountModel,resetCountModels,installCountModels,exportCountModels} from '../web/forecast-count.mjs';
 const profile=(data=emptyForecast(),patch={})=>saveProfile(data,{effectiveFrom:'2026-01-01',timezone:'Europe/Moscow',zone:'Test',outsidePayment:'UNKNOWN',week:Array.from({length:7},()=>({intervals:parseWindows('09:00–14:00;17:00–21:00'),accountedMin:840})),...patch},'2026-01-01T00:00:00Z');
@@ -357,4 +357,31 @@ test('day normalization retains order/pause conflicts and derives work exposure'
  const outside=saveDay(profile(),{date:'2026-10-02',orders:1,ordersConfirmed:true,precision:'intervals',intervals:parseWindows('09:00–13:00;14:00–17:00'),workConfirmed:true,evidenceComplete:true,orderEvidence:[{id:'order-2',acceptedMin:770,deliveredMin:860,confirmed:true}]}).days['2026-10-02'];
  assert.equal(outside.onOrderMin,90);
  assert.deepEqual(outside.conflicts,['Доставка выходит за подтверждённые рабочие окна. Уточните рабочее время.']);
+});
+
+
+test('inferred plan uses only eligible past history, prioritizes weekdays, and preserves unknowns',()=>{
+ const date='2026-10-16';
+ const row=(offset,workingMin,patch={})=>({date:addDays(date,offset),completed:true,conflicts:[],workConfirmed:true,estimatedExposureJustified:false,workingMin,intervals:[],estimatedIntervals:[],zone:'Z',timezone:'Europe/Moscow',...patch});
+ const data=(rows,typicalPlan)=>({days:Object.fromEntries(rows.map(r=>[r.date,r])),typicalPlan});
+ const empty=inferredPlan(data([]),date);
+ assert.equal(empty.workingMin,null);assert.equal(empty.accountedMin,null);assert.equal(empty.slotMin,null);assert.equal(empty.assumption,null);
+ const history=data([row(-7,60),row(-14,180),row(-21,240),row(-1,900),row(0,1000),row(1,1000)]);
+ const before=JSON.stringify(history),same=inferredPlan(history,date);
+ assert.equal(same.workingMin,180);assert.equal(same.accountedMin,null);assert.equal(JSON.stringify(history),before);
+ const eligible=data([row(-1,120),row(-2,240),row(-3,360),row(-4,480),row(-5,900,{completed:false}),row(-6,999,{conflicts:['conflict']}),row(-8,1000,{workConfirmed:false})]);
+ assert.equal(inferredPlan(eligible,date).workingMin,360);
+ const capped=data(Array.from({length:70},(_,k)=>row(-k-1,k<28?240:900)));
+ assert.equal(inferredPlan(capped,date).workingMin,240);
+});
+
+test('inferred plan respects repeated work intervals, justified estimates and saved templates',()=>{
+ const date='2026-10-16',work=parseWindows('09:00–14:00'),other=parseWindows('10:00–16:00');
+ const row=(offset,workingMin,patch={})=>({date:addDays(date,offset),completed:true,conflicts:[],workConfirmed:true,estimatedExposureJustified:false,workingMin,intervals:[],estimatedIntervals:[],zone:'Z',timezone:'Europe/Moscow',...patch});
+ const data=(rows,typicalPlan)=>({days:Object.fromEntries(rows.map(r=>[r.date,r])),typicalPlan});
+ const rows=[row(-1,300,{intervals:work}),row(-2,300,{intervals:work}),row(-3,300,{workConfirmed:false,estimatedExposureJustified:true,estimatedIntervals:work}),row(-4,360,{intervals:other})];
+ const inferred=inferredPlan(data(rows),date);
+ assert.equal(inferred.workingMin,300);assert.deepEqual(inferred.intervals,work);assert.equal(inferred.accountedMin,null);
+ const saved=inferredPlan(data(rows,{intervals:other,zone:'T',timezone:'UTC',source:'saved'}),date);
+ assert.equal(saved.workingMin,360);assert.deepEqual(saved.intervals,other);assert.equal(saved.zone,'T');assert.equal(saved.timezone,'UTC');assert.equal(saved.source,'saved');
 });

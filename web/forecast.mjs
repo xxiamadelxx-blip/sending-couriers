@@ -745,16 +745,36 @@ export function syncSlots(data,entries) {
   clearStaleFinanceSlotDays(days,byDate);
   return {...data,days};
 }
+function inferredHistoryRows(data,date) {
+  const eligible=Object.values(data.days)
+    .filter(d=>d.date<date&&d.completed&&!d.conflicts.length&&(d.workConfirmed||d.estimatedExposureJustified)&&d.workingMin>0)
+    .sort((a,b)=>a.date.localeCompare(b.date))
+    .slice(-28);
+  const same=eligible.filter(d=>weekday(d.date)===weekday(date));
+  return same.length>=3?same:eligible;
+}
+
+function repeatedWorkIntervals(rows,fallback) {
+  const grouped=new Map();
+  for(const d of rows) {
+    const w=d.workConfirmed?d.intervals:d.estimatedIntervals;
+    if(!w?.length)continue;
+    const key=JSON.stringify(w.filter(i=>i.state==='WORK'));
+    const g=grouped.get(key)??{n:0,list:w};
+    g.n++;
+    grouped.set(key,g);
+  }
+  const best=[...grouped.values()].sort((a,b)=>b.n-a.n)[0];
+  return best?.n>=3?best.list:fallback;
+}
+
 export function inferredPlan(data,date) {
-  const eligible=Object.values(data.days).filter(d=>d.date<date&&d.completed&&!d.conflicts.length&&(d.workConfirmed||d.estimatedExposureJustified)&&d.workingMin>0).sort((a,b)=>a.date.localeCompare(b.date)).slice(-28);
-  const same=eligible.filter(d=>weekday(d.date)===weekday(date)),rows=same.length>=3?same:eligible;
+  const rows=inferredHistoryRows(data,date);
   const template=data.typicalPlan;
   let list=template?.intervals??[];
-  if(!list.length) {
-    const grouped=new Map();for(const d of rows){const w=d.workConfirmed?d.intervals:d.estimatedIntervals;if(!w?.length)continue;const key=JSON.stringify(w.filter(i=>i.state==='WORK'));const g=grouped.get(key)??{n:0,list:w};g.n++;grouped.set(key,g);}
-    const best=[...grouped.values()].sort((a,b)=>b.n-a.n)[0];if(best?.n>=3)list=best.list;
-  }
-  const totals=rows.map(d=>d.workingMin).sort((a,b)=>a-b),workingMin=list.length?workingMinutes(list):rows.length>=3?totals[Math.floor(totals.length/2)]:null;
+  if(!list.length)list=repeatedWorkIntervals(rows,list);
+  const totals=rows.map(d=>d.workingMin).sort((a,b)=>a-b);
+  const workingMin=list.length?workingMinutes(list):rows.length>=3?totals[Math.floor(totals.length/2)]:null;
   return {date,profileVersion:null,zone:template?.zone??rows.at(-1)?.zone??'',timezone:template?.timezone??rows.at(-1)?.timezone??'Europe/Moscow',intervals:list,workingMin,accountedMin:null,slotMin:null,rest:false,assumption:workingMin!=null?'Типовой график из истории — допущение':null,source:template?.source??'historical median'};
 }
 export function predict(data,date,plan=planDay(data,date)) {
