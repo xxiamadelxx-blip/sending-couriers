@@ -31,10 +31,17 @@ def adb(*args, binary=False, check=True):
 
 
 def dump(name):
-    adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
-    xml = adb("exec-out", "cat", "/sdcard/window.xml")
-    (OUT / f"{name}.xml").write_text(xml)
-    return ET.fromstring(xml)
+    """Read fresh app/device UI; a recurring system launcher ANR is not app UI."""
+    path = "/sdcard/window.xml"
+    for attempt in range(4):
+        adb("shell", f"rm -f {path} && uiautomator dump {path}")
+        xml = adb("exec-out", "cat", path)
+        (OUT / f"{name}.xml").write_text(xml)
+        root = ET.fromstring(xml)
+        if not dismiss_launcher_anr(root):
+            return root
+        (OUT / f"{name}-launcher-anr-{attempt}.xml").write_text(xml)
+    raise RuntimeError(f"Android launcher ANR covered {name} after four attempts")
 
 
 def screenshot(name):

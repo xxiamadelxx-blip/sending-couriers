@@ -212,3 +212,18 @@ class LauncherAnrTests(TestCase):
             for dialog in dialogs:
                 self.assertFalse(device.dismiss_launcher_anr(dialog))
         adb.assert_not_called()
+
+    def test_snapshot_retries_launcher_at_any_phase_and_clears_stale_device_xml(self):
+        from tempfile import TemporaryDirectory
+        launcher = ET.tostring(self.dialog(), encoding="unicode")
+        form = '<hierarchy><node package="ru.courier.finance.transfer" text="Сохранить слот" /></hierarchy>'
+        with TemporaryDirectory() as out, patch.object(device, "OUT", Path(out)), \
+                patch.object(device, "adb", side_effect=["", launcher, "", "", form]) as adb, \
+                patch.object(device.time, "sleep"):
+            self.assertEqual(device.find_node(device.dump("editing"), "Сохранить слот").get("package"),
+                             "ru.courier.finance.transfer")
+            self.assertEqual((Path(out) / "editing.xml").read_text(), form)
+            self.assertTrue((Path(out) / "editing-launcher-anr-0.xml").is_file())
+            commands = [call.args for call in adb.call_args_list]
+            fresh = ("shell", "rm -f /sdcard/window.xml && uiautomator dump /sdcard/window.xml")
+            self.assertEqual(commands.count(fresh), 2)
