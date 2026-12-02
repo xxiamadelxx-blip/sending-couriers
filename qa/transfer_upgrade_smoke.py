@@ -68,6 +68,10 @@ device.adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
 device.adb('install', str(args.old.resolve()))
 launch_transfer()
 device.wait_home(args.home_timeout_seconds)
+# The installed default is dark. Change a real setting through the old app and
+# require the new app to read it, rather than only testing the default.
+device.tap_node('Включить дневную тему')
+device.wait_node('Включить ночную тему')
 device.add_slot(hours=4, orders=8, reward=1200)
 device.tap_node('Период')
 device.tap_visible_node('Записи периода')
@@ -90,6 +94,8 @@ device.adb('install', '-r', str(args.new.resolve()))
 device.adb('shell', 'am', 'force-stop', device.PACKAGE)
 launch_transfer()
 device.wait_home(args.home_timeout_seconds)
+device.wait_node('Включить ночную тему')
+device.screenshot('after-update-retained-theme')
 device.tap_node('Период')
 device.tap_visible_node('Записи периода')
 assert_slot_visible(device.dump('after-update'), 'after-update')
@@ -99,6 +105,7 @@ device.screenshot('after-update')
 # the same Android DocumentsUI workflow available to the courier.
 from xlsx_import_smoke import exported_state
 saved = exported_state()
+assert saved.get('settings', {}).get('theme') == 'light', 'Upgrade changed the saved theme'
 entries = saved.get('entries')
 assert isinstance(entries, list) and len(entries) == 1, (
     f"Upgrade must preserve exactly one synthetic slot, got {len(entries) if isinstance(entries, list) else 'invalid'}"
@@ -107,4 +114,4 @@ slot = entries[0]
 for key, expected in [('dailyHours', 4), ('dailyOrders', 8), ('reward', 1200)]:
     assert slot.get(key) == expected, f"Upgrade changed persisted {key}: {slot.get(key)} != {expected}"
 kind = 'production signer' if args.release_build_tools else 'QA signer'
-print(f'PASS: {kind} upgrade retained one stored slot: 4h, 8 orders, 1200 RUB')
+print(f'PASS: {kind} upgrade retained the light theme and one stored slot: 4h, 8 orders, 1200 RUB')
