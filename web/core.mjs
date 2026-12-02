@@ -722,9 +722,7 @@ function normalizeLegacyEntry(input, now) {
     }
   }, now);
 }
-function resolveLegacyPeriod(state, id, mode) {
-  const sources = entriesFor(state, id).filter(e => e.legacyReading && periodFor(e.legacyReading.date).id === id)
-    .sort((a, b) => a.legacyReading.date.localeCompare(b.legacyReading.date));
+function resolveLegacyPeriod(state, sources, mode) {
   const replacements = new Map();
   let previous = null;
   for (const row of sources) {
@@ -754,7 +752,7 @@ function resolveOldReadings(state) {
     // Resolved daily values and manually edited contributions are never reinterpreted.
     const hasDaily = resolved.some(e => e.legacyReading.interpretation === 'daily');
     const accumulated = monotonic && !hasDaily && (resolved.length > 0 || sources.some(e => e.legacyReading.hours > 24));
-    state = resolveLegacyPeriod(state, id, accumulated ? 'cumulative' : 'daily');
+    state = resolveLegacyPeriod(state, sources, accumulated ? 'cumulative' : 'daily');
   }
   return state;
 }
@@ -861,10 +859,21 @@ function mergeImportSettings(state, incoming, parsed) {
 function mergeImportEntries(state, incoming, parsed) {
   const byId = new Map(state.entries.map(e => [e.id, e]));
   const oldInput = incoming.schemaVersion !== SCHEMA_VERSION && !(Array.isArray(incoming) ? incoming : incoming.entries).some(e => e?.id != null);
+  // The legacy fallback only considers slots already present before the import.
+  // Build its index lazily: current backups and exact ID matches don't need it.
+  let slotsByDate;
   for (const row of parsed.entries) {
     let id = row.id;
     if (oldInput && !byId.has(id)) {
-      const matches = state.entries.filter(e => e.date === row.date);
+      if (!slotsByDate) {
+        slotsByDate = new Map();
+        for (const entry of state.entries) {
+          const slots = slotsByDate.get(entry.date);
+          if (slots) slots.push(entry);
+          else slotsByDate.set(entry.date, [entry]);
+        }
+      }
+      const matches = slotsByDate.get(row.date) ?? [];
       if (matches.length > 1) throw new Error(`В старой копии один итог за ${formatDate(row.date)}, а в приложении несколько слотов. Используйте копию новой версии или исправьте нужную запись в истории.`);
       if (matches.length === 1) id = matches[0].id;
     }

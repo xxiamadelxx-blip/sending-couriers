@@ -135,3 +135,24 @@ test('29 slots across fourteen days preserve unique IDs, day sums and period mon
   const backup = JSON.parse(JSON.stringify(state));
   assert.deepEqual(mergeImport(mergeImport(state, backup), backup), state);
 });
+
+test('legacy backup matches an exact ID before checking other slots on the same date', () => {
+  const otherDate = '2026-10-14', now = '2026-10-15T00:00:00Z';
+  const state = normalizeState({ schemaVersion: 6, entries: [
+    slot({ id: `day-${date}`, updatedAt: now }),
+    slot({ id: 'keep-second-slot', dailyHours: 2, updatedAt: now }),
+    slot({ id: 'keep-original-id', date: otherDate, updatedAt: now }),
+  ] });
+  const before = structuredClone(state);
+  const old = { schemaVersion: 2, entries: [
+    slot({ reward: 111, updatedAt: now }),
+    slot({ date: otherDate, reward: 222, updatedAt: now }),
+  ] };
+  const merged = mergeImport(state, old);
+  assert.equal(merged.entries.length, 3);
+  assert.equal(merged.entries.find(e => e.id === `day-${date}`).reward, 111);
+  assert.equal(merged.entries.find(e => e.id === 'keep-original-id').reward, 222);
+  assert.deepEqual(merged.entries.find(e => e.id === 'keep-second-slot'),
+    state.entries.find(e => e.id === 'keep-second-slot'));
+  assert.deepEqual(state, before);
+});
