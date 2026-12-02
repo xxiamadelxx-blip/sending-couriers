@@ -12,6 +12,9 @@ parser.add_argument('--old', type=Path, required=True)
 parser.add_argument('--new', type=Path, required=True)
 parser.add_argument('--release-build-tools', type=Path,
                     help='Verify both production signatures with aapt and apksigner before running.')
+parser.add_argument('--home-timeout-seconds', type=int, choices=range(45, 181),
+                    default=45, metavar='45..180',
+                    help='Allow a bounded additional wait on slow software emulators.')
 args = parser.parse_args()
 
 device.PACKAGE = 'ru.courier.finance.transfer'
@@ -64,7 +67,7 @@ device.adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
 
 device.adb('install', str(args.old.resolve()))
 launch_transfer()
-device.wait_home(45)
+device.wait_home(args.home_timeout_seconds)
 device.add_slot(hours=4, orders=8, reward=1200)
 device.tap_node('Период')
 device.tap_visible_node('Записи периода')
@@ -86,7 +89,7 @@ assert_slot_visible(device.dump('before-update'), 'before-update')
 device.adb('install', '-r', str(args.new.resolve()))
 device.adb('shell', 'am', 'force-stop', device.PACKAGE)
 launch_transfer()
-device.wait_home(45)
+device.wait_home(args.home_timeout_seconds)
 device.tap_node('Период')
 device.tap_visible_node('Записи периода')
 assert_slot_visible(device.dump('after-update'), 'after-update')

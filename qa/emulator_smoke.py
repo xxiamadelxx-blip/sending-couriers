@@ -50,14 +50,24 @@ def find_node(root, name):
 
 
 def dismiss_launcher_anr(root):
-    title = next((n for n in root.iter("node") if any(t in n.get("text", "") for t in
-                  ("Pixel Launcher isn't responding", "Quickstep isn't responding"))), None)
+    """Wait for the Android launcher; never interact with an app error dialog."""
+    nodes = list(root.iter("node"))
+    launcher_titles = ("Pixel Launcher isn't responding", "Quickstep isn't responding")
+    title = next((node for node in nodes
+                  if node.get("package") == "android"
+                  and node.get("resource-id") == "android:id/alertTitle"
+                  and node.get("text") in launcher_titles), None)
     if title is None:
         return False
-    button = find_node(root, "Close app")
+    button = next((node for node in nodes
+                   if node.get("package") == "android"
+                   and node.get("resource-id") == "android:id/aerr_wait"
+                   and node.get("text") == "Wait"), None)
     if button is None:
-        button = find_node(root, "Wait")
+        return False
     coords = list(map(int, re.findall(r"\d+", button.get("bounds", ""))))
+    if len(coords) != 4 or coords[0] >= coords[2] or coords[1] >= coords[3]:
+        return False
     adb("shell", "input", "tap", str((coords[0] + coords[2]) // 2), str((coords[1] + coords[3]) // 2))
     time.sleep(1)
     return True

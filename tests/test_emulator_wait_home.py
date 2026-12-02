@@ -188,3 +188,27 @@ class AndroidSmokeOracleTests(TestCase):
         self.assertGreaterEqual(taps[0][1], 407)
         self.assertLess(taps[0][1], 1670)
         self.assertEqual(sequence, ["tap", "focus", "text", "back"])
+
+
+class LauncherAnrTests(TestCase):
+    @staticmethod
+    def dialog(title="Quickstep isn't responding", package="android", bounds="[600,800][800,1000]"):
+        return ET.fromstring(f"""<hierarchy>
+          <node package="{package}" resource-id="android:id/alertTitle" text="{title}" />
+          <node package="android" resource-id="android:id/aerr_close" text="Close app" bounds="[10,10][50,50]" />
+          <node package="android" resource-id="android:id/aerr_wait" text="Wait" bounds="{bounds}" />
+        </hierarchy>""")
+
+    def test_waits_instead_of_restarting_the_launcher(self):
+        with patch.object(device, "adb") as adb, patch.object(device.time, "sleep"):
+            self.assertTrue(device.dismiss_launcher_anr(self.dialog()))
+        adb.assert_called_once_with("shell", "input", "tap", "700", "900")
+
+    def test_does_not_dismiss_foreign_dialogs_or_invalid_targets(self):
+        dialogs = (self.dialog(package="ru.courier.finance.transfer"),
+                   self.dialog(title="Courier Finance isn't responding"),
+                   self.dialog(bounds="[20,20][20,20]"))
+        with patch.object(device, "adb") as adb:
+            for dialog in dialogs:
+                self.assertFalse(device.dismiss_launcher_anr(dialog))
+        adb.assert_not_called()
