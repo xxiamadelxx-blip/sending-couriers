@@ -2,6 +2,22 @@ name: UI audit
 on:
   pull_request:
     branches: [main, qa/native-forecast-cold-start]
+  # The cleanup branch can be tested without merging its workflow into main.
+  push:
+    branches: [refactor/deep-cleanup-20261104-recovered]
+    paths:
+      - '.github/workflows/ui-audit.yml'
+      - 'android/**'
+      - 'app/**'
+      - 'm4/**'
+      - 'qa/**'
+      - 'tests/**'
+      - 'tools/**'
+      - 'web/**'
+      - '*.gradle'
+      - 'gradle.properties'
+      - 'build.py'
+      - 'package.json'
   workflow_dispatch:
     inputs:
       focus:
