@@ -21,12 +21,11 @@ test('approved layered pearlescent icon is embedded as an actual image resource,
  assert.deepEqual([launcher.readUInt32BE(16),launcher.readUInt32BE(20)],[512,512]);
  assert.equal(digest(launcher),'74396b61a9cc62f6898843673d6fee6f90dcc45b956fc5083ca4dbfe4657ca24');
 });
-test('Android 12 system icon and native launch overlay use the approved pearlescent mark',()=>{
+test('Android 12 uses the approved system splash without a second native overlay',()=>{
  assert.match(v31,/android:windowSplashScreenAnimatedIcon">@drawable\/approved_mark/);
  assert.match(v31,/android:windowSplashScreenBackground">#10151a/);
- assert.match(native,/setImageResource\(R\.drawable\.approved_mark\)/);
- assert.match(native,/layout\.setBackgroundColor\(0xFF10151A\)/);
- assert.match(native,/root\.removeView\(launch\)/);
+ assert.doesNotMatch(native,/\bcreateLaunch\s*\(/);
+ assert.doesNotMatch(native,/root\.addView\(launch\b/);
  assert.equal(mark.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
  assert.deepEqual([mark.readUInt32BE(16),mark.readUInt32BE(20)],[512,512]);
  assert.equal(digest(mark),'13ec9a78d10169862146b8dbc8ff004f4f67c49dd42dbf52c69082041dc43394');

@@ -3,11 +3,11 @@ import {createServer} from 'node:http';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,extname} from 'node:path';
-import {createRequire} from 'node:module';
+import { chromium, executablePath } from './browser-runtime.mjs';
 import {emptyState} from '../web/core.mjs';
 import {saveDay,saveForecastHours,forecastClock,addDays} from '../web/forecast.mjs';
 
-const {chromium}=createRequire(import.meta.url)(`${process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES}/playwright-core`);
+
 const root=fileURLToPath(new URL('../web/',import.meta.url));
 const out=fileURLToPath(new URL('../verification/1.7.8/',import.meta.url));await mkdir(out,{recursive:true});
 const server=createServer(async(req,res)=>{try{
@@ -16,7 +16,7 @@ const server=createServer(async(req,res)=>{try{
   res.writeHead(200,{'Content-Type':{'.html':'text/html','.mjs':'application/javascript','.css':'text/css'}[extname(path)]??'application/octet-stream'});
   res.end(await readFile(path));
 }catch{res.writeHead(404);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const browser=await chromium.launch({executablePath:fileURLToPath(new URL('../../tools/headless/chrome-headless-shell-linux64/chrome-headless-shell',import.meta.url)),headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const date=forecastClock(emptyState().forecast).date;
 const runs=[];
 try{for(const width of [360,390])for(const theme of ['dark','light']){

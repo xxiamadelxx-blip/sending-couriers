@@ -1,8 +1,8 @@
-import assert from 'node:assert/strict';import {createServer} from 'node:http';import {readFile,writeFile,mkdir} from 'node:fs/promises';import {fileURLToPath} from 'node:url';import {resolve,extname} from 'node:path';import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';import {createServer} from 'node:http';import {readFile,writeFile,mkdir} from 'node:fs/promises';import {fileURLToPath} from 'node:url';import {resolve,extname} from 'node:path';import { chromium, executablePath } from './browser-runtime.mjs';
 import {emptyState,calculate} from '../web/core.mjs';import {saveDay,parseWindows,addDays,forecastClock} from '../web/forecast.mjs';
-const {chromium}=createRequire(import.meta.url)(`${process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES}/playwright-core`),root=fileURLToPath(new URL('../web/',import.meta.url)),out=fileURLToPath(new URL('../verification/1.7.1/',import.meta.url));await mkdir(out,{recursive:true});
+const root=fileURLToPath(new URL('../web/',import.meta.url)),out=fileURLToPath(new URL('../verification/1.7.1/',import.meta.url));await mkdir(out,{recursive:true});
 const server=createServer(async(req,res)=>{try{const p=resolve(root,'.'+new URL(req.url,'http://local').pathname.replace(/^\/$/,'/index.html'));if(!p.startsWith(root))throw Error();res.writeHead(200,{'Content-Type':{'.mjs':'application/javascript','.css':'text/css','.html':'text/html'}[extname(p)]??'application/octet-stream'});res.end(await readFile(p));}catch{res.writeHead(404);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const browser=await chromium.launch({executablePath:fileURLToPath(new URL('../../tools/headless/chrome-headless-shell-linux64/chrome-headless-shell',import.meta.url)),headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 try{
  const state=emptyState();state.settings.theme='light';state.settings.soundEnabled=false;state.settings.hapticsEnabled=false;const date=forecastClock(state.forecast).date;
  // Synthetic work facts only. No user's income/payment data appears in delivered screenshots.

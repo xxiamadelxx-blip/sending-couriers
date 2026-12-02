@@ -3,9 +3,8 @@ import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, extname } from 'node:path';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const { chromium } = require(`${process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES}/playwright-core`);
+import { chromium, executablePath } from './browser-runtime.mjs';
+
 const root = fileURLToPath(new URL('../web/', import.meta.url));
 const output = fileURLToPath(new URL('../verification/1.7.1/', import.meta.url));
 await mkdir(output, {recursive:true});
@@ -19,7 +18,7 @@ const server = createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const url=`http://127.0.0.1:${server.address().port}`;
-const browser=await chromium.launch({executablePath:fileURLToPath(new URL('../../tools/headless/chrome-headless-shell-linux64/chrome-headless-shell',import.meta.url)),headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const compact=x=>x.replace(/\s/g,'');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('courier-finance-v1')));
 const fixture={schemaVersion:3,entries:Array.from({length:7},(_,i)=>({id:`qa-slot-${i}`,date:`2026-10-${16+i}`,periodId:'2026-10-16',dailyHours:i===6?9:10,dailyOrders:12,reward:i===0?8400:0,tax:0,parkCommission:0,tips:0,separateBonus:0,note:'Синтетический пример макета',createdAt:'2026-10-16T00:00:00Z',updatedAt:'2026-10-16T00:00:00Z'})),closures:{'2026-10-02':{finalAdjustment:700,note:'Факт старого окна',closedAt:'2026-10-16T00:00:00Z'}}};

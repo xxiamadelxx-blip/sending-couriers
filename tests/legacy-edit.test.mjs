@@ -3,9 +3,8 @@ import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, extname } from 'node:path';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || `${process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES}/playwright-core`);
+import { chromium, executablePath } from './browser-runtime.mjs';
+
 const root = fileURLToPath(new URL('../web/', import.meta.url));
 const output = fileURLToPath(new URL('../verification/1.6.1/', import.meta.url));
 const server = createServer(async (req, res) => {
@@ -17,7 +16,7 @@ const server = createServer(async (req, res) => {
   } catch { res.writeHead(404); res.end(); }
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 const compact = text => text.replace(/\s/g, '');
 const results = [];
 try {

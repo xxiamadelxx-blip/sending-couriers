@@ -3,11 +3,11 @@ import {createServer} from 'node:http';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,extname} from 'node:path';
-import {createRequire} from 'node:module';
-const {chromium}=createRequire(import.meta.url)(`${process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES}/playwright-core`);
+import { chromium, executablePath } from './browser-runtime.mjs';
+
 const root=fileURLToPath(new URL('../web/',import.meta.url)),output=fileURLToPath(new URL('../verification/1.7.1/',import.meta.url));await mkdir(output,{recursive:true});
 const server=createServer(async(req,res)=>{try{const p=resolve(root,'.'+new URL(req.url,'http://local').pathname.replace(/^\/$/,'/index.html'));if(!p.startsWith(root))throw Error();res.setHeader('Content-Type',{'.html':'text/html','.mjs':'text/javascript','.css':'text/css'}[extname(p)]||'application/octet-stream');res.end(await readFile(p));}catch{res.writeHead(404);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const browser=await chromium.launch({executablePath:fileURLToPath(new URL('../../tools/headless/chrome-headless-shell-linux64/chrome-headless-shell',import.meta.url)),args:['--no-sandbox','--disable-dev-shm-usage']});
+const browser=await chromium.launch({executablePath,args:['--no-sandbox','--disable-dev-shm-usage']});
 const fixture=theme=>({schemaVersion:5,settings:{theme,premiumCycleStart:null,soundEnabled:false,hapticsEnabled:false,paymentRules:[]},closures:{},entries:[31,31,32].map((orders,i)=>({id:'risk-'+i,date:'2026-10-'+(16+i),dailyHours:21,dailyOrders:orders,reward:i===2?3400:3000,tips:0,separateBonus:0,tax:0,parkCommission:0,note:'',periodId:'2026-10-16',createdAt:'2026-10-22T00:00:00Z',updatedAt:'2026-10-22T00:00:00Z'}))});
 const compact=s=>s.replace(/\s/g,'');const results=[];
 async function setup(width,data){const context=await browser.newContext({viewport:{width,height:844},locale:'ru-RU',timezoneId:'Europe/Moscow'});await context.addInitScript(input=>{if(!localStorage.getItem('native-test'))localStorage.setItem('native-test',JSON.stringify(input));window.__writeOk=true;window.__themes=[];window.__exports=[];window.CourierNative={readState:()=>localStorage.getItem('native-test'),writeState:value=>{if(!window.__writeOk)return false;localStorage.setItem('native-test',value);return true;},applyTheme:theme=>window.__themes.push(theme),ready:()=>{},feedback:()=>{},exportFile:(...args)=>window.__exports.push(args)};},data);const page=await context.newPage();await page.goto(`http://127.0.0.1:${server.address().port}`);await page.locator('#summaryGross').waitFor();return {context,page};}
