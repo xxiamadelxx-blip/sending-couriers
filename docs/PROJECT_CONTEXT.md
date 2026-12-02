@@ -1,16 +1,15 @@
 # Project context
 
 ## Working branch and release status
-- One working branch: `refactor/deep-cleanup-20261104-recovered`; [draft PR #19](https://github.com/xxiamadelxx-blip/sending-couriers/pull/19). Do not merge before acceptance or deliver an APK before the full refactor is complete.
+- Working branch: `refactor/deep-cleanup-20261104-recovered`; [draft PR #19](https://github.com/xxiamadelxx-blip/sending-couriers/pull/19). Do not merge or deliver an APK before full acceptance.
 - Installed release: **1.7.36** (source `9e8e9e6`, code 50). Candidate: **1.7.37** (code 51), not released. Both use `ru.courier.finance.transfer` and the established signing certificate.
-- [Architecture](ARCHITECTURE.md), [repo rules](../AGENTS.md), and [residual audit](REFACTOR_REMAINING_AUDIT.md). Historical context: [November](archive/REFACTOR_CHECKPOINTS_2026-11.md), [December checkpoint](archive/REFACTOR_CHECKPOINTS_2026-12-02.md).
+- [Architecture](ARCHITECTURE.md), [repo rules](../AGENTS.md), [audit and test evidence](REFACTOR_REMAINING_AUDIT.md). Historical context: [November](archive/REFACTOR_CHECKPOINTS_2026-11.md), [December checkpoint](archive/REFACTOR_CHECKPOINTS_2026-12-02.md).
 
 ## Current evidence
-- Android accepted the exact original-signed upgrade and retained a synthetic slot at the storage level. The exact signed UI data-entry and export sequence is not yet verified. [All six Android 35 UI gates](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46963517962) passed separately with a temporary QA signer.
-- The [M4/M6 probe](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46972686851) verified synthetic video OCR, forecast persistence, offline behavior and restart recovery.
-- On the candidate checkout: 299 declared JavaScript tests and 111 Python tests pass. Android unit and lint evidence is linked in the residual audit.
-- The public Android contract matches 1.7.36: identical APK permission declarations, 18 JavaScript bridge signatures, four callbacks, backup configuration and SQLite v5 identity. The four schema/migration SQL assets in the signed APK pair match byte for byte. This is separate from runtime upgrade coverage.
-- The separate `premium-payout-ui.test.mjs` passes with the candidate assets and with those extracted from the released APK, at 360 and 390 CSS px. It checks the documented 2,380 ₽ before the period ends, 2,848 ₽ after it ends, both premium components, help dialog, and unchanged recorded facts. It does not replace or mark the full historical premium suite green.
+- Product source `d7bd8c`: 300 JavaScript and 114 Python regressions passed. Five targeted browser suites also passed on the 30 web assets extracted from the original-signed candidate; all 30 match this source byte for byte.
+- [Android 35 M4/M6](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46991491378) passed offline synthetic video OCR, forecast persistence and restart/catch-up. [Historical Android smoke](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46991500520) passed independently; it is not acceptance of the current original-signed update.
+- The latest original-signed APK matches the released app's package, signing certificate, permissions and eight common SQL assets. Source checks cover the bridge and backup declarations. The earlier exact signed update at `f21785d` retained a directly seeded slot; that is storage-only evidence for an older candidate, not final WebView or export evidence.
+- All ten remaining old browser scenarios also differ on the shipped baseline; their corresponding current checks and any remaining coverage gaps are listed in the [audit](REFACTOR_REMAINING_AUDIT.md#legacy-browser-scenario-triage). Do not mark the old suites as passing or use them to justify a formula or UI change.
 
 ## Next pending item
-- Separate outdated legacy browser expectations from reproducible product debt using the released baseline and accepted requirements. Then complete final repository cleanup and acceptance; preserve current data, formulas, and UI. No testing on the owner's working device.
+- Complete the original-signer Android sequence from the released APK: enter a synthetic slot and settings in the app, update in place, confirm them on-screen and export. Keep the separately test-signed Android matrix and source-backed screenshots distinct. Do not test on the owner's working phone.
