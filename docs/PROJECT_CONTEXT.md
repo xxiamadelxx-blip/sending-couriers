@@ -1,19 +1,15 @@
 # Project context
 
 ## Working branch and release status
-- One working branch: `refactor/deep-cleanup-20261104-recovered`; [draft PR #19](https://github.com/xxiamadelxx-blip/sending-couriers/pull/19). Do not merge before acceptance.
-- **Installed release: 1.7.36**, as confirmed by the owner on 2026-12-02. Current candidate: **1.7.37 / versionCode 51**; not released. Package: `ru.courier.finance.transfer`.
-- Treat subsequent changes as the post-1.7.36 candidate. Before releasing, verify update from the original production-signed 1.7.36 to 1.7.37 with the same signing certificate. CI now rebuilds the historical 1.7.36 source with a QA key; that is useful migration evidence, not production-signing proof.
-- Never substitute a test key for the original signer. An unsigned transfer artifact or test-signed build is not an update for the owner.
+- One working branch: `refactor/deep-cleanup-20261104-recovered`; [draft PR #19](https://github.com/xxiamadelxx-blip/sending-couriers/pull/19). Do not merge before acceptance or deliver an APK before the full refactor is complete.
+- Installed release: **1.7.36** (source `9e8e9e6`, code 50). Candidate: **1.7.37** (code 51), not released. Both use `ru.courier.finance.transfer` and the established signing certificate.
+- [Architecture](ARCHITECTURE.md), [repo rules](../AGENTS.md), and [residual audit](REFACTOR_REMAINING_AUDIT.md). Historical context: [November](archive/REFACTOR_CHECKPOINTS_2026-11.md), [December checkpoint](archive/REFACTOR_CHECKPOINTS_2026-12-02.md).
 
-## Boundaries
-- [Architecture](ARCHITECTURE.md) and [repository rules](../AGENTS.md). Local finances, SQLite and SharedPreferences; weather is optional. No feature, data, visual, or contract changes during cleanup.
-- Historical acceptance and refactor evidence: [November](archive/REFACTOR_CHECKPOINTS_2026-11.md), [December checkpoint](archive/REFACTOR_CHECKPOINTS_2026-12-02.md).
+## Current evidence
+- Android accepted the exact original-signed upgrade and retained a synthetic slot at the storage level. The exact signed UI data-entry and export sequence is not yet verified. [All six Android 35 UI gates](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46963517962) passed separately with a temporary QA signer.
+- The [M4/M6 probe](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46972686851) verified synthetic video OCR, forecast persistence, offline behavior and restart recovery.
+- On the candidate checkout: 299 declared JavaScript tests and 108 Python tests pass. Android unit and lint evidence is linked in the residual audit.
+- The separate `premium-payout-ui.test.mjs` passes with the candidate assets and with those extracted from the released APK, at 360 and 390 CSS px. It checks the documented 2,380 ₽ before the period ends, 2,848 ₽ after it ends, both premium components, help dialog, and unchanged recorded facts. It does not replace or mark the full historical premium suite green.
 
-## Verified baseline for this package
-- Source `d3ca9a6`: [M4 Android OCR and build](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46928019597) passed with synthetic fixtures; private video QA not run.
-- Same app tree at `4a4efc0`: [code quality and Android 35](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46931433606) passed, including 295 JS / 99 Python, both test builds and all six UI gates. Upgrade used temporary signing only.
-
-## Current batch and next step
-- [Residual audit](REFACTOR_REMAINING_AUDIT.md) records confirmed findings, limitations and what stays. The packager now puts the synthetic video in the dedicated debug probe only; CI will assert what each actual APK contains.
-- Packaging was verified in [M4 CI](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46935497636); all six [Android 35 UI gates](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46935497646) passed on the pre-candidate SHA. Run fresh CI for the candidate version and keep the original-signer check open until run.
+## Next pending item
+- Separate outdated legacy browser expectations from reproducible product debt using the released baseline and accepted requirements. Then complete final repository cleanup and acceptance; preserve current data, formulas, and UI. No testing on the owner's working device.
