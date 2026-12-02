@@ -16,7 +16,7 @@ const initial = {
   ],
 };
 
-test('dated tariffs and theme use durable settings without changing recorded work', async () => {
+test('dated tariffs, appearance, and feedback use durable settings without changing recorded work', async () => {
   const server = createServer(async (req, res) => {
     try {
       const file = resolve(root, '.' + new URL(req.url, 'http://local').pathname.replace(/^\/$/, '/index.html'));
@@ -34,6 +34,7 @@ test('dated tariffs and theme use durable settings without changing recorded wor
       await context.addInitScript(input => {
         if (!localStorage.getItem('tariff-test')) localStorage.setItem('tariff-test', JSON.stringify(input));
         window.allowWrite = true;
+        window.feedbackCalls = [];
         window.CourierNative = {
           readState: () => localStorage.getItem('tariff-test'),
           writeState: json => {
@@ -41,7 +42,7 @@ test('dated tariffs and theme use durable settings without changing recorded wor
             localStorage.setItem('tariff-test', json);
             return true;
           },
-          applyTheme: () => {}, ready: () => {}, feedback: () => {},
+          applyTheme: () => {}, ready: () => {}, feedback: (...args) => window.feedbackCalls.push(args),
         };
       }, initial);
       const page = await context.newPage();
@@ -55,6 +56,7 @@ test('dated tariffs and theme use durable settings without changing recorded wor
       const gross = async () => (await page.locator('#summaryGross').innerText()).replace(/\s/g, '');
       // 10h × 360 + 10 tips + 50 bonus − 77 tax − 123 commission.
       assert.equal(await gross(), '3460₽');
+      assert.deepEqual(await page.evaluate(() => window.feedbackCalls), [], 'no feedback on startup');
       await page.locator('#navSettings').click();
       assert.equal(await page.locator('#paymentPeriod').inputValue(), '2026-10-16');
       await page.getByText('Остальные условия', { exact: true }).click();
@@ -94,9 +96,21 @@ test('dated tariffs and theme use durable settings without changing recorded wor
       assert.equal(both.settings.paymentRules.find(x => x.effectivePeriodStart === '2026-10-30').hourlyRate, 450);
       assert.deepEqual(both.entries, first.entries);
       await page.locator('#themeSelect').selectOption('dark');
+      await page.locator('#soundEnabled').uncheck();
+      await page.locator('#hapticsEnabled').uncheck();
+      await page.locator('#feedbackTest').click();
+      assert.deepEqual(await page.evaluate(() => window.feedbackCalls.at(-1)), ['success', false, false]);
+      await page.evaluate(() => window.allowWrite = false);
+      await page.locator('#soundEnabled').click();
+      assert.equal(await page.locator('#soundEnabled').isChecked(), false);
+      assert.match(await page.locator('#preferencesError').innerText(), /Не удалось сохранить/);
+      assert.equal((await stored()).settings.soundEnabled, false);
       await page.reload();
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
       assert.equal(await gross(), '4060₽', 'current period uses 420 ₽/h, not the future 450 ₽/h tariff');
+      await page.locator('#navSettings').click();
+      assert.equal(await page.locator('#soundEnabled').isChecked(), false);
+      assert.equal(await page.locator('#hapticsEnabled').isChecked(), false);
       const final = await stored();
       for (const entry of initial.entries) {
         const saved = final.entries.find(x => x.id === entry.id);

@@ -109,7 +109,7 @@ The original failing suites remain in the tree. A targeted replacement means the
 
 | Historical scenario | First differing expectation on released 1.7.36 too | Current contract / remaining scope |
 |---|---|---|
-| `interaction-ui` | 2,400 ₽ base deficit; shipped formula includes 10 ₽ tips. Later checks assumed old card sizing and calculator access. | Current test covers preferences/rollback and separate financial fixtures; identify any remaining historical actions before replacing selectors. |
+| `interaction-ui` | 2,400 ₽ base deficit; shipped formula includes 10 ₽ tips. Later checks assumed old card sizing and calculator access. | Current test covers silent startup, sound/vibration, rollback and separate financial fixtures. The standalone calculator and manual-inset controls were absent from both shipped and candidate HTML; they were not removed by this refactor. |
 | `payment-theme-ui` | 3,660 ₽ gross ignored 77 ₽ tax and 123 ₽ park commission. | `tariff-settings-ui` covers the documented 3,460 ₽, dated tariffs, rollback, persistence and all seven validated inputs. |
 | `payout-theme-ui` | 44 px toggle and old risk colors; released toggle was 48 px. | Keep payout-risk model tests, current theme and export checks. Historical visual assertions are not a sign-off. |
 | `premium-ui` | 1.217 pace vs 1.22 displayed and old overview action selectors. | `premium-payout-ui` covers current cutoff/premiums/help; preserved separate pure and source tests for legacy cycle rules. |
@@ -123,3 +123,7 @@ The original failing suites remain in the tree. A targeted replacement means the
 The accepted simple forecast has only two duration controls, results, period facts and import actions. The shipped 1.7.36 assets already register the simple route and use different labels; neither shipped nor candidate simple entry links to the old Today-plan/Week/Accuracy/data routes. Those implementations and the data model have not been deleted or re-enabled. Rechecked invalid active time greater than the full slot, blocked exit from invalid draft, recovery with a corrected value, and preservation of plan, facts and morning snapshots. The same browser flow passed in 1.7.36 with its historical label selectors.
 
 Static module inventory at `d7bd8c` (Node's module parser, not string-counted imports): 15 first-party web modules and 28 static edges reach from `app.mjs` or the worker source entry, no unresolved edges, static cycles, or dynamic imports in those production modules. This is not a claim that every route or Java method in those modules is reachable.
+
+## Settings and original-signer acceptance
+
+The revised Chromium settings regression passed at 360 and 390 CSS px on web assets extracted independently from the exact published 1.7.36 and the original-signed candidate built from `d7bd8c`. Both started without tap feedback, honored disabled sound and haptics, rejected a failed preference write without changing durable settings, and reloaded the saved controls. This does not claim haptic hardware or Android upgrade coverage. The updated native transfer test independently requires a non-default light theme before the in-place update, then checks the theme on-screen and in the native JSON export alongside the slot. Compilation and the Python suite passed; native execution is a separate gate.
