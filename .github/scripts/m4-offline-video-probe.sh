@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/m4-device-ui.sh"
 
 package=ru.courier.finance.m4probe
 activity=ru.courier.finance.M4DeviceProbeActivity
@@ -37,81 +38,19 @@ wait_for_m4_probe() {
   echo "Waiting up to $((attempts * 2)) seconds for Android probe marker: $success_marker"
   for ((attempt=0; attempt<attempts; attempt++)); do
     probe_log=$(adb logcat -d -s M4DeviceProbe:I 2>/dev/null || true)
-    if grep -Fq "$success_marker" <<<"$probe_log"; then
-      timeout 20s adb shell uiautomator dump "$window" >/dev/null 2>&1 || true
-      screen=$(timeout 5s adb shell cat "$window" 2>/dev/null || true)
-      if ! grep -Fq "$success_marker" <<<"$screen" \
-          && grep -Fq "Quickstep isn't responding" <<<"$screen" \
-          && grep -Fq 'resource-id="android:id/aerr_wait"' <<<"$screen"; then
-        host_window="${RUNNER_TEMP:-/tmp}/m4-window.xml"
-        adb exec-out cat "$window" > "$host_window"
-        tap_coords=$(python3 - "$host_window" <<'PY'
-import re, sys, xml.etree.ElementTree as ET
-root = ET.parse(sys.argv[1]).getroot()
-for node in root.iter("node"):
-    if node.attrib.get("resource-id") == "android:id/aerr_wait":
-        bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
-        if bounds:
-            x1, y1, x2, y2 = map(int, bounds.groups())
-            print((x1+x2)//2, (y1+y2)//2)
-            break
-PY
-) || true
-        if [[ -n "$tap_coords" ]]; then
-          read -r tap_x tap_y <<<"$tap_coords"
-          echo "Quickstep ANR dialog covers the app; tapping its Wait action, then rechecking the Activity marker."
-          adb shell input tap "$tap_x" "$tap_y"
-          for retry in $(seq 1 8); do
-            sleep 2
-            timeout 15s adb shell uiautomator dump "$window" >/dev/null 2>&1 || true
-            screen=$(timeout 5s adb shell cat "$window" 2>/dev/null || true)
-            if grep -Fq "$success_marker" <<<"$screen"; then
-              printf '%s\n' "$screen"
-              return 0
-            fi
-          done
-        fi
-      fi
-      if grep -Fq "$success_marker" <<<"$screen"; then
-        printf '%s\n' "$screen"
-        return 0
-      fi
-      echo "Android code logged success but the Activity UI did not expose the same marker."
-      printf '%s\n' "$probe_log" | tail -80
-      fail_with_diagnostics
-      return 1
-    fi
     if grep -Fq "$failure_marker" <<<"$probe_log"; then
       printf '%s\n' "$probe_log" | tail -100
       fail_with_diagnostics
       return 1
     fi
+    if grep -Fq "$success_marker" <<<"$probe_log"; then
+      wait_for_marker "$success_marker" "$failure_marker" 8
+      return
+    fi
     sleep 2
   done
   echo "Timed out waiting for Android probe marker: $success_marker"
   printf '%s\n' "$probe_log" | tail -80
-  fail_with_diagnostics
-}
-
-wait_for_marker() {
-  local success_marker="$1"
-  local failure_marker="$2"
-  local attempts="$3"
-  local screen
-  for ((attempt=0; attempt<attempts; attempt++)); do
-    adb shell uiautomator dump "$window" >/dev/null 2>&1 || true
-    screen=$(adb shell cat "$window" 2>/dev/null || true)
-    if grep -Fq "$success_marker" <<<"$screen"; then
-      printf '%s\n' "$screen"
-      return 0
-    fi
-    if grep -Fq "$failure_marker" <<<"$screen"; then
-      printf '%s\n' "$screen"
-      fail_with_diagnostics
-      return 1
-    fi
-    sleep 2
-  done
   fail_with_diagnostics
 }
 

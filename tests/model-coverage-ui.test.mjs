@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,extname} from 'node:path';
 import { chromium, executablePath } from './browser-runtime.mjs';
@@ -9,7 +9,6 @@ import {saveDay,saveForecastHours,forecastClock,addDays} from '../web/forecast.m
 
 
 const root=fileURLToPath(new URL('../web/',import.meta.url));
-const out=fileURLToPath(new URL('../verification/1.7.8/',import.meta.url));await mkdir(out,{recursive:true});
 const server=createServer(async(req,res)=>{try{
   const path=resolve(root,'.'+new URL(req.url,'http://local').pathname.replace(/^\/$/,'/index.html'));
   if(!path.startsWith(root))throw Error();
@@ -25,7 +24,7 @@ try{for(const width of [360,390])for(const theme of ['dark','light']){
   state.forecast=saveForecastHours(state.forecast,date,840,480);
   // Android reserves roughly 48 dp for status and system navigation bars.
   const context=await browser.newContext({viewport:{width,height:width===360?752:796},locale:'ru-RU',timezoneId:'Europe/Moscow',isMobile:true,hasTouch:true});
-  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const page=await context.newPage(),errors=[];page.setDefaultTimeout(7500);page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(s=>{
     if(!localStorage.getItem('qa-simple'))localStorage.setItem('qa-simple',JSON.stringify(s));window.importRequests=0;
     window.CourierNative={readState:()=>localStorage.getItem('qa-simple'),writeState:v=>(localStorage.setItem('qa-simple',v),true),ready:()=>{},feedback:()=>{},applyTheme:()=>{},importForecast:()=>{window.importRequests++;}};
@@ -36,14 +35,21 @@ try{for(const width of [360,390])for(const theme of ['dark','light']){
   assert.equal(await page.locator('#todayWorkHours').inputValue(),'8');
   assert.equal(await page.locator('.forecast-tabs,.forecast-tools,#todayModelStatus,#todayPlanResult,#remainingForecast,#workDayForm').count(),0);
   assert.doesNotMatch(await page.locator('.forecast-page').innerText(),/рабочих окон|снимок|модель|источник|профиль|факт дня/i);
-  const layout=await page.evaluate(()=>({
-    button:document.querySelector('#importForecast').getBoundingClientRect().bottom,
-    nav:document.querySelector('.bottom-nav').getBoundingClientRect().top,
-    viewport:innerHeight
-  }));
-  // Native WebView uses a taller heading than headless Chromium; keep spare room.
-  assert.ok(layout.button<=layout.nav-56,`Import action is too close to the bottom navigation: ${JSON.stringify(layout)}`);
-  await page.screenshot({path:`${out}/Simple-forecast-${width}-${theme}.png`});
+  // The accepted forecast is scrollable. Verify both import buttons are reachable
+  // without the sticky navigation intercepting touches.
+  for (const id of ['#importForecast', '#importForecastVideo']) {
+    const button = page.locator(id);
+    await button.scrollIntoViewIfNeeded();
+    const layout = await page.evaluate(id => {
+      const node = document.querySelector(id);
+      const rect = node.getBoundingClientRect();
+      const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+      return { top:rect.top, bottom:rect.bottom, nav:nav.top,
+        receivesTap: node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)) };
+    }, id);
+    assert.ok(layout.top >= 0 && layout.bottom <= layout.nav && layout.receivesTap,
+      `Import control is obscured: ${id} ${JSON.stringify(layout)}`);
+  }
   await page.locator('#todayWorkHours').fill('6');
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qa-simple')).forecast.weekConfig?.workingMin===360);
   await page.waitForFunction(()=>document.querySelector('#simpleCount')?.textContent.includes('18'));
@@ -74,6 +80,5 @@ try{for(const width of [360,390])for(const theme of ['dark','light']){
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.deepEqual(errors,[]);runs.push({width,theme,result:'PASS'});await context.close();
 }
-await writeFile(`${out}/simple-forecast-ui.json`,JSON.stringify({result:'PASS',androidRuntimeTested:false,syntheticData:true,runs},null,2));
 console.log(`PASS: ${runs.length} simple forecast and persistent 14/8 plan UI scenarios`);
 }finally{await browser.close();server.close();}

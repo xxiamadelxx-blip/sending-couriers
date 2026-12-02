@@ -15,7 +15,7 @@ try{
 for(const width of [360,390])for(const theme of ['dark','light']){
  const context=await browser.newContext({viewport:{width,height:844},locale:'ru-RU',timezoneId:'Europe/Moscow'});
  await context.addInitScript(data=>{if(!localStorage.getItem('native-test'))localStorage.setItem('native-test',JSON.stringify(data));window.__writeOk=true;window.__themes=[];window.__exports=[];window.CourierNative={readState:()=>localStorage.getItem('native-test'),writeState:value=>{if(!window.__writeOk)return false;localStorage.setItem('native-test',value);return true;},applyTheme:value=>window.__themes.push(value),ready:()=>{},feedback:()=>{},exportFile:(...args)=>window.__exports.push(args)};},fixture(theme));
- const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(`http://127.0.0.1:${server.address().port}`);await page.locator('#summaryGross').waitFor();await page.evaluate(()=>document.fonts.ready);
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(7500); await page.clock.setFixedTime(new Date('2026-10-24T11:00:00Z')); await page.goto(`http://127.0.0.1:${server.address().port}`);await page.locator('#summaryGross').waitFor();await page.evaluate(()=>document.fonts.ready);
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('native-test')));
  assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
  const entriesBefore=(await saved()).entries;

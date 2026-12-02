@@ -34,3 +34,15 @@ The installed artifact predates the separate shadowed-gold secondary screen and 
 ## Historical APK cleanup
 
 No checked-in executable or workflow referenced the 1.7.9 or 1.7.10 binaries. Removed these two archives from the active tree without rewriting Git history. Exact bytes remain available at [1.7.9](https://github.com/xxiamadelxx-blip/sending-couriers/blob/3a577d9af9f2f28c1a371986cb09240babcca8aa/qa/Courier-Finance-1.7.9.apk) and [1.7.10](https://github.com/xxiamadelxx-blip/sending-couriers/blob/5eeca0db5aba12ea267e2b55922831d35ad7b525/qa/Courier-Finance-1.7.10.apk); the 1.7.10 acceptance record now links directly to the pinned file. Leave 1.7.8, 1.7.11 and the worker probe binary in place because executable QA still opens them.
+
+## Browser and emulator follow-up
+
+With the same Chromium configuration, all 13 original browser failures also reproduced against the exact released 1.7.36 source (`9e8e9e6`), at the same first failing assertions or selectors. Three cases were rebuilt around current behavior and now pass without application changes:
+
+- Weather uses a deterministic synthetic provider response. The test verifies explicit city entry, three temperatures, and a 6.5/14 hour plan that does not rewrite recorded work or morning snapshots.
+- Legacy edit follows the existing period picker. On 360/390 dp, editing money retains legacy hours and notes; manually correcting time still survives reload.
+- Forecast reports and video buttons must actually receive a tap above the sticky navigation after scrolling. The old above-the-fold geometry check assumed the unscrolled position and already failed on 1.7.36. The updated check covers 360/390 dp and both themes, while retaining model, import and plan persistence assertions.
+
+The remaining ten old browser scenarios are not treated as passing or deleted. Four fixed-October fixtures now pin their clock, exposing the same old assertions on candidate and released 1.7.36: `interaction-ui` 2,410 vs 2,400 ₽, `payment-theme-ui` 3,460 vs 3,660 ₽, `payout-theme-ui` 48 vs 44 CSS px, and `premium-ui` 1.22 vs 1.217 orders/h. Validate business expectations separately; do not alter formulas just to turn old assertions green. The other six first fail on no-longer-rendered summary/period or advanced forecast elements (`carousel-ui`, `forecast-intervals-ui`, `forecast-sliders-ui`, `forecast-ui`, `navigation-layout`, and `ui`); re-baseline against approved current screens, not by accepting any output.
+
+Candidate [M4 run 46949750529](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46949750529) passed package isolation, local OCR and its initial write/recreation checks. It did **not** finish the restart phase: the Android launcher displayed a second Quickstep ANR over the relaunched probe. The runner now handles that precise system dialog at every polling phase, discards stale XML and still requires the correct probe Activity screen for each success. Three shell-level tests exercise recovery, wrong package/failure/blank snapshots, and stale-dump rejection. Fresh real-emulator CI is required to verify the complete M4/M6 sequence.

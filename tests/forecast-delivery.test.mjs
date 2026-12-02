@@ -1,18 +1,94 @@
-import assert from 'node:assert/strict';import {createServer} from 'node:http';import {readFile,writeFile,mkdir} from 'node:fs/promises';import {fileURLToPath} from 'node:url';import {resolve,extname} from 'node:path';import { chromium, executablePath } from './browser-runtime.mjs';
-import {emptyState,calculate} from '../web/core.mjs';import {saveDay,parseWindows,addDays,forecastClock} from '../web/forecast.mjs';
-const root=fileURLToPath(new URL('../web/',import.meta.url)),out=fileURLToPath(new URL('../verification/1.7.1/',import.meta.url));await mkdir(out,{recursive:true});
-const server=createServer(async(req,res)=>{try{const p=resolve(root,'.'+new URL(req.url,'http://local').pathname.replace(/^\/$/,'/index.html'));if(!p.startsWith(root))throw Error();res.writeHead(200,{'Content-Type':{'.mjs':'application/javascript','.css':'text/css','.html':'text/html'}[extname(p)]??'application/octet-stream'});res.end(await readFile(p));}catch{res.writeHead(404);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
-try{
- const state=emptyState();state.settings.theme='light';state.settings.soundEnabled=false;state.settings.hapticsEnabled=false;const date=forecastClock(state.forecast).date;
- // Synthetic work facts only. No user's income/payment data appears in delivered screenshots.
- for(let i=1;i<=28;i++)state.forecast=saveDay(state.forecast,{date:addDays(date,-i),zone:'Кудрово',timezone:'Europe/Moscow',orders:24+i%7,ordersConfirmed:true,workingMin:540,workConfirmed:true,precision:'total'});
- state.forecast.typicalPlan={intervals:parseWindows('09:00–14:00;17:00–21:00'),timezone:'Europe/Moscow',zone:'Кудрово',source:'QA synthetic schedule',status:'RECONSTRUCTED'};
- const weather=JSON.parse(await readFile(fileURLToPath(new URL('../../recovery/live-weather.json',import.meta.url)),'utf8'));
- const ctx=await browser.newContext({viewport:{width:390,height:844},locale:'ru-RU',timezoneId:'Europe/Moscow',isMobile:true,hasTouch:true}),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.addInitScript(({state,weather})=>{window.qaCalls=[];let raw=JSON.stringify(state);window.CourierNative={readState:()=>raw,writeState:s=>(raw=s,true),ready:()=>{},applyTheme:()=>{},feedback:()=>{},fetchWeather:(city,tz)=>{window.qaCalls.push([city,tz]);setTimeout(()=>window.receiveWeather(JSON.stringify({...weather,requestedCity:city,timezone:tz})),0);}};window.qaRead=()=>JSON.parse(raw);},{state,weather});
- await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>document.querySelector('#weatherStatus')?.textContent.includes('Open-Meteo'));assert.equal(await page.locator('.weather-parts strong').count(),3);assert.equal(await page.locator('.weather-source').innerText().then(t=>t.includes('Кудрово')),false);assert.equal((await page.evaluate(()=>window.qaCalls)).length,1);await page.screenshot({path:`${out}/Courier-Overview.png`,fullPage:false});
- await page.locator('#openForecast').click();assert.equal(await page.locator('#quickHours').count(),0);assert.equal(await page.locator('.weather-overview').count(),0);assert.match(await page.locator('.forecast-number').innerText(),/\d/);await page.screenshot({path:`${out}/Courier-Today.png`,fullPage:false});const before=await page.evaluate(()=>window.qaRead());
- await page.locator('[data-tab="week"]').click();await page.locator('#weekStart').fill(addDays(date,1));await page.locator('#weekStart').dispatchEvent('change');await page.locator('#weekWork0').fill('6,5');await page.locator('#weekSlot0').fill('14');assert.match(await page.locator('#weekAssumption0').innerText(),/7,5/);assert.match(await page.locator('#weekAssumption0').innerText(),/26/);await page.screenshot({path:`${out}/Courier-Week.png`,fullPage:false});await page.locator('#weekSlot0').fill('');assert.match(await page.locator('#weekAssumption0').innerText(),/неизвестны/);await page.locator('#saveWeek').click();const after=await page.evaluate(()=>window.qaRead());assert.deepEqual(after.entries,before.entries);assert.deepEqual(after.forecast.days,before.forecast.days);assert.deepEqual(after.forecast.snapshots.filter(s=>s.kind==='MORNING'),before.forecast.snapshots.filter(s=>s.kind==='MORNING'));assert.deepEqual(errors,[]);
- await writeFile(`${out}/delivery-ui-results.json`,JSON.stringify({result:'PASS',environment:'Chromium: actual production web UI, native bridge test double; not Android',weather:'live public Open-Meteo payload',screenshots:'synthetic work facts, empty financial records',automaticLocation:true,noProfileWizard:true,clearedSlotUnknown:true,financesAndMorningUnchanged:true,errors},null,2));console.log('PASS: automatic weather / no-profile forecast / 6.5-active-14-slot / cleared slot / immutable facts; delivery screenshots saved');await ctx.close();
-}finally{await browser.close();server.close();}
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { chromium, executablePath } from './browser-runtime.mjs';
+import { emptyState } from '../web/core.mjs';
+import { addDays, forecastClock, saveDay } from '../web/forecast.mjs';
+
+const web = new URL('../web/', import.meta.url);
+
+test('weather opt-in and forecast plan edits do not rewrite recorded work', async t => {
+  const state = emptyState();
+  const date = forecastClock(state.forecast, new Date('2026-11-18T10:00:00Z')).date;
+  for (let i = 1; i <= 28; i++) {
+    state.forecast = saveDay(state.forecast, {
+      date: addDays(date, -i), timezone: 'Europe/Moscow',
+      orders: 24 + i % 7, ordersConfirmed: true, workingMin: 540,
+      workConfirmed: true, precision: 'total'
+    });
+  }
+
+  const server = createServer(async (req, res) => {
+    try {
+      const file = new URL(req.url === '/' ? 'index.html' : '.' + req.url, web);
+      if (file.protocol !== 'file:' || !file.href.startsWith(web.href)) {
+        res.writeHead(404).end();
+        return;
+      }
+      const body = await readFile(file);
+      const extension = file.pathname.split('.').at(-1);
+      const type = { mjs:'application/javascript', js:'application/javascript',
+        html:'text/html', css:'text/css', jpg:'image/jpeg', svg:'image/svg+xml' }[extension];
+      res.writeHead(200, { 'Content-Type': type ?? 'application/octet-stream' }).end(body);
+    } catch { res.writeHead(404).end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const browser = await chromium.launch({ executablePath });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width:390, height:844 },
+    locale:'ru-RU', timezoneId:'Europe/Moscow', isMobile:true, hasTouch:true });
+  page.setDefaultTimeout(7500);
+  await page.clock.setFixedTime(new Date('2026-11-18T10:00:00Z'));
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(({ state, date }) => {
+    let raw = JSON.stringify(state);
+    window.qaCalls = [];
+    window.qaRead = () => JSON.parse(raw);
+    window.CourierNative = {
+      readState: () => raw, writeState: next => (raw = next, true),
+      ready() {}, applyTheme() {}, feedback() {},
+      fetchWeather(city, timezone) {
+        window.qaCalls.push([city, timezone]);
+        setTimeout(() => window.receiveWeather(JSON.stringify({
+          provider:'Open-Meteo', city, requestedCity:city,
+          requestedTimezone:timezone, timezone:'Europe/Moscow',
+          hourly:{
+            time:['09:00','14:00','20:00'].map(hour => date + 'T' + hour),
+            temperature_2m:[5, 8, 4], weather_code:[0, 3, 61]
+          }
+        })), 0);
+      }
+    };
+  }, { state, date });
+  await page.goto(`http://127.0.0.1:${server.address().port}`);
+  const weather = page.locator('#refreshWeather');
+  await weather.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.qaCalls), []);
+  await weather.click();
+  await page.getByLabel('Город', { exact:true }).fill('Кудрово');
+  await page.locator('#weatherLocationForm').getByRole('button', { name:'Сохранить' }).click();
+  await page.locator('#refreshWeather[title="Open-Meteo"]').waitFor();
+  assert.deepEqual(await weather.locator('.weather-mini strong').allTextContents(), ['5°','8°','4°']);
+  assert.deepEqual(await page.evaluate(() => window.qaCalls), [['Кудрово','Europe/Moscow']]);
+
+  const before = await page.evaluate(() => window.qaRead());
+  await page.getByRole('button', { name:'Прогноз', exact:true }).click();
+  await page.locator('#forecastPlanTitle').waitFor();
+  assert.equal(await page.locator('#refreshWeather').count(), 0);
+  const fields = page.locator('.forecast-simple-plan');
+  await fields.getByRole('textbox', { name:'Активные часы', exact:true }).fill('6,5');
+  await fields.getByRole('textbox', { name:'Полный слот', exact:true }).fill('14');
+  await page.waitForFunction(date => {
+    const plan = window.qaRead().forecast.plans[date];
+    return plan?.workingMin === 390 && plan?.slotMin === 840;
+  }, date, { timeout:8000 });
+  const after = await page.evaluate(() => window.qaRead());
+  assert.deepEqual(after.entries, before.entries);
+  assert.deepEqual(after.forecast.days, before.forecast.days);
+  assert.deepEqual(after.forecast.snapshots.filter(s => s.kind === 'MORNING'),
+    before.forecast.snapshots.filter(s => s.kind === 'MORNING'));
+  assert.deepEqual(errors, []);
+});
