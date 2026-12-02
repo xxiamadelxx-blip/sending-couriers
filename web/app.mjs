@@ -29,7 +29,7 @@ if(typeof ResizeObserver==='function')new ResizeObserver(()=>{
 const feedback = kind => emitFeedback(kind, state?.settings, Native);
 document.addEventListener('click', event => {
   const button = event.target.closest('button, summary');
-  if (button && !button.disabled && button.type !== 'submit' && !button.matches('#themeToggle,#feedbackTest,#confirmImport,#deleteDay,#reopenPeriod,[data-calc="="]')) feedback('tap');
+  if (button && !button.disabled && button.type !== 'submit' && !button.matches('#themeToggle,#feedbackTest,#confirmImport,#deleteDay,#reopenPeriod')) feedback('tap');
 }, true);
 let state, selectedPeriod = periodFor(today()).id, view = 'summary', editingId = null, pendingImport = null;
 let toastTimer, forecastScreen, weatherAttempt = 0, requestedModel = null;
