@@ -95,7 +95,7 @@ test('Day fact form keeps its markup in a focused renderer and leaves state hand
 });
 test('Period is a day-entry ledger, with secondary payment/cycle information instead of duplicate Home totals',()=>{
  const section=app.slice(app.indexOf('function periodDetails('),app.indexOf('function settings('));
- assert.ok(section.includes('periodDayMarkup(s.entries,date=>calculateDay(state,date)'));
+ assert.ok(section.includes('periodDayMarkup(s.entries,date=>byDate.get(date)'));
  const days=section.indexOf('class="period-days"');
  const conditions=section.indexOf('class="period-notice"');
  const cycle=section.indexOf('class="detail-card cycle-settings period-cycle-compact"');
@@ -387,7 +387,7 @@ test('UI-014: all input templates provide escaped explicit Android-accessible fi
 
 test('Period day totals use independent calculateDay facts, not forecast or Home gross earnings',()=>{
  const section=app.slice(app.indexOf('function periodDetails('),app.indexOf('function settings('));
- assert.match(section,/periodDayMarkup\(s\.entries,date=>calculateDay\(state,date\)/);
+ assert.match(section,/const byDate=calculateDays\(state,s\.entries\.map\(e=>e\.date\)\);\s*const daily=periodDayMarkup\(s\.entries,date=>byDate\.get\(date\)/);
  assert.doesNotMatch(section,/money\(s\.grossUserIncome\)/);
  assert.doesNotMatch(section,/id="periodReward"/);
  // Period edit listeners are delegated in the module's final render setup,

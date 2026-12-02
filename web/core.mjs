@@ -673,8 +673,18 @@ export function calculatePeriodPayout(state, id, asOf = today()) {
     periodEnd: window.end
   };
 }
+function calculateDayEntries(state, date, entries) {
+  return calculate({ ...state, entries }, periodFor(date).id, date);
+}
 export function calculateDay(state, date) {
-  return calculate({ ...state, entries: state.entries.filter(e => e.date === date) }, periodFor(date).id, date);
+  return calculateDayEntries(state, date, state.entries.filter(e => e.date === date));
+}
+export function calculateDays(state, dates) {
+  // History may contain years of records. Scan it once and preserve the requested date order.
+  const byDate = new Map(Array.from(dates, date => [date, []]));
+  if (!byDate.size) return byDate;
+  for (const entry of state.entries) byDate.get(entry.date)?.push(entry);
+  return new Map(Array.from(byDate, ([date, rows]) => [date, calculateDayEntries(state, date, rows)]));
 }
 function normalizeEntryMoney(row, input) {
   const labels = { reward: 'Вознаграждение', tax: 'Налог', parkCommission: 'Комиссия парка', tips: 'Чаевые', separateBonus: 'Отдельные бонусы' };
@@ -914,8 +924,8 @@ function markdownReportRows(state,entries) {
     const origin = legacy ? `${legacy.edited ? 'Исправлено вручную' : legacy.interpretation === 'daily' ? 'Ввод за день' : `Накопительные показания${legacy.fromDate ? ` после ${legacy.fromDate}` : ' с начала периода'}`}; исходные показания на ${legacy.date}: ${legacy.hours} ч, ${legacy.orders} заказов` : 'Ввод за слот / день';
     return `| ${e.date} | ${hoursText(e.dailyHours)} | ${e.dailyOrders ?? '—'} | ${money(e.reward)} | ${money(e.tips)} | ${money(e.tax)} | ${money(e.parkCommission)} | ${money(e.separateBonus)} | ${money(e.displayedNet)} | ${mdSafe(origin)} | ${mdSafe(e.note)} | ${number} |`;
   });
-  const days = [...new Set(entries.map(e => e.date))].map(date => {
-    const d = calculateDay(state, date);
+  const byDate = calculateDays(state, entries.map(e => e.date));
+  const days = Array.from(byDate, ([date, d]) => {
     return `| ${date} | ${hoursText(d.hours)} | ${d.orders ?? '—'} | ${money(d.paidReward)} | ${money(d.tips)} | ${money(d.tax)} | ${money(d.parkCommission)} | ${money(d.separateBonus)} | ${money(d.accruedIncome)} |`;
   });
   return {rows,days};

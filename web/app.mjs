@@ -1,6 +1,6 @@
 import {
   today, periodFor, shiftPeriod, formatDate, periodLabel, emptyState, normalizeState,
-  calculate, calculateDay, calculatePeriodPayout, newEntryId, hoursText, money, paceText, reserveText, plural, accruedIncome, calculateScenario, parseInteger,
+  calculate, calculateDays, calculatePeriodPayout, newEntryId, hoursText, money, paceText, reserveText, plural, accruedIncome, calculateScenario, parseInteger,
   upsertEntry, mergeImport, parseCycleIncomeReport, parseMoney, parseHours, markdownReport, deductionChecks,
   TAX_PERCENT_MIN, TAX_PERCENT_MAX, PARK_COMMISSION_PERCENT,
   calculatePremiumCycle, updateSettings, setPaymentTerms, paymentTermsFor, paymentSettingsDraft, applyPaymentTermsFromDate,
@@ -377,8 +377,9 @@ function periodDetails() {
   const s = calculate(state, selectedPeriod), cycle = calculatePremiumCycle(state, cycleDate());
   const opening = state.settings.cycleOpening;
   // The Period tab is for correcting day/slot facts, not duplicating Home KPIs.
-  // Every displayed day total comes from the same existing calculateDay model.
-  const daily=periodDayMarkup(s.entries,date=>calculateDay(state,date),
+  // The batch uses the same calculation as the single-day model.
+  const byDate=calculateDays(state,s.entries.map(e=>e.date));
+  const daily=periodDayMarkup(s.entries,date=>byDate.get(date),
     date=>formatDate(date,true),hoursText,money,esc);
   app.innerHTML = periodDetailsMarkup(s,cycle,opening,daily,state);
   bottomNav('period'); $('#goBack').addEventListener('click', summary); bindNavigation(periodDetails);
@@ -873,8 +874,8 @@ function history() {
   const s = calculate(state, selectedPeriod);
   const empty = s.entries.length === 0;
   app.className = empty ? 'history-empty' : '';
-  const groups = [...new Set(s.entries.map(e => e.date))].reverse().map(date => {
-    const d = calculateDay(state, date);
+  const byDate = calculateDays(state, s.entries.map(e => e.date));
+  const groups = [...byDate].reverse().map(([date, d]) => {
     if (d.entries.length === 1) return historyCardMarkup(d.entries[0], formatDate(date, true));
     return `<section class="day-group"><h2>${esc(formatDate(date, true))}</h2><div class="day-summary"><p class="day-summary-counters">${hoursText(d.hours)} ч · ${d.orders == null ? '—' : d.orders + ' ' + orderWord(d.orders)}</p><strong class="day-summary-reward">${esc(money(d.paidReward))}</strong></div><div class="slot-list">${d.entries.map((e, i) => historyCardMarkup(e, `Слот ${i + 1}`)).reverse().join('')}</div></section>`;
   });

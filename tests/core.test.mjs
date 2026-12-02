@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   periodFor, shiftPeriod, isoDate, parseMoney, parseInteger, parseHours, emptyState, upsertEntry, normalizeEntry,
-  calculate, reserveMinutes, reserveText, markdownReport, mergeImport, normalizeState,
+  calculate, calculateDay, calculateDays, reserveMinutes, reserveText, markdownReport, mergeImport, normalizeState,
   deductionChecks, pendingLegacy, setPaymentTerms, ruNumber, paceText, plural, accruedIncome, goalText, money
 } from '../web/core.mjs';
 
@@ -478,4 +478,21 @@ test('state restore preserves legacy identities, signed closure money and explic
  assert.deepEqual(normalizeState(state),state);
  assert.throws(()=>normalizeState({...raw,entries:[{...raw.entries[0],dailyHours:'bad'}],closures:{'2026-10-03':raw.closures[date]}}),/Часы за день/);
  assert.throws(()=>normalizeState({...raw,closures:{'2026-10-03':raw.closures[date]}}),/дату начала закрытого периода/);
+});
+
+test('batch day totals preserve request order and match one-day calculations', () => {
+  const state = normalizeState({ schemaVersion: 6, entries: [
+    day('2026-10-16', 1.25, 2, { id: 'outside', reward: 111 }),
+    day('2026-10-02', null, 0, { id: 'unknown-hours', reward: 0 }),
+    day('2026-10-03', 3.25, 7, { id: 'first-slot', reward: 1020.13, tax: 24.51 }),
+    day('2026-10-03', 1.5, null, { id: 'second-slot', reward: 340.28, tips: 10.1 }),
+  ], closures: {} });
+  const dates = ['2026-10-03', '2026-10-04', '2026-10-02', '2026-10-03'];
+  const actual = calculateDays(state, dates);
+  assert.deepEqual([...actual.keys()], ['2026-10-03', '2026-10-04', '2026-10-02']);
+  for (const date of new Set(dates)) assert.deepEqual(actual.get(date), calculateDay(state, date));
+  assert.equal(actual.get('2026-10-03').paidReward, 1360.41);
+  assert.equal(actual.get('2026-10-03').hours, 4.75);
+  assert.equal(actual.get('2026-10-04').hours, null);
+  assert.equal(actual.get('2026-10-02').orders, 0);
 });
