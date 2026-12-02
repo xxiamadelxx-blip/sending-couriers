@@ -8,7 +8,8 @@
 ## Current evidence
 - Android accepted the exact original-signed upgrade and retained a synthetic slot at the storage level. The exact signed UI data-entry and export sequence is not yet verified. [All six Android 35 UI gates](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46963517962) passed separately with a temporary QA signer.
 - The [M4/M6 probe](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46972686851) verified synthetic video OCR, forecast persistence, offline behavior and restart recovery.
-- On the candidate checkout: 299 declared JavaScript tests and 108 Python tests pass. Android unit and lint evidence is linked in the residual audit.
+- On the candidate checkout: 299 declared JavaScript tests and 111 Python tests pass. Android unit and lint evidence is linked in the residual audit.
+- The public Android contract matches 1.7.36: identical APK permission declarations, 18 JavaScript bridge signatures, four callbacks, backup configuration and SQLite v5 identity. The four schema/migration SQL assets in the signed APK pair match byte for byte. This is separate from runtime upgrade coverage.
 - The separate `premium-payout-ui.test.mjs` passes with the candidate assets and with those extracted from the released APK, at 360 and 390 CSS px. It checks the documented 2,380 ₽ before the period ends, 2,848 ₽ after it ends, both premium components, help dialog, and unchanged recorded facts. It does not replace or mark the full historical premium suite green.
 
 ## Next pending item
