@@ -31,17 +31,25 @@ def adb(*args, binary=False, check=True):
 
 
 def dump(name):
-    """Read fresh app/device UI; a recurring system launcher ANR is not app UI."""
+    """Read fresh Android UI; retry missing snapshots without accepting stale UI."""
     path = "/sdcard/window.xml"
     for attempt in range(4):
-        adb("shell", f"rm -f {path} && uiautomator dump {path}")
-        xml = adb("exec-out", "cat", path)
+        dump_result = adb("shell", f"rm -f {path} && uiautomator dump {path}")
+        xml = adb("exec-out", "cat", path, check=False)
         (OUT / f"{name}.xml").write_text(xml)
+        if xml.strip() in ("", f"cat: {path}: No such file or directory"):
+            failure = "UiAutomator did not produce the fresh hierarchy"
+            (OUT / f"{name}-missing-{attempt}.txt").write_text(dump_result + "\n" + xml)
+            time.sleep(0.5)
+            continue
         root = ET.fromstring(xml)
+        if root.tag != "hierarchy":
+            raise ET.ParseError(f"Unexpected Android UI root: {root.tag}")
         if not dismiss_launcher_anr(root):
             return root
+        failure = "Android launcher ANR covered the app"
         (OUT / f"{name}-launcher-anr-{attempt}.xml").write_text(xml)
-    raise RuntimeError(f"Android launcher ANR covered {name} after four attempts")
+    raise RuntimeError(f"{failure}: {name} after four attempts")
 
 
 def screenshot(name):

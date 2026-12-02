@@ -227,3 +227,33 @@ class LauncherAnrTests(TestCase):
             commands = [call.args for call in adb.call_args_list]
             fresh = ("shell", "rm -f /sdcard/window.xml && uiautomator dump /sdcard/window.xml")
             self.assertEqual(commands.count(fresh), 2)
+
+    def test_snapshot_retries_exact_missing_device_file_and_uses_fresh_hierarchy(self):
+        from tempfile import TemporaryDirectory
+        missing = "cat: /sdcard/window.xml: No such file or directory\n"
+        fresh = '<hierarchy><node package="ru.courier.finance" text="Записи периода" /></hierarchy>'
+        with TemporaryDirectory() as out, patch.object(device, "OUT", Path(out)), \
+                patch.object(device, "adb", side_effect=["ERROR: could not get idle state", missing, "", fresh]) as adb, \
+                patch.object(device.time, "sleep"):
+            self.assertIsNotNone(device.find_node(device.dump("history"), "Записи периода"))
+            self.assertEqual((Path(out) / "history.xml").read_text(), fresh)
+            self.assertIn(missing, (Path(out) / "history-missing-0.txt").read_text())
+            self.assertEqual([call.args for call in adb.call_args_list].count(
+                ("shell", "rm -f /sdcard/window.xml && uiautomator dump /sdcard/window.xml")), 2)
+
+    def test_no_snapshot_after_four_attempts_is_failure(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as out, patch.object(device, "OUT", Path(out)), \
+                patch.object(device, "adb", return_value="") as adb, patch.object(device.time, "sleep"):
+            with self.assertRaisesRegex(RuntimeError, "did not produce the fresh hierarchy.*after four attempts"):
+                device.dump("history")
+            self.assertEqual(adb.call_count, 8)
+            self.assertEqual(len(list(Path(out).glob("history-missing-*.txt"))), 4)
+
+    def test_other_malformed_snapshot_fails_without_retry(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as out, patch.object(device, "OUT", Path(out)), \
+                patch.object(device, "adb", side_effect=["", "<different-root />"]) as adb:
+            with self.assertRaisesRegex(ET.ParseError, "Unexpected Android UI root"):
+                device.dump("history")
+            self.assertEqual(adb.call_count, 2)
