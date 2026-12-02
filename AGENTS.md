@@ -3,7 +3,7 @@
 ## Source of truth
 
 - Read `docs/PROJECT_CONTEXT.md` first, then this file and the relevant acceptance document.
-- Verify version/package in `app/build.gradle`; verify behavior in current source and current-SHA test results. Older reports describe only their cited SHA.
+- Verify version/package in `app/build.gradle`; verify behavior in current source and current-SHA test results. Older reports describe only their cited SHA. Version metadata in a development checkout does not identify the release installed by the owner; check Project Context before setting an upgrade baseline.
 - Financial rules and pure calculations live in `web/core.mjs`; screen state and persistence adapters are coordinated by `web/app.mjs`. Android integration is in `android/src/ru/courier/finance/`; the WebView contract is `CourierNative` in `MainActivity`.
 
 ## Changes and tests

@@ -20,8 +20,6 @@ tasks.register('stageCourierAssets') {
         project.copy { from rootProject.file('web'); into new File(output,'www') }
         project.copy { from rootProject.file('m4-models/tessdata'); into new File(output,'tessdata') }
         project.copy { from rootProject.file('m4/THIRD_PARTY_NOTICES.md'); into new File(output,'m4') }
-        File fixture=rootProject.file('m4-fixture/screen.mp4')
-        if(fixture.isFile()) project.copy { from fixture; into new File(output,'m4-fixture') }
     }
 }
 
@@ -86,6 +84,7 @@ android {
         debug {
             manifest.srcFile '../m4/debug/AndroidManifest.xml'
             java.srcDirs = ['../tests/m4probe']
+            assets.srcDirs = ['../tests/m4probe/assets']
         }
         m4Qa {
             manifest.srcFile '../tests/m4qa/AndroidManifest.xml'

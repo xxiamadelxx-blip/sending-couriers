@@ -9,6 +9,7 @@
 /.gradle/
 /m4-models/
 /m4-fixture/
+/tests/m4probe/assets/m4-fixture/
 __pycache__/
 *.py[cod]
 *.keystore
