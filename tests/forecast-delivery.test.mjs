@@ -86,6 +86,26 @@ test('weather opt-in and forecast plan edits do not rewrite recorded work', asyn
     return plan?.workingMin === 390 && plan?.slotMin === 840;
   }, date, { timeout:8000 });
   const after = await page.evaluate(() => window.qaRead());
+  // Legacy weekly UI used a different layout, but the live plan must still
+  // reject active time longer than the full slot without touching saved facts.
+  const active = fields.getByRole('textbox', { name:'Активные часы', exact:true });
+  await active.fill('15');
+  const error = page.locator('#forecastError').filter({ hasText: /не может превышать/ });
+  await error.waitFor();
+  await page.getByRole('button', { name:'Главная', exact:true }).click();
+  assert.equal(await page.locator('#forecastPlanTitle').isVisible(), true);
+  const rejected = await page.evaluate(() => window.qaRead());
+  assert.deepEqual(rejected.forecast.plans, after.forecast.plans);
+  assert.deepEqual(rejected.forecast.weekConfig, after.forecast.weekConfig);
+  assert.deepEqual(rejected.forecast.days, after.forecast.days);
+  await active.fill('8');
+  await page.getByRole('button', { name:'Главная', exact:true }).click();
+  await page.locator('#homeDeck').waitFor();
+  const recovered = await page.evaluate(() => window.qaRead());
+  assert.equal(recovered.forecast.plans[date].workingMin, 480);
+  assert.equal(recovered.forecast.plans[date].slotMin, 840);
+  assert.deepEqual(recovered.entries, before.entries);
+  assert.deepEqual(recovered.forecast.days, before.forecast.days);
   assert.deepEqual(after.entries, before.entries);
   assert.deepEqual(after.forecast.days, before.forecast.days);
   assert.deepEqual(after.forecast.snapshots.filter(s => s.kind === 'MORNING'),

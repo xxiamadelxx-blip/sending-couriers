@@ -102,3 +102,24 @@ The Period ledger, History, and Markdown report each requested daily totals by r
 ## Emulator snapshot reliability
 
 In both [branch 46981894666](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46981894666) and [PR 46981907339](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46981907339), five gates passed, including the QA-signer upgrade. Large-font form was blocked in its saved-slot verification: UiAutomator did not write the requested fresh XML file at 200% font and the output was exactly `cat: /sdcard/window.xml: No such file or directory`. The QA reader now retries only an absent/empty fresh dump bounded to four attempts, keeping diagnostics; it still fails malformed non-hierarchy data and requires the same saved-slot assertions. The independent historical APK [smoke run 46981907089](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46981907089) passed Android Auto Backup after reinstall; this is not original-signer acceptance of the current APK.
+
+## Legacy browser scenario triage
+
+The original failing suites remain in the tree. A targeted replacement means the indicated current contract was rechecked, not that every old assertion passed.
+
+| Historical scenario | First differing expectation on released 1.7.36 too | Current contract / remaining scope |
+|---|---|---|
+| `interaction-ui` | 2,400 ₽ base deficit; shipped formula includes 10 ₽ tips. Later checks assumed old card sizing and calculator access. | Current test covers preferences/rollback and separate financial fixtures; identify any remaining historical actions before replacing selectors. |
+| `payment-theme-ui` | 3,660 ₽ gross ignored 77 ₽ tax and 123 ₽ park commission. | `tariff-settings-ui` covers the documented 3,460 ₽, dated tariffs, rollback, persistence and all seven validated inputs. |
+| `payout-theme-ui` | 44 px toggle and old risk colors; released toggle was 48 px. | Keep payout-risk model tests, current theme and export checks. Historical visual assertions are not a sign-off. |
+| `premium-ui` | 1.217 pace vs 1.22 displayed and old overview action selectors. | `premium-payout-ui` covers current cutoff/premiums/help; preserved separate pure and source tests for legacy cycle rules. |
+| `carousel-ui` | Historical overview/card layout. | Current Home intentionally uses `home-stack`; removed orphan pager only, 16 browser snapshot pairs unchanged. |
+| `forecast-intervals-ui` | Old Today/Week interval controls no longer on the public forecast screen. | Current plan rejects over-slot time; legacy work interval parsing remains covered by model and slot tests. |
+| `forecast-sliders-ui` | Obsolete advanced plan labels/results and Week controls. | Current 30-minute controls, exact text input, persistence and invalid-plan rollback stay covered; historical routes not called by current navigation. |
+| `forecast-ui` | Earlier top-level forecast action, details/tabs, profiles and model markers. | Current forecast uses bottom navigation and simplified screen; existing XLSX/JSON and video capabilities retained/tested. |
+| `navigation-layout` | Historical Home elements and Week navigation. | Current six native UI gates and browser comparisons cover current layouts; final Android acceptance open. |
+| `ui` | Old Home add/day entry path. | Recovered backup/restore/unsupported schema and legacy edit checks; not a pass of all historical UI subcases. |
+
+The accepted simple forecast has only two duration controls, results, period facts and import actions. The shipped 1.7.36 assets already register the simple route and use different labels; neither shipped nor candidate simple entry links to the old Today-plan/Week/Accuracy/data routes. Those implementations and the data model have not been deleted or re-enabled. Rechecked invalid active time greater than the full slot, blocked exit from invalid draft, recovery with a corrected value, and preservation of plan, facts and morning snapshots. The same browser flow passed in 1.7.36 with its historical label selectors.
+
+Static module inventory at `d7bd8c` (Node's module parser, not string-counted imports): 15 first-party web modules and 28 static edges reach from `app.mjs` or the worker source entry, no unresolved edges, static cycles, or dynamic imports in those production modules. This is not a claim that every route or Java method in those modules is reachable.
