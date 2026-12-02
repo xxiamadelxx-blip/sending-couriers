@@ -2,8 +2,8 @@
 
 ## Working branch and release status
 - One working branch: `refactor/deep-cleanup-20261104-recovered`; [draft PR #19](https://github.com/xxiamadelxx-blip/sending-couriers/pull/19). Do not merge before acceptance.
-- **Installed release: 1.7.36**, as confirmed by the owner on 2026-12-02. Current branch builds still declare 1.7.36 / versionCode 50 in source; they are development builds, not a new release. Package: `ru.courier.finance.transfer`.
-- Treat subsequent changes as the post-1.7.36 candidate. Before releasing, set a new version and a versionCode higher than the installed release, preserve the original application ID and signing certificate, then verify upgrade from installed 1.7.36. The existing 1.7.35 → 1.7.36 gate is historical compatibility evidence, not proof of that upgrade.
+- **Installed release: 1.7.36**, as confirmed by the owner on 2026-12-02. Current candidate: **1.7.37 / versionCode 51**; not released. Package: `ru.courier.finance.transfer`.
+- Treat subsequent changes as the post-1.7.36 candidate. Before releasing, verify update from the original production-signed 1.7.36 to 1.7.37 with the same signing certificate. CI now rebuilds the historical 1.7.36 source with a QA key; that is useful migration evidence, not production-signing proof.
 - Never substitute a test key for the original signer. An unsigned transfer artifact or test-signed build is not an update for the owner.
 
 ## Boundaries
@@ -16,4 +16,4 @@
 
 ## Current batch and next step
 - [Residual audit](REFACTOR_REMAINING_AUDIT.md) records confirmed findings, limitations and what stays. The packager now puts the synthetic video in the dedicated debug probe only; CI will assert what each actual APK contains.
-- Verify the updated packaging in source-built M4 and WebView CI. Then resolve or explicitly defer the remaining audit items and validate the post-1.7.36 candidate against the actual installed baseline. Do not mark the project or release complete.
+- Packaging was verified in [M4 CI](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46935497636); all six [Android 35 UI gates](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46935497646) passed on the pre-candidate SHA. Run fresh CI for the candidate version and keep the original-signer check open until run.

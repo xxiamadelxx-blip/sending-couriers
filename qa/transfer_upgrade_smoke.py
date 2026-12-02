@@ -3,15 +3,42 @@
 import argparse
 from pathlib import Path
 import re
+import subprocess
 
 import emulator_smoke as device
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--old', type=Path, required=True)
 parser.add_argument('--new', type=Path, required=True)
+parser.add_argument('--release-build-tools', type=Path,
+                    help='Verify both production signatures with aapt and apksigner before running.')
 args = parser.parse_args()
 
 device.PACKAGE = 'ru.courier.finance.transfer'
+if device.adb('shell', 'getprop', 'ro.kernel.qemu').strip() != '1':
+    parser.error('Use a disposable Android emulator, not a physical phone.')
+installed = device.adb('shell', 'pm', 'path', device.PACKAGE, check=False)
+if any(line.startswith('package:') for line in installed.splitlines()):
+    parser.error('Use a fresh emulator with no transfer package installed.')
+
+if args.release_build_tools:
+    expected_fingerprint = 'eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1'
+    for apk, version, code in ((args.old, '1.7.36', 50), (args.new, '1.7.37', 51)):
+        apk = apk.resolve()
+        badging = subprocess.check_output(
+            [args.release_build_tools / 'aapt', 'dump', 'badging', apk], text=True)
+        if not badging.startswith(
+            f"package: name='{device.PACKAGE}' versionCode='{code}' versionName='{version}' "
+        ):
+            parser.error(f'Wrong transfer package or version for {apk.name}: expected {version}/{code}.')
+        signer = subprocess.check_output(
+            [args.release_build_tools / 'apksigner', 'verify', '--print-certs', apk], text=True)
+        digests = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]+)$',
+                             signer, flags=re.MULTILINE)
+        if [digest.lower() for digest in digests] != [expected_fingerprint]:
+            parser.error(f'Wrong production signing certificate for {apk.name}.')
+
+
 def launch_transfer():
     """Resolve the installed transfer variant's real launcher component."""
     output = device.adb(
@@ -76,4 +103,5 @@ assert isinstance(entries, list) and len(entries) == 1, (
 slot = entries[0]
 for key, expected in [('dailyHours', 4), ('dailyOrders', 8), ('reward', 1200)]:
     assert slot.get(key) == expected, f"Upgrade changed persisted {key}: {slot.get(key)} != {expected}"
-print('PASS: same-signer upgrade retained one stored slot: 4h, 8 orders, 1200 RUB')
+kind = 'production signer' if args.release_build_tools else 'QA signer'
+print(f'PASS: {kind} upgrade retained one stored slot: 4h, 8 orders, 1200 RUB')
