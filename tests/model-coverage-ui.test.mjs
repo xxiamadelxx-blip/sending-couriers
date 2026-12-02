@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,extname} from 'node:path';
-import { chromium, executablePath } from './browser-runtime.mjs';
+import { chromium, executablePath, waitForBrowserValue } from './browser-runtime.mjs';
 import {emptyState} from '../web/core.mjs';
 import {saveDay,saveForecastHours,forecastClock,addDays} from '../web/forecast.mjs';
 
@@ -30,7 +30,7 @@ try{for(const width of [360,390])for(const theme of ['dark','light']){
     window.CourierNative={readState:()=>localStorage.getItem('qa-simple'),writeState:v=>(localStorage.setItem('qa-simple',v),true),ready:()=>{},feedback:()=>{},applyTheme:()=>{},importForecast:()=>{window.importRequests++;}};
   },state);
   await page.goto(`http://127.0.0.1:${server.address().port}`);await page.locator('#navForecast').click();
-  await page.waitForFunction(()=>document.querySelector('#simpleCount')?.textContent.includes('24'));
+  await waitForBrowserValue(page, ()=>document.querySelector('#simpleCount')?.textContent.includes('24'));
   assert.equal(await page.locator('#todaySlotHours').inputValue(),'14');
   assert.equal(await page.locator('#todayWorkHours').inputValue(),'8');
   assert.equal(await page.locator('.forecast-tabs,.forecast-tools,#todayModelStatus,#todayPlanResult,#remainingForecast,#workDayForm').count(),0);
@@ -51,13 +51,13 @@ try{for(const width of [360,390])for(const theme of ['dark','light']){
       `Import control is obscured: ${id} ${JSON.stringify(layout)}`);
   }
   await page.locator('#todayWorkHours').fill('6');
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qa-simple')).forecast.weekConfig?.workingMin===360);
-  await page.waitForFunction(()=>document.querySelector('#simpleCount')?.textContent.includes('18'));
+  await waitForBrowserValue(page, ()=>JSON.parse(localStorage.getItem('qa-simple')).forecast.weekConfig?.workingMin===360);
+  await waitForBrowserValue(page, ()=>document.querySelector('#simpleCount')?.textContent.includes('18'));
   await page.reload();await page.locator('#navForecast').click();
   assert.equal(await page.locator('#todayWorkHours').inputValue(),'6');
   assert.equal(await page.locator('#todaySlotHours').inputValue(),'14');
   await page.locator('#todayWorkHours').fill('9');await page.locator('#navSummary').click();
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qa-simple')).forecast.weekConfig?.workingMin===540);
+  await waitForBrowserValue(page, ()=>JSON.parse(localStorage.getItem('qa-simple')).forecast.weekConfig?.workingMin===540);
   await page.locator('#navForecast').click();assert.equal(await page.locator('#todayWorkHours').inputValue(),'9');
   await page.locator('#importForecast').click();assert.equal(await page.evaluate(()=>window.importRequests),1);
   const imported={format:'forecast-history-1',days:[{date:addDays(date,-11),orders:30,ordersConfirmed:true,workingMin:480,workConfirmed:true,precision:'total',completed:true}]};
@@ -74,7 +74,7 @@ try{for(const width of [360,390])for(const theme of ['dark','light']){
     },date);
     await page.reload();await page.locator('#navForecast').click();
     await page.locator('#todayWorkHours').fill('8');
-    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qa-simple')).forecast.weekConfig?.mode==='simple');
+    await waitForBrowserValue(page, ()=>JSON.parse(localStorage.getItem('qa-simple')).forecast.weekConfig?.mode==='simple');
     assert.equal(await page.locator('#forecastError').isHidden(),true);
   }
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

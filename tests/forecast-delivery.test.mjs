@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { chromium, executablePath } from './browser-runtime.mjs';
+import { chromium, executablePath, waitForBrowserValue } from './browser-runtime.mjs';
 import { emptyState } from '../web/core.mjs';
 import { addDays, forecastClock, saveDay } from '../web/forecast.mjs';
 
@@ -81,7 +81,7 @@ test('weather opt-in and forecast plan edits do not rewrite recorded work', asyn
   const fields = page.locator('.forecast-simple-plan');
   await fields.getByRole('textbox', { name:'Активные часы', exact:true }).fill('6,5');
   await fields.getByRole('textbox', { name:'Полный слот', exact:true }).fill('14');
-  await page.waitForFunction(date => {
+  await waitForBrowserValue(page, date => {
     const plan = window.qaRead().forecast.plans[date];
     return plan?.workingMin === 390 && plan?.slotMin === 840;
   }, date, { timeout:8000 });
