@@ -137,6 +137,10 @@ export function saveForecastHours(data,date,slotMin,workingMin) {
   const simple={slotMin:value.slotMin,workingMin:value.workingMin,intervals:[],precision:'total',mode:'simple'};
   return {...data,weekConfig:simple,plans:{...data.plans,[date]:simple}};
 }
+function normalizedOrderFieldSources(o) {
+  return Object.fromEntries(['visibleMin','acceptedMin','deliveredMin'].map(k=>{const status=o.fieldSources?.[k]?.status??(o[k]==null?'UNKNOWN':o.confirmed?'CONFIRMED':'RECONSTRUCTED');if(!['CONFIRMED','RECONSTRUCTED','UNKNOWN','CONFLICT'].includes(status))fail('Проверьте источник времени заказа.');return [k,{status,source:String(o.fieldSources?.[k]?.source??o.source??'').slice(0,200)}];}));
+}
+
 function normalizeOrderEvidence(input=[]) {
   if(!Array.isArray(input)||input.length>2000) fail('Слишком много заказов за день.');
   const ids=new Set();
@@ -144,7 +148,7 @@ function normalizeOrderEvidence(input=[]) {
     const id=String(o.id??'').slice(0,160); if(!id||ids.has(id)) fail('Повторяется идентификатор заказа.'); ids.add(id);
     const acceptedMin=number(o.acceptedMin,2880),deliveredMin=number(o.deliveredMin,2880),visibleMin=number(o.visibleMin,1440);
     if(acceptedMin!=null && deliveredMin!=null && deliveredMin<acceptedMin) fail('Завершение заказа раньше принятия.');
-    return {id,visibleMin,acceptedMin,deliveredMin,orderNumber:orderNumber(o.orderNumber),source:String(o.source??'manual').slice(0,200),confidence:String(o.confidence??'').slice(0,100),note:String(o.note??'').slice(0,1000),workingInterval:String(o.workingInterval??'').slice(0,100),fieldSources:Object.fromEntries(['visibleMin','acceptedMin','deliveredMin'].map(k=>{const status=o.fieldSources?.[k]?.status??(o[k]==null?'UNKNOWN':o.confirmed?'CONFIRMED':'RECONSTRUCTED');if(!['CONFIRMED','RECONSTRUCTED','UNKNOWN','CONFLICT'].includes(status))fail('Проверьте источник времени заказа.');return [k,{status,source:String(o.fieldSources?.[k]?.source??o.source??'').slice(0,200)}];})),completeness:acceptedMin!=null&&deliveredMin!=null?'FULL':'PARTIAL',confirmed:o.confirmed===true};
+    return {id,visibleMin,acceptedMin,deliveredMin,orderNumber:orderNumber(o.orderNumber),source:String(o.source??'manual').slice(0,200),confidence:String(o.confidence??'').slice(0,100),note:String(o.note??'').slice(0,1000),workingInterval:String(o.workingInterval??'').slice(0,100),fieldSources:normalizedOrderFieldSources(o),completeness:acceptedMin!=null&&deliveredMin!=null?'FULL':'PARTIAL',confirmed:o.confirmed===true};
   });
 }
 function normalizeVideoSlots(input=[]) {
@@ -496,15 +500,17 @@ function mergeVideoSlotRecord(old,input,inputSource,suppliedSlotId) {
   }
   return {orderCount,slotId,slots,slotAdded,slotConflictAdded,slotConflict};
 }
-function mergeVideoSlotSources(old,parsed,slotState) {
-  const {orderCount,slotId,slots,slotConflict}=slotState;
-  const hasDailyTotal=Boolean(old?.ordersConfirmed&&old.ordersScope!=='video_slots');
+function videoSlotSourceConflicts(old,parsed,{orderCount,slotId,slotConflict},hasDailyTotal) {
   const staleMismatch=`Заказы: сохранено ${old?.orders}, новый источник ${orderCount}. Подтвердите итог дня.`;
   const repairedLegacyConflict=Boolean(hasDailyTotal&&old?.source?.startsWith('video:')&&old.sourceConflicts?.includes(staleMismatch));
   let sourceConflicts=[...new Set([...(old?.sourceConflicts??[]),...parsed.sourceConflicts])];
   if(repairedLegacyConflict)sourceConflicts=sourceConflicts.filter(item=>item!==staleMismatch);
   if(slotConflict&&!hasDailyTotal)sourceConflicts.push(`Видео-слот ${slotId}: источники расходятся по числу заказов.`);
   sourceConflicts=[...new Set(sourceConflicts)];
+  return {repairedLegacyConflict,sourceConflicts};
+}
+
+function videoSlotFieldSources(old,parsed,hasDailyTotal,repairedLegacyConflict,sourceConflicts,slotConflict) {
   const fieldSources={...parsed.fieldSources,...(old?.fieldSources??{})};
   if(hasDailyTotal) {
     if(repairedLegacyConflict&&!sourceConflicts.some(item=>item.startsWith('Заказы:'))
@@ -514,6 +520,14 @@ function mergeVideoSlotSources(old,parsed,slotState) {
     fieldSources.orders={source:'video_slots',kind:'FACT',status:slotConflict?'CONFLICT':'CONFIRMED',
       note:'Сумма отдельных подтверждённых видео-слотов за дату.'};
   }
+  return fieldSources;
+}
+
+function mergeVideoSlotSources(old,parsed,slotState) {
+  const {slots,slotConflict}=slotState;
+  const hasDailyTotal=Boolean(old?.ordersConfirmed&&old.ordersScope!=='video_slots');
+  const {repairedLegacyConflict,sourceConflicts}=videoSlotSourceConflicts(old,parsed,slotState,hasDailyTotal);
+  const fieldSources=videoSlotFieldSources(old,parsed,hasDailyTotal,repairedLegacyConflict,sourceConflicts,slotConflict);
   return {hasDailyTotal,repairedLegacyConflict,sourceConflicts,fieldSources,
     dailyOrders:hasDailyTotal?old.orders:slots.reduce((sum,item)=>sum+item.orderCount,0)};
 }
@@ -609,7 +623,7 @@ function preserveHistoryWork(old,parsed,merged) {
       fieldSources:{...merged.fieldSources,workingMin:old.fieldSources.workingMin}};
   return merged;
 }
-function reconcileHistoryFacts(old,parsed,merged,reconcilesVideoSlots) {
+function reconcileHistoryOrderTotals(old,parsed,merged,reconcilesVideoSlots) {
   let result=merged;
   if(reconcilesVideoSlots)
     result={...result,ordersScope:'daily',sourceConflicts:[...new Set(result.sourceConflicts)],orderEvidence:parsed.orderEvidence};
@@ -619,12 +633,22 @@ function reconcileHistoryFacts(old,parsed,merged,reconcilesVideoSlots) {
   if(old?.ordersConfirmed&&!parsed.ordersConfirmed)
     result={...result,orders:old.orders,ordersConfirmed:true,ordersScope:old.ordersScope,
       fieldSources:{...result.fieldSources,orders:old.fieldSources.orders}};
+  return result;
+}
+
+function reconcileHistoryAccountedTime(old,parsed,result) {
   if(old?.accountedConfirmed&&!parsed.accountedConfirmed)
     result={...result,appAccountedMin:old.appAccountedMin,accountedConfirmed:true,
       fieldSources:{...result.fieldSources,appAccountedMin:old.fieldSources.appAccountedMin}};
   if(old?.accountedConfirmed&&parsed.accountedConfirmed&&old.appAccountedMin!==parsed.appAccountedMin)
     result={...result,appAccountedMin:old.appAccountedMin,
       fieldSources:{...result.fieldSources,appAccountedMin:{...old.fieldSources.appAccountedMin,status:'CONFLICT'}}};
+  return result;
+}
+
+function reconcileHistoryFacts(old,parsed,merged,reconcilesVideoSlots) {
+  let result=reconcileHistoryOrderTotals(old,parsed,merged,reconcilesVideoSlots);
+  result=reconcileHistoryAccountedTime(old,parsed,result);
   if(!reconcilesVideoSlots) {
     const orders=new Map((old?.orderEvidence??[]).map(row=>[row.id,row]));
     for(const row of parsed.orderEvidence)orders.set(row.id,row);
@@ -726,17 +750,25 @@ function financeSlotTotals(list) {
   const appAccountedMin=list.every(e=>e.dailyHours!=null)?list.reduce((n,e)=>n+e.dailyHours*60,0):null;
   return {orders,appAccountedMin,reliable:list.every(e=>!e.legacyReading)};
 }
+function unchangedFinanceSlotDay(old,sourceHash,orders,appAccountedMin,reliable,completed) {
+  return old?.sourceHash===sourceHash&&old.ordersConfirmed===(orders!=null)&&old.accountedConfirmed===(appAccountedMin!=null&&reliable)&&old.completed===completed;
+}
+
+function normalizedFinanceSlotDay(data,date,old,clock,orders,appAccountedMin,reliable,sourceHash,completed) {
+  const fieldSources={...old?.fieldSources};
+  delete fieldSources.orders;delete fieldSources.appAccountedMin;
+  const profile=old?.zone&&old?.timezone?null:profileFor(data,date);
+  return normalizeDay({...old,date,zone:old?.zone??profile?.zone??'',timezone:old?.timezone??profile?.timezone??'Europe/Moscow',orders,appAccountedMin,ordersConfirmed:orders!=null,accountedConfirmed:appAccountedMin!=null&&reliable,fieldSources,completed,asOfMinute:date===clock.date?clock.minute:null,source:'finance-slots',sourceHash,revision:(old?.revision??0)+1});
+}
+
 function syncFinanceSlotDay(data,date,list,old,clock) {
   if(old&&old.source!=='finance-slots') return old;
   const {orders,appAccountedMin,reliable}=financeSlotTotals(list);
   if(appAccountedMin>1440) return old; // Legacy cumulative intervals are not a work day.
   const sourceHash=fingerprint(list.map(e=>[e.id,e.date,e.dailyOrders,e.dailyHours]));
   const completed=date<clock.date;
-  if(old?.sourceHash===sourceHash&&old.ordersConfirmed===(orders!=null)&&old.accountedConfirmed===(appAccountedMin!=null&&reliable)&&old.completed===completed)return old;
-  const fieldSources={...old?.fieldSources};
-  delete fieldSources.orders;delete fieldSources.appAccountedMin;
-  const profile=old?.zone&&old?.timezone?null:profileFor(data,date);
-  return normalizeDay({...old,date,zone:old?.zone??profile?.zone??'',timezone:old?.timezone??profile?.timezone??'Europe/Moscow',orders,appAccountedMin,ordersConfirmed:orders!=null,accountedConfirmed:appAccountedMin!=null&&reliable,fieldSources,completed,asOfMinute:date===clock.date?clock.minute:null,source:'finance-slots',sourceHash,revision:(old?.revision??0)+1});
+  if(unchangedFinanceSlotDay(old,sourceHash,orders,appAccountedMin,reliable,completed))return old;
+  return normalizedFinanceSlotDay(data,date,old,clock,orders,appAccountedMin,reliable,sourceHash,completed);
 }
 function clearStaleFinanceSlotDays(days,byDate) {
   for(const [date,d] of Object.entries(days)) if(d.source==='finance-slots'&&!byDate.has(date)){
@@ -804,15 +836,20 @@ function forecastModelList(models,{modelId,estimate,profile,plan,createdAt,forec
   return [...models.slice(-199),{id:modelId,modelVersion:FORECAST_VERSION,profileVersion:profile?.version??null,zone:profile?.zone??plan.zone??'',trainedAt:createdAt,trainingDataCutoff:estimate.trainingCutoff,
     exposureDefinitionVersion:EXPOSURE_VERSION,features:estimate.features??['working exposure','weekday','recency 35 days'],type:estimate.selectedModel??'weighted-count-baseline',fit:estimate.fit??null,selection:estimate.selection??null,trainingN:estimate.comparableN,validation,sourceHash:estimate.sourceHash}];
 }
+function forecastIssueEstimate(data,clock,kind,plan,fact) {
+  const asOf=kind==='NOWCAST'&&fact?.ordersConfirmed?fact.completed?1440:fact.asOfMinute??clock.minute:clock.minute;
+  const remaining=kind==='NOWCAST'?plan.intervals.filter(i=>i.state==='WORK'&&i.end>asOf).map(i=>({...i,start:Math.max(asOf,i.start)})):plan.intervals;
+  const remainingMin=duration(remaining.filter(i=>i.state==='WORK').map(i=>[i.start,i.end]));
+  const estimate=predict(data,clock.date,kind==='NOWCAST'?{...plan,intervals:remaining,workingMin:plan.intervals.length||fact?.completed?remainingMin:null}:plan);
+  return {asOf,remainingMin,estimate};
+}
+
 export function ensureForecast(data,now=new Date(),kind='MORNING') {
   const p=currentProfile(data,now),clock=forecastClock(data,now);
   const existing=data.snapshots.filter(s=>s.date===clock.date&&s.kind===kind);
   if(kind==='MORNING'&&existing.length) return data;
   const plan=planDay(data,clock.date),fact=data.days[clock.date];
-  const asOf=kind==='NOWCAST'&&fact?.ordersConfirmed?fact.completed?1440:fact.asOfMinute??clock.minute:clock.minute;
-  const remaining=kind==='NOWCAST'?plan.intervals.filter(i=>i.state==='WORK'&&i.end>asOf).map(i=>({...i,start:Math.max(asOf,i.start)})):plan.intervals;
-  const remainingMin=duration(remaining.filter(i=>i.state==='WORK').map(i=>[i.start,i.end]));
-  const estimate=predict(data,clock.date,kind==='NOWCAST'?{...plan,intervals:remaining,workingMin:plan.intervals.length||fact?.completed?remainingMin:null}:plan);
+  const {asOf,remainingMin,estimate}=forecastIssueEstimate(data,clock,kind,plan,fact);
   if(estimate.central==null)return data;
   const signature=fingerprint({estimate,profile:p?.version??null,fact:fact?.revision,asOf:kind==='NOWCAST'?asOf:null});
   if(kind==='NOWCAST'&&existing.at(-1)?.signature===signature) return data;

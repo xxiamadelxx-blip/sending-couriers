@@ -494,15 +494,7 @@ export function forecastFinances(state, start, overrides = {}, clockDate = today
   };
 }
 
-export function calculatePremiumCycle(state, date = today()) {
-  const anchor = state.settings?.premiumCycleStart;
-  if (!anchor) return { status: 'unconfigured', start: null, end: null, premium: null, totalIncome: null, hourlyBase: null, hours: null, entries: [], missingHours: 0, elapsedDays: 0, cycleNumber: null, boundaryEntries: [], boundaryNote: '', breakdown:[], opening:null, openingPercent:null, excludedCount:0 };
-  const stamp = dateMillis(date), first = dateMillis(anchor);
-  const cycleNumber = Math.max(0, Math.floor((stamp - first) / (84 * DAY)));
-  const startStamp = first + cycleNumber * 84 * DAY;
-  const start = isoDate(startStamp), end = isoDate(startStamp + 83 * DAY);
-  const beforeStart = stamp < first;
-  const entries = state.entries.filter(e => e.date >= start && e.date <= end).slice().sort(entryOrder);
+function cyclePremiumAmounts(state,entries,start,beforeStart) {
   // The opening balance already includes every date through its cutoff.
   // Keep original entries untouched, exclude them from the premium only.
   const opening = state.settings?.cycleOpening?.cycleStart === start && !beforeStart ? state.settings.cycleOpening : null;
@@ -521,6 +513,19 @@ export function calculatePremiumCycle(state, date = today()) {
     (opening ? Math.round(percentage(opening.grossIncome,openingPercent)*100) : 0) +
     breakdown.reduce((sum,b)=>sum+Math.round(b.premium*100),0)
   )/100;
+  return {opening,openingPercent,eligible,excludedCount,known,hours,breakdown,hourlyBase,totalIncome,premium};
+}
+
+export function calculatePremiumCycle(state, date = today()) {
+  const anchor = state.settings?.premiumCycleStart;
+  if (!anchor) return { status: 'unconfigured', start: null, end: null, premium: null, totalIncome: null, hourlyBase: null, hours: null, entries: [], missingHours: 0, elapsedDays: 0, cycleNumber: null, boundaryEntries: [], boundaryNote: '', breakdown:[], opening:null, openingPercent:null, excludedCount:0 };
+  const stamp = dateMillis(date), first = dateMillis(anchor);
+  const cycleNumber = Math.max(0, Math.floor((stamp - first) / (84 * DAY)));
+  const startStamp = first + cycleNumber * 84 * DAY;
+  const start = isoDate(startStamp), end = isoDate(startStamp + 83 * DAY);
+  const beforeStart = stamp < first;
+  const entries = state.entries.filter(e => e.date >= start && e.date <= end).slice().sort(entryOrder);
+  const {opening,openingPercent,eligible,excludedCount,known,hours,breakdown,hourlyBase,totalIncome,premium}=cyclePremiumAmounts(state,entries,start,beforeStart);
   const boundaryEntries = cycleBoundaryEntries(state, opening, start, end);
   const boundaryNote = boundaryEntries.length ? 'Старые накопительные интервалы пересекают границу цикла или перенесены на другую дату. Часы отнесены по датам записей; точно разделить их по границе невозможно. Премия за 12 недель — оценка.' : '';
   return {
@@ -756,7 +761,7 @@ function resolveOldReadings(state) {
   }
   return state;
 }
-export function upsertEntry(state, input, originalRef = null) {
+function resolveEditedEntry(state,originalRef) {
   let existing = originalRef == null ? null : state.entries.find(e => e.id === originalRef);
   // Older internal callers used a date. Permit that only while it names one row.
   if (originalRef != null && !existing) {
@@ -765,6 +770,11 @@ export function upsertEntry(state, input, originalRef = null) {
     existing = matches[0];
     if (!existing) throw new Error('Запись не найдена. Откройте историю.');
   }
+  return existing;
+}
+
+export function upsertEntry(state, input, originalRef = null) {
+  const existing = resolveEditedEntry(state, originalRef);
   if ('displayedHours' in input || 'displayedOrders' in input) throw new Error('Введите часы и заказы за день. Прежние показания можно перенести из JSON-копии.');
   const row = normalizeEntry({ ...input, id: existing?.id ?? input.id ?? newEntryId(), finalAdjustment: input.finalAdjustment === undefined ? existing?.finalAdjustment : input.finalAdjustment, legacyReading: existing?.legacyReading, createdAt: existing?.createdAt ?? input.createdAt });
   if (row.legacyReading && (row.date !== existing.date || row.dailyHours !== existing.dailyHours || row.dailyOrders !== existing.dailyOrders)) {

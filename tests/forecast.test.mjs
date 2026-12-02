@@ -402,3 +402,15 @@ test('forecast settings restore plan shape, location and reconstructed template 
  assert.deepEqual(normalizeForecast(out),out);
  assert.throws(()=>normalizeForecast({...input,plans:{[date]:{workingMin:840,slotMin:390}},location:{timezone:'invalid'}}),/не может превышать/);
 });
+
+test('order evidence retains explicit provenance and rejects duplicate or reversed time facts',()=>{
+ const date='2026-10-16',base={date,orders:1,ordersConfirmed:true,precision:'total',workingMin:390,workConfirmed:true};
+ const evidence={id:'o1',acceptedMin:600,deliveredMin:620,visibleMin:620,source:'receipt',confirmed:true,fieldSources:{acceptedMin:{status:'CONFIRMED',source:'manual'}}};
+ const day=saveDay(emptyForecast(),{...base,orderEvidence:[evidence],evidenceComplete:true}).days[date];
+ assert.equal(day.orderEvidence[0].fieldSources.acceptedMin.source,'manual');
+ assert.equal(day.orderEvidence[0].fieldSources.deliveredMin.status,'CONFIRMED');
+ assert.equal(day.orderEvidence[0].completeness,'FULL');
+ assert.throws(()=>saveDay(emptyForecast(),{...base,orderEvidence:[evidence,evidence]}),/Повторяется идентификатор заказа/);
+ assert.throws(()=>saveDay(emptyForecast(),{...base,orderEvidence:[{...evidence,deliveredMin:590}]}),/Завершение заказа раньше принятия/);
+ assert.throws(()=>saveDay(emptyForecast(),{...base,orderEvidence:[{...evidence,fieldSources:{acceptedMin:{status:'invalid'}}}]}),/Проверьте источник времени заказа/);
+});
