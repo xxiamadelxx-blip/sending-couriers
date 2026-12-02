@@ -56,3 +56,19 @@ Candidate [M4 run 46949750529](https://github.com/xxiamadelxx-blip/sending-couri
 - No tracked keystore, password file, private-key file or `.env` file was found in the candidate tree. The three remaining tracked APKs are consumed by existing QA.
 - Chromium 131 / Playwright Core 1.49.1 verified four current browser suites together: tariff settings, weather/plan, legacy editing and scrollable import controls. As older Playwright can implement `waitForFunction` with in-page eval, the edited suites poll explicit evaluated functions; product CSP is unmodified.
 - Original-signer transfer on Android 34 software emulation: Android booted, the package manager stayed ready, and the initial APK installed successfully. The process did not reach data entry: the first launch was covered by the system “Quickstep isn't responding” dialog. The test runner previously selected “Close app” before “Wait”, restarting the launcher. New recovery selects only the exact Android system launcher Wait button, and longer home waits are opt-in for software emulation. Two tests cover matching and rejecting other dialogs. This is a harness retry, not a transfer pass.
+## Reproducible context-size comparison
+
+Baseline: source `9e8e9e66b1ef1d4f4abb27be308ccf743430500c` of the installed 1.7.36. Candidate: `3fe8f195e69d2c979fa0685788fc29f651ca75d1`. Fixed scope: `AGENTS.md`, `README.md`, `docs/PROJECT_CONTEXT.md`, and `docs/FORECAST_CONTEXT.md`. These are the project-level and forecast entry-point context files, not all documentation; the new context file is counted as zero only in the baseline because that path did not yet exist.
+
+| Same paths at each source | Lines | Whitespace-delimited words | UTF-8 bytes |
+|---|---:|---:|---:|
+| Installed 1.7.36 source | 219 | 5,645 | 70,582 |
+| 1.7.37 candidate source | 111 | 1,667 | 18,249 |
+
+This is 70.5% fewer words and 74.1% fewer bytes in the selected onboarding/context files. Reproduce with `git show <sha>:<path>` and `wc -l -w -c` on each blob. A separate count on the same blobs with `tiktoken==0.12.0`, summing `encode_ordinary` per file, measured 12,526 → 3,571 tokens (−71.49%) with `o200k_base` and 17,818 → 4,574 (−74.33%) with `cl100k_base`. These are two explicit tokenizer measurements, not model usage billing. This does not claim that all documentation shrank or that the unpinned figures in the November notes have been reconstructed. Historical details remain in `docs/archive/`.
+
+## Source-built Android 35 verification
+
+[Branch run 46953265720](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46953265720) at `f21785d6b469491c3c405532d372d46f992c86e7`: all six gates PASS (UI matrix, action layout, field labels, XLSX import, large-font form, upgrade). The migration gate used a temporary QA signer and exact 1.7.36/1.7.37 source versions, not the owner's APK pair. [PR run 46953281019](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46953281019) also passed. The follow-up `3fe8f195` only changes QA and this audit process, not app source.
+
+[Follow-up run 46962858828](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/46962858828) reached D8 dependency dexing but failed with `OutOfMemoryError: Java heap space` while building the isolated QA APK. The application source was unchanged. Gradle now requests a bounded 2 GiB heap for clean builds; verify a fresh source build rather than relying on an already warmed runner.
