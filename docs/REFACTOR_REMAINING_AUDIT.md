@@ -1,5 +1,7 @@
 # Residual refactor audit
 
+> Historical checkpoint log. Statements such as “current”, “pending” and PASS refer only to the named revision or run, not the current release candidate. See the [current context](PROJECT_CONTEXT.md) and [acceptance ledger](acceptance/REFACTOR_ACCEPTANCE_2026-12-03.md).
+
 Scope: baseline `4a4efc0`, active Android/Gradle source sets, dependencies and build paths; tracked web modules, test entry points, generated worker and legacy QA artifacts. Items are not marked closed based on static inspection alone.
 
 | Area | Finding and evidence | Disposition |

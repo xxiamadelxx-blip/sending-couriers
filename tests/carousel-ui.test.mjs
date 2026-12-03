@@ -36,7 +36,7 @@ try{for(const width of [360,390])for(const theme of ['dark','light']){
   await page.addInitScript(s=>{
     if(!localStorage.getItem('qa-176'))localStorage.setItem('qa-176',JSON.stringify(s));
     window.qaFail=false;
-    window.CourierNative={readState:()=>localStorage.getItem('qa-176'),writeState:raw=>{if(window.qaFail){window.qaFail=false;return false;}localStorage.setItem('qa-176',raw);return true;},ready:()=>{},feedback:()=>{},applyTheme:()=>{}};
+    window.CourierNative={readState:()=>localStorage.getItem('qa-176'),writeState:raw=>{if(window.qaFail)return false;localStorage.setItem('qa-176',raw);return true;},ready:()=>{},feedback:()=>{},applyTheme:()=>{}};
   },initial);
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await deck(page).waitFor();
@@ -76,6 +76,7 @@ try{for(const width of [360,390])for(const theme of ['dark','light']){
   await page.locator('#savePaymentTerms').click();
   assert.equal(await page.evaluate(()=>localStorage.getItem('qa-176')),before);
   assert.match(await page.locator('#paymentError').innerText(),/Не удалось сохранить/);
+  await page.evaluate(()=>window.qaFail=false);
   await page.locator('#savePaymentTerms').click();
   assert.equal((await saved(page)).settings.paymentRules.at(-1).hourlyRate,500);
   await page.locator('#navAddSlot').click();
