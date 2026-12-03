@@ -219,6 +219,7 @@ export function countForecast(input,date,plan){
  const meta={comparableN:h.totals.length,modelVersion:plan.modelVersion,trainingCutoff:cutoff,sourceHash:h.key,workingMin,intervalForecasts:[]};
  if(workingMin===0)return {...meta,central:0,lower:0,upper:0,confidence:'rest',baseline:0,reasons:['День отдыха'],selectedModel:'baseline'};
  if(workingMin==null)return insufficientCountForecast(meta,'Укажите рабочие интервалы');
+ if(!h.rows.length)return insufficientCountForecast(meta,'Не хватает истории с известной работой');
  const artifact=models.get(h.key)??(trainingEnabled?prepareCountModel(input,date,plan.zone):null);
  if(!artifact)return insufficientCountForecast(meta,'Модель готовится по сохранённой истории',true,undefined);
  // Reconstructed day lengths may support an anchored baseline, but cannot establish

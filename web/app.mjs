@@ -67,6 +67,7 @@ function warmForecast() {
   if(!state)return;let key;try{key=forecastKey(state.forecast);}catch(error){if(oldNightPlan(error))return;throw error;}if(key===requestedModel)return;requestedModel=key;
   prepareForecast(state.forecast).then(artifact=>{
     if(forecastKey(state.forecast)!==key){warmForecast();return;}
+    if(!artifact)return;
     try{persist({...state,forecast:{...state.forecast,trainedModel:artifact}},true);if(view==='forecast')forecastScreen?.modelReady?.();}catch(error){notify(error.message);}
   }).catch(error=>{if(requestedModel===key)requestedModel=null;forecastScreen?.modelFailed?.();notify(error.message);});
 }

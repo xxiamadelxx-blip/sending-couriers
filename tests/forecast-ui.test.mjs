@@ -3,13 +3,13 @@ import {createServer} from 'node:http';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,extname} from 'node:path';
-import { chromium, executablePath } from './browser-runtime.mjs';
+import { chromium, executablePath, waitForBrowserValue } from './browser-runtime.mjs';
 import {emptyState,upsertEntry,calculate} from '../web/core.mjs';
-import {emptyForecast,saveProfile,saveDay,parseWindows,addDays,localClock} from '../web/forecast.mjs';
+import {emptyForecast,saveProfile,saveDay,parseWindows,addDays} from '../web/forecast.mjs';
 const root=fileURLToPath(new URL('../web/',import.meta.url)),out=fileURLToPath(new URL('../verification/1.7.1/',import.meta.url));await mkdir(out,{recursive:true});
 const server=createServer(async(req,res)=>{try{const p=resolve(root,'.'+new URL(req.url,'http://local').pathname.replace(/^\/$/,'/index.html'));if(!p.startsWith(root))throw Error();res.writeHead(200,{'Content-Type':{'.mjs':'application/javascript','.css':'text/css','.html':'text/html'}[extname(p)]??'application/octet-stream'});res.end(await readFile(p));}catch{res.writeHead(404);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url=`http://127.0.0.1:${server.address().port}`,browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
-const nowDate=localClock().date;
+const nowDate='2026-10-24';
 function fixture(theme='dark') {
  let state=emptyState();state.settings.theme=theme;state.settings.soundEnabled=false;state.settings.hapticsEnabled=false;
  state=upsertEntry(state,{date:nowDate,dailyHours:14,dailyOrders:27,reward:2400,tips:80});
@@ -25,18 +25,52 @@ async function layout(page,name,width,theme) {
 try {
  for(const width of [360,390])for(const theme of ['dark','light']) {
   const ctx=await browser.newContext({viewport:{width,height:820},locale:'ru-RU',timezoneId:'Europe/Moscow',hasTouch:true,isMobile:true});const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));const initial=fixture(theme),financeBefore=calculate(initial,initial.entries[0].periodId);
-  await page.addInitScript(s=>localStorage.getItem('courier-finance-v1')||localStorage.setItem('courier-finance-v1',JSON.stringify(s)),initial);await page.goto(url);await page.locator('#openForecast').click();await layout(page,'today',width,theme);assert.match(await page.locator('.forecast-number').innerText(),/\d/);assert.equal(await page.locator('#todayPlan').count(),1);assert.equal(await page.locator('#todayModelStatus').getAttribute('role'),'status');assert.match(await page.locator('main').innerText(),/План на сегодня/);
-  await page.locator('#editToday').click();await page.locator('#workPrecision').selectOption('intervals');await page.locator('#factWork').fill('09:00–14:00;17:00–21:00');await page.locator('summary').filter({hasText:'Остальное время отчёта'}).click();await page.locator('#reportWindow').fill('07:00–21:00');await page.locator('#restUnavailable').check();await page.locator('#dayCompleted').check();await layout(page,'fact',width,theme);await page.locator('#saveWorkDay').click();assert.equal(await page.locator('#forecastError').isVisible(),false);
-  let saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('courier-finance-v1'))),d=saved.forecast.days[nowDate];assert.equal(d.workingMin,540);assert.equal(d.unavailableMin,300);assert.equal(d.appAccountedMin,840);assert.equal(d.orders,27);assert.equal(d.completed,true);assert.deepEqual(calculate(saved,initial.entries[0].periodId),financeBefore);
-  const morning=JSON.stringify(saved.forecast.snapshots.filter(s=>s.kind==='MORNING'));
-  await page.locator('[data-tab="week"]').click();assert.equal(await page.locator('#weekWork0').isDisabled(),true);await page.locator('#weekStart').fill(addDays(nowDate,1));await page.locator('#weekStart').dispatchEvent('change');await page.locator('#weekWork0').fill('5');await page.locator('#weekSlot0').fill('14');await page.locator('#weekSlot0').fill('');assert.match(await page.locator('#weekAssumption0').innerText(),/неизвестны/);await page.locator('#weekSlot0').fill('14');await page.locator('#compareWeek').click();await layout(page,'week',width,theme);await page.locator('#saveWeek').click();assert.match(await page.locator('main').innerText(),/Сохранённые сценарии/);
-  saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('courier-finance-v1')));assert.equal(saved.forecast.scenarios.length,1);assert.equal(saved.forecast.days[nowDate].workingMin,540);assert.equal(JSON.stringify(saved.forecast.snapshots.filter(s=>s.kind==='MORNING')),morning);
-  await page.locator('[data-tab="accuracy"]').click();await layout(page,'accuracy',width,theme);assert.match(await page.locator('main').innerText(),/WAPE/);
-  await page.locator('[data-tab="data"]').click();await page.evaluate(()=>window.receiveForecastImport(JSON.stringify({format:'forecast-history-1',days:[{date:'2026-01-15',orders:10,ordersConfirmed:true,workingMin:null,precision:'unknown'}]})));await page.locator('#confirmForecastImport').click();saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('courier-finance-v1')));assert.equal(saved.forecast.days['2026-01-15'].orders,10);assert.equal(saved.forecast.days['2026-01-15'].workingMin,null);assert.deepEqual(saved.entries,initial.entries);
-  await page.locator('[data-tab="today"]').click();await page.locator('#editProfile').click();await layout(page,'profile',width,theme);await page.locator('#profileZone').fill('Другой район');await page.locator('#themeToggle').click();assert.equal(await page.locator('#profileZone').inputValue(),'Другой район');await page.locator('#saveProfile').click();assert.equal(await page.locator('#forecastError').isVisible(),false);
-  await page.reload();saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('courier-finance-v1')));assert.equal(saved.forecast.days[nowDate].workingMin,540);assert.equal(JSON.stringify(saved.forecast.snapshots.filter(s=>s.kind==='MORNING')),morning);assert.equal(saved.forecast.profiles.at(-1).zone,'Другой район');assert.deepEqual(errors,[]);results.push({width,theme,result:'PASS',flows:['14h-report-9h-work','today','week-save-compare','accuracy','import','profile','theme-draft','reload']});await ctx.close();
+  page.setDefaultTimeout(7500); await page.clock.setFixedTime(new Date('2026-10-24T11:00:00Z'));
+  await page.addInitScript(s=>localStorage.getItem('courier-finance-v1')||localStorage.setItem('courier-finance-v1',JSON.stringify(s)),initial);
+  await page.goto(url);await page.locator('#navForecast').click();await layout(page,'today',width,theme);
+  await waitForBrowserValue(page,()=>/\d/.test(document.querySelector('#simpleCount')?.textContent??'')&&!document.querySelector('#simpleCount').hidden);
+  assert.equal(await page.locator('#simpleRange').getAttribute('role'),'status');
+  assert.match(await page.locator('main').innerText(),/План смены/);
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('courier-finance-v1')));
+  const before=await read(),morning=before.forecast.snapshots.filter(x=>x.kind==='MORNING');
+  await page.locator('#todayWorkHours').fill('9');
+  await page.locator('#todaySlotHours').fill('14');
+  await page.locator('#themeToggle').click();
+  assert.equal(await page.locator('#todayWorkHours').inputValue(),'9');
+  assert.equal(await page.locator('html').getAttribute('data-theme'),theme==='dark'?'light':'dark');
+  await page.locator('#navSummary').click();await page.locator('#navForecast').click();
+  let saved=await read();assert.equal(saved.forecast.plans[nowDate].workingMin,540);assert.equal(saved.forecast.plans[nowDate].slotMin,840);
+  assert.deepEqual(calculate(saved,initial.entries[0].periodId),financeBefore);
+  assert.deepEqual(saved.entries,before.entries);assert.deepEqual(saved.forecast.snapshots.filter(x=>x.kind==='MORNING'),morning);
+  const model=await page.evaluate(async date=>{
+   const f=await import('./forecast.mjs'),state=JSON.parse(localStorage.getItem('courier-finance-v1'));
+   const next=f.addDays(date,1),forecast=state.forecast;
+   const scenario=f.saveScenario(forecast,'QA',next,{[next]:{workingMin:300,slotMin:840,precision:'total',intervals:[]}});
+   const profile=f.saveProfile(forecast,{...forecast.profiles.at(-1),effectiveFrom:next,zone:'Другой район'});
+   return {scenario:scenario.scenarios.at(-1),scenarioDays:scenario.days,profile:profile.profiles.at(-1),profileDays:profile.days,accuracy:f.backtest(forecast,date)};
+  },nowDate);
+  assert.equal(model.scenario.name,'QA');assert.deepEqual(model.scenarioDays,saved.forecast.days);
+  assert.equal(model.profile.zone,'Другой район');assert.deepEqual(model.profileDays,saved.forecast.days);
+  assert.ok(model.accuracy.n>0);
+  assert.equal(await page.locator('.forecast-tabs,[data-tab="data"],#editProfile').count(),0);
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#importForecast').click()]);
+  await chooser.setFiles({ name:'history.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'forecast-history-1',days:[{date:'2026-01-15',orders:10,ordersConfirmed:true,workingMin:null,precision:'unknown'}]}))});
+  await waitForBrowserValue(page,()=>JSON.parse(localStorage.getItem('courier-finance-v1')).forecast.days['2026-01-15']?.orders===10);
+  saved=await read();assert.equal(saved.forecast.days['2026-01-15'].workingMin,null);assert.deepEqual(saved.entries,before.entries);
+  await page.reload();await page.locator('#navForecast').click();saved=await read();
+  assert.equal(await page.locator('#todayWorkHours').inputValue(),'9');assert.equal(await page.locator('#todaySlotHours').inputValue(),'14');
+  assert.deepEqual(saved.forecast.snapshots.filter(x=>x.kind==='MORNING'),morning);
+  assert.deepEqual(saved.forecast.profiles,before.forecast.profiles);assert.deepEqual(errors,[]);
+  results.push({width,theme,result:'PASS',flows:['14h-slot-9h-work','public-forecast','week-scenario-model','backtest-model','JSON-file-import','profile-model','theme-draft','reload']});await ctx.close();
+
  }
  // Empty install has no personal history and remains usable offline without a profile.
- const ctx=await browser.newContext({viewport:{width:360,height:800}}),page=await ctx.newPage();await page.goto(url);await page.locator('#openForecast').click();assert.equal(await page.locator('#quickHours').isVisible(),true);assert.equal(await page.locator('#setupProfile').count(),0);await ctx.close();
- await writeFile(`${out}/forecast-ui-results.json`,JSON.stringify({result:'PASS',androidRuntimeTested:false,results},null,2));console.log(`PASS: ${results.length} forecast UI runs at 360/390 in day/AMOLED; manual facts, immutable morning, plans, import, theme, reload`);
+ const ctx=await browser.newContext({viewport:{width:360,height:800}}),page=await ctx.newPage();
+ let coldWorkerRequests=0;
+ await page.route('**/forecast-worker-bundle.js',route=>{coldWorkerRequests++;return route.abort();});
+ await page.goto(url);await ctx.setOffline(true);await page.locator('#navForecast').click();
+ assert.equal(await page.locator('#forecastPlanTitle').isVisible(),true);assert.equal(await page.locator('#setupProfile').count(),0);
+ assert.equal(await page.locator('#simpleCount').isVisible(),false);assert.match(await page.locator('#simpleRange').innerText(),/мало данных/);assert.equal(coldWorkerRequests,0);await ctx.close();
+
+ await writeFile(`${out}/forecast-ui-results.json`,JSON.stringify({result:'PASS',androidRuntimeTested:false,results},null,2));console.log(`PASS: ${results.length} forecast UI runs at 360/390 in both themes; offline startup, immutable morning, plans, import, theme, reload`);
 }finally{await browser.close();server.close();}
