@@ -176,8 +176,7 @@ def preview_json_import(suffix):
         bounds = list(map(int, re.findall(r'\d+', destination.get('bounds', ''))))
         device.adb('shell', 'input', 'tap', str((bounds[0]+bounds[2])//2),
                    str((bounds[1]+bounds[3])//2))
-    device.tap_node(name)
-    device.wait_node('Импорт данных', 30)
+    device.pick_document(name, 'Импорт данных')
     opened = capture(f'import-dialog-{suffix}')
     for label in ('Импортировать', 'Отмена'):
         assert device.find_node(opened, label) is not None, f'Import action missing: {label}'

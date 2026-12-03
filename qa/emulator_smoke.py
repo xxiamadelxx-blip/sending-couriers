@@ -21,6 +21,7 @@ EXPECTED = "0daa53d8fa79bfd2d19c4c0a16c36a065c24ee0cbb390fec3ca0ef302b50ef58"
 PACKAGE = "ru.courier.finance"
 ACTIVITY = f"{PACKAGE}/.MainActivity"
 NO_WORK_HISTORY_LABEL = "Пока мало данных о рабочем времени"
+launcher_anr_generation = 0
 
 
 def adb(*args, binary=False, check=True):
@@ -66,6 +67,7 @@ def find_node(root, name):
 
 def dismiss_launcher_anr(root):
     """Wait for the Android launcher; never interact with an app error dialog."""
+    global launcher_anr_generation
     nodes = list(root.iter("node"))
     launcher_titles = ("Pixel Launcher isn't responding", "Quickstep isn't responding")
     title = next((node for node in nodes
@@ -84,6 +86,7 @@ def dismiss_launcher_anr(root):
     if len(coords) != 4 or coords[0] >= coords[2] or coords[1] >= coords[3]:
         return False
     adb("shell", "input", "tap", str((coords[0] + coords[2]) // 2), str((coords[1] + coords[3]) // 2))
+    launcher_anr_generation += 1
     time.sleep(1)
     return True
 
@@ -278,21 +281,51 @@ def wait_for_form_input_focus(index, seconds=5):
 
 
 def fill_field(index, value):
-    tap_form_input(index)
-    wait_for_form_input_focus(index)
-    adb("shell", "input", "text", str(value))
-    if index == 2 and value == 0:
-        screenshot("ime-rest-reward")
-        dump("ime-rest-reward")
-    adb("shell", "input", "keyevent", "4")
-    root = dump(f"filled-{index}")
-    fields = [n for n in root.iter("node") if n.get("class") == "android.widget.EditText"
-              and n.get("package") == PACKAGE]
-    assert len(fields) >= 7 and fields[index].get("text") == str(value), (
-        f"Input {index} did not retain {value}: "
-        f"{fields[index].get('text') if len(fields) > index else 'missing'}")
-    if find_node(root, "Сохранить слот") is None:
-        raise AssertionError("Leaving the input closed the slot form instead of the keyboard")
+    for attempt in range(2):
+        tap_form_input(index)
+        wait_for_form_input_focus(index)
+        before_input = launcher_anr_generation
+        adb("shell", "input", "text", str(value))
+        if index == 2 and value == 0:
+            screenshot("ime-rest-reward")
+            dump("ime-rest-reward")
+        adb("shell", "input", "keyevent", "4")
+        root = dump(f"filled-{index}" if attempt == 0 else f"filled-{index}-retry")
+        fields = [n for n in root.iter("node") if n.get("class") == "android.widget.EditText"
+                  and n.get("package") == PACKAGE]
+        shown = fields[index].get("text") if len(fields) > index else None
+        save = find_node(root, "Сохранить слот")
+        if len(fields) >= 7 and shown == str(value):
+            if save is None:
+                raise AssertionError("Leaving the input closed the slot form instead of the keyboard")
+            return
+        # A system overlay can consume input. Retry once only for a still-blank
+        # field on the same form after observing that exact launcher dialog.
+        if (attempt == 0 and shown == "" and save is not None
+                and launcher_anr_generation != before_input):
+            print(f"Retrying input {index} lost under the Android launcher dialog", flush=True)
+            continue
+        raise AssertionError(f"Input {index} did not retain {value}: {shown if shown is not None else 'missing'}")
+
+
+def pick_document(name, result, seconds=30):
+    """Retry a lost tap only on the same system file row after a launcher ANR."""
+    before_tap = launcher_anr_generation
+    tap_node(name)
+    try:
+        return wait_node(result, seconds)
+    except AssertionError:
+        if launcher_anr_generation == before_tap:
+            raise
+        picker = dump("document-selection-retry")
+        title = find_node(picker, name)
+        if (title is None or title.get("package") not in
+                ("com.android.documentsui", "com.google.android.documentsui")
+                or title.get("resource-id") != "android:id/title"):
+            raise
+        print("Retrying document selection lost under the Android launcher dialog", flush=True)
+        tap_node(name)
+        return wait_node(result, seconds)
 
 
 def add_slot(hours=None, orders=None, reward=0):

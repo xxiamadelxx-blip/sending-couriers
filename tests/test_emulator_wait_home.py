@@ -190,6 +190,59 @@ class AndroidSmokeOracleTests(TestCase):
         self.assertEqual(sequence, ["tap", "focus", "text", "back"])
 
 
+class LostAndroidInputTests(TestCase):
+    def filled_form(self, value):
+        root = AndroidSmokeOracleTests.form(focused_index=1)
+        list(root.iter('node'))[1].set('text', value)
+        ET.SubElement(root, 'node', text='Сохранить слот', package=device.PACKAGE)
+        return root
+
+    def test_only_empty_field_after_launcher_dialog_can_be_retyped(self):
+        for shown, anr, expected_attempts in [('', True, 2), ('', False, 1), ('9', True, 1)]:
+            with self.subTest(shown=shown, anr=anr):
+                state = iter([self.filled_form(shown), self.filled_form('8')])
+                def dump(name):
+                    if name == 'filled-1' and anr:
+                        device.launcher_anr_generation += 1
+                    return next(state)
+                with patch.object(device, "launcher_anr_generation", 0), \
+                        patch.object(device, "tap_form_input") as tap, \
+                        patch.object(device, "wait_for_form_input_focus"), \
+                        patch.object(device, "adb"), patch.object(device, "dump", side_effect=dump):
+                    if expected_attempts == 2:
+                        device.fill_field(1, 8)
+                    else:
+                        with self.assertRaisesRegex(AssertionError, 'Input 1 did not retain 8'):
+                            device.fill_field(1, 8)
+                    self.assertEqual(tap.call_count, expected_attempts)
+
+    def test_document_requires_prior_launcher_dialog_and_same_documentsui_row(self):
+        for anr, package, expected_taps in [(True, 'com.android.documentsui', 2),
+                                           (False, 'com.android.documentsui', 1),
+                                           (True, 'other.app', 1)]:
+            with self.subTest(anr=anr, package=package):
+                picker = ET.fromstring(f'<hierarchy><node package="{package}" '
+                                       'text="fixture.json" resource-id="android:id/title" /></hierarchy>')
+                result = ET.fromstring('<hierarchy><node text="Импорт данных" /></hierarchy>')
+                calls = iter([0, 1])
+                def wait(_label, _seconds):
+                    if next(calls) == 0:
+                        if anr:
+                            device.launcher_anr_generation += 1
+                        raise AssertionError('Import view not seen')
+                    return result
+                with patch.object(device, 'launcher_anr_generation', 0), \
+                        patch.object(device, 'tap_node') as tap, \
+                        patch.object(device, 'wait_node', side_effect=wait), \
+                        patch.object(device, 'dump', return_value=picker):
+                    if expected_taps == 2:
+                        self.assertIs(device.pick_document('fixture.json', 'Импорт данных'), result)
+                    else:
+                        with self.assertRaisesRegex(AssertionError, 'Import view not seen'):
+                            device.pick_document('fixture.json', 'Импорт данных')
+                    self.assertEqual(tap.call_count, expected_taps)
+
+
 class LauncherAnrTests(TestCase):
     @staticmethod
     def dialog(title="Quickstep isn't responding", package="android", bounds="[600,800][800,1000]"):
