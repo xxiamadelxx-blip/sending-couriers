@@ -72,6 +72,7 @@ public final class VideoImportProcessor {
         public final int uniqueFramesOcr;
         /** Original MP4 creation-time metadata, retained for date resolution only. */
         public final String recordingDateMetadata;
+        private List<YandexScreenParser.Candidate> normalizedCandidates;
 
         Result(String sourceSha256, long byteSize, long durationMs, List<Observation> observations, int uniqueFramesOcr) {
             this(sourceSha256,byteSize,durationMs,observations,uniqueFramesOcr,null);
@@ -79,7 +80,8 @@ public final class VideoImportProcessor {
         Result(String sourceSha256, long byteSize, long durationMs, List<Observation> observations,
                int uniqueFramesOcr,String recordingDateMetadata) {
             this.sourceSha256=sourceSha256; this.byteSize=byteSize; this.durationMs=durationMs;
-            this.observations=observations; this.uniqueFramesOcr=uniqueFramesOcr;
+            this.observations=Collections.unmodifiableList(new ArrayList<>(observations));
+            this.uniqueFramesOcr=uniqueFramesOcr;
             this.recordingDateMetadata=recordingDateMetadata;
         }
         public int unknownScreenCount() {
@@ -146,7 +148,8 @@ public final class VideoImportProcessor {
          * Scrolling order lists are chronological; a one-frame time reversal and a
          * low-support near-duplicate are treated as OCR variants, never as new orders.
          */
-        public List<YandexScreenParser.Candidate> uniqueCandidates() {
+        public synchronized List<YandexScreenParser.Candidate> uniqueCandidates() {
+            if(normalizedCandidates!=null) return normalizedCandidates;
             CandidateEvidence evidence=collectCandidateEvidence();
             Set<String> sequenceOutliers=identifyOneFrameSequenceOutliers(evidence);
             ScanDirections directions=inferScanDirections(evidence,sequenceOutliers);
@@ -155,7 +158,8 @@ public final class VideoImportProcessor {
             discardWeakNearDuplicates(evidence,coObserved,discard);
             List<YandexScreenParser.Candidate> result=materializeCandidates(evidence,discard);
             reconcileWeakOrderOutliers(result,evidence.unique,evidence.frameCandidates,evidence.slotCards,coObserved);
-            return Collections.unmodifiableList(result);
+            normalizedCandidates=Collections.unmodifiableList(result);
+            return normalizedCandidates;
         }
 
         private CandidateEvidence collectCandidateEvidence() {

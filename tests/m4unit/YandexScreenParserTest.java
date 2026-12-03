@@ -4,6 +4,25 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class YandexScreenParserTest {
+    @Test public void videoResultReusesNormalizedCandidates() {
+        String card="Заказ\nИтого 100,00 ₽\nДетали\nСтатус Завершён\nНомер заказа 123456-1234567\n"
+            +"Начало 2026.11.03 21:13\nЗавершение 2026.11.03 21:25";
+        java.util.List<VideoImportProcessor.Observation> frames=new java.util.ArrayList<>();
+        frames.add(observation(0,"one",card));
+        frames.add(observation(1,"two",card));
+        VideoImportProcessor.Result video=new VideoImportProcessor.Result("source",1,1000,frames,2);
+
+        java.util.List<YandexScreenParser.Candidate> first=video.uniqueCandidates();
+        assertSame(first,video.uniqueCandidates());
+        assertEquals(1,video.uniqueCandidateCount("ORDER_DETAIL"));
+        assertEquals("2026-11-03T21:25",field(find(first,"ORDER_DETAIL"),"completed_at"));
+        frames.clear();
+        assertEquals(2,video.observations.size());
+        assertEquals(1,video.uniqueCandidateCount("ORDER_DETAIL"));
+        assertThrows(UnsupportedOperationException.class,()->video.observations.clear());
+        assertThrows(UnsupportedOperationException.class,()->first.clear());
+    }
+
     @Test public void acceptsSameDisplayedStartAndCompletionMinute() {
         String card="Заказ\nИтого 100,00 ₽\nДетали\nСтатус Завершён\nНомер заказа 123456-1234567\n"
             +"Начало 2026.11.03 21:13\nЗавершение 2026.11.03 21:13";
