@@ -89,11 +89,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot -no-boot-anim
           disable-animations: true
-          script: |
-            python3 qa/transfer_upgrade_smoke.py \
-              --old "$RUNNER_TEMP/exact-upgrade/old.apk" \
-              --new "$RUNNER_TEMP/exact-upgrade/new.apk" \
-              --release-build-tools "$ANDROID_HOME/build-tools/35.0.0"
+          script: python3 qa/transfer_upgrade_smoke.py --old "$RUNNER_TEMP/exact-upgrade/old.apk" --new "$RUNNER_TEMP/exact-upgrade/new.apk" --release-build-tools "$ANDROID_HOME/build-tools/35.0.0"
       - name: Delete all temporary package and decrypt files
         if: always()
         run: rm -rf "$RUNNER_TEMP/exact-upgrade"
