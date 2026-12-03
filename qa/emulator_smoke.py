@@ -341,6 +341,35 @@ def add_slot(hours=None, orders=None, reward=0):
     wait_home()
 
 
+def open_rest_history():
+    """Confirm the history screen, not merely that a navigation tap was sent."""
+    before_tap = launcher_anr_generation
+    tap_visible_node("Записи периода")
+    try:
+        wait_node("История")
+    except AssertionError:
+        if launcher_anr_generation == before_tap:
+            raise
+        source = dump("rest-history-retry-source")
+        totals = find_node(source, "Итоги периода")
+        entry = find_node(source, "Записи периода")
+        if (totals is None or entry is None or totals.get("package") != PACKAGE
+                or entry.get("package") != PACKAGE or entry.get("enabled") != "true"):
+            raise
+        print("Retrying history navigation lost under the Android launcher dialog", flush=True)
+        tap_visible_node("Записи периода")
+        wait_node("История")
+    return dump("rest-history")
+
+
+def assert_zero_reward_in_history(root):
+    texts = [re.sub(r"\s+", " ", n.get("text") or n.get("content-desc") or "").strip()
+             for n in root.iter("node") if n.get("package") == PACKAGE]
+    visible = [t for t in texts if t]
+    assert "История" in visible, "Rest slot was not checked on the history screen"
+    assert ("Вознаграждение", "0 ₽") in zip(visible, visible[1:]), "Zero reward did not persist"
+
+
 def main():
     assert hashlib.sha256(OLD_APK.read_bytes()).hexdigest() == OLD_HASH, "Previous APK hash mismatch"
     assert hashlib.sha256(APK.read_bytes()).hexdigest() == EXPECTED, "APK hash mismatch"
@@ -356,8 +385,7 @@ def main():
     wait_node("Главная", 45)
     add_slot(reward=0)
     tap_node("Период")
-    tap_node("Записи периода")
-    assert any(re.sub(r"\s+", " ", n.get("text", "")).strip() == "0 ₽" for n in dump("rest-history").iter("node")), "Zero reward did not persist"
+    assert_zero_reward_in_history(open_rest_history())
     tap_node("Главная")
     add_slot(hours=4, orders=8, reward=1200)
     add_slot(hours=5, orders=10, reward=2000)

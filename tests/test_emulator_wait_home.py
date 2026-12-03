@@ -243,6 +243,53 @@ class LostAndroidInputTests(TestCase):
                     self.assertEqual(tap.call_count, expected_taps)
 
 
+class RestHistoryNavigationTests(TestCase):
+    @staticmethod
+    def screen(*texts, package=device.PACKAGE):
+        root = ET.Element('hierarchy')
+        for label in texts:
+            ET.SubElement(root, 'node', text=label, package=package, enabled='true')
+        return root
+
+    def test_history_retry_only_after_launcher_dialog_on_original_period_screen(self):
+        for anr, source, taps in [
+            (True, self.screen('Итоги периода', 'Записи периода'), 2),
+            (False, self.screen('Итоги периода', 'Записи периода'), 1),
+            (True, self.screen('Записи периода'), 1),
+        ]:
+            with self.subTest(anr=anr, taps=taps):
+                attempts = iter([0, 1])
+                history = self.screen('История', 'Вознаграждение', '0 ₽')
+                def wait(_label):
+                    if next(attempts) == 0:
+                        if anr:
+                            device.launcher_anr_generation += 1
+                        raise AssertionError('History not seen')
+                    return history
+                def dump(name):
+                    return source if name.endswith('source') else history
+                with patch.object(device, 'launcher_anr_generation', 0), \
+                        patch.object(device, 'tap_visible_node') as tap, \
+                        patch.object(device, 'wait_node', side_effect=wait), \
+                        patch.object(device, 'dump', side_effect=dump):
+                    if taps == 2:
+                        self.assertIs(device.open_rest_history(), history)
+                    else:
+                        with self.assertRaisesRegex(AssertionError, 'History not seen'):
+                            device.open_rest_history()
+                    self.assertEqual(tap.call_count, taps)
+
+    def test_history_requires_zero_reward_not_zero_tips_or_a_wrong_screen(self):
+        device.assert_zero_reward_in_history(
+            self.screen('История', 'Вознаграждение', '0\xa0₽', 'Чаевые', '0 ₽'))
+        with self.assertRaisesRegex(AssertionError, 'Zero reward'):
+            device.assert_zero_reward_in_history(
+                self.screen('История', 'Вознаграждение', '1 200 ₽', 'Чаевые', '0 ₽'))
+        with self.assertRaisesRegex(AssertionError, 'not checked on the history screen'):
+            device.assert_zero_reward_in_history(
+                self.screen('Период', 'Вознаграждение', '0 ₽'))
+
+
 class LauncherAnrTests(TestCase):
     @staticmethod
     def dialog(title="Quickstep isn't responding", package="android", bounds="[600,800][800,1000]"):
