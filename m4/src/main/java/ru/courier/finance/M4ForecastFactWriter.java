@@ -166,7 +166,7 @@ public final class M4ForecastFactWriter {
             List<YandexScreenParser.Candidate> slotRows=new ArrayList<>();
             for(YandexScreenParser.Candidate row:rows)
                 if(rowBelongsToSlot(row,slotEntry.getKey(),identifiedSlots)) slotRows.add(row);
-            extracted.add(extractSlot(analysis,slotEntry.getValue(),slotRows,details));
+            extracted.add(extractSlot(analysis,slotEntry.getValue(),slotRows,details,identifiedSlots.size()==1));
         }
         return extracted;
     }
@@ -241,7 +241,7 @@ public final class M4ForecastFactWriter {
     }
 
     private static Facts extractSlot(VideoImportProcessor.Result analysis,YandexScreenParser.Candidate slot,
-            List<YandexScreenParser.Candidate> rows,List<YandexScreenParser.Candidate> details) {
+            List<YandexScreenParser.Candidate> rows,List<YandexScreenParser.Candidate> details,boolean allowOvercountRepair) {
         Facts facts=new Facts(); facts.sourceHash=analysis.sourceSha256; facts.sourceId="video:"+analysis.sourceSha256;
         facts.slotId=field(slot,"slot_id");
         facts.declaredCount=parseInt(field(slot,"slot_order_count"));
@@ -336,8 +336,9 @@ public final class M4ForecastFactWriter {
             catch(ArithmeticException overflow) { throw new IllegalArgumentException("Сумма строк списка не прошла проверку."); }
         }
         Collections.sort(facts.orders,Comparator.comparingInt((OrderFact o)->o.visibleMinute).thenComparingInt(o->o.occurrence));
-        if(facts.orders.size()>facts.declaredCount)
-            throw new IllegalArgumentException("Извлечено уникальных строк заказов: "+facts.orders.size()+"; в слоте указано "+facts.declaredCount+". Проверьте повторы или карточку слота.");
+        int observedRows=facts.orders.size();
+        if(observedRows>facts.declaredCount&&(!allowOvercountRepair||!reconcileOvercount(facts,details,orderTotal)))
+            throw new IllegalArgumentException("Извлечено уникальных строк заказов: "+observedRows+"; в слоте указано "+facts.declaredCount+". Проверьте повторы или карточку слота.");
         if(facts.orders.size()<facts.declaredCount) recoverObservedDetailRows(facts,details,orderTotal);
         if(facts.orders.size()>facts.declaredCount)
             throw new IllegalArgumentException("Строки списка и карточки заказов превышают подтверждённый итог слота.");
@@ -356,6 +357,40 @@ public final class M4ForecastFactWriter {
                 throw new IllegalArgumentException("Две строки имеют одинаковую идентичность заказа; факты не записаны.");
         }
         return facts;
+    }
+
+    /**
+     * Overscanned lists are unsafe unless a complete set of independently
+     * corroborated cards proves which orders belong to the slot. Keep matched
+     * list payouts, recover only actual remaining cards, and require the exact
+     * slot order subtotal before allowing the normal SQLite write.
+     */
+    private static boolean reconcileOvercount(Facts facts,List<YandexScreenParser.Candidate> details,long orderTotal) {
+        List<YandexScreenParser.Candidate> slotDetails=new ArrayList<>();
+        Set<String> numbers=new HashSet<>();
+        for(YandexScreenParser.Candidate detail:details) {
+            if(!"COMPLETED".equals(field(detail,"status"))) continue;
+            String number=field(detail,"order_number");
+            LocalDateTime start=parseLocal(field(detail,"started_at")),end=parseLocal(field(detail,"completed_at"));
+            if(number==null||!number.matches("[0-9]{6}-[0-9]{4,}")||start==null||end==null||end.isBefore(start)
+                    ||!facts.date.equals(start.toLocalDate().toString())||!facts.date.equals(end.toLocalDate().toString())
+                    ||start.getHour()*60+start.getMinute()<facts.slotStartMinute
+                    ||end.getHour()*60+end.getMinute()>facts.slotEndMinute) continue;
+            if(!numbers.add(number)) return false;
+            slotDetails.add(detail);
+        }
+        if(slotDetails.size()!=facts.declaredCount) return false;
+
+        attachOrderDetails(facts,slotDetails);
+        facts.orders.retainAll(facts.deliveries);
+        facts.rowAmountKopecks=0;
+        try {
+            for(OrderFact order:facts.orders)
+                facts.rowAmountKopecks=Math.addExact(facts.rowAmountKopecks,order.amountKopecks);
+        } catch(ArithmeticException overflow) { return false; }
+        recoverObservedDetailRows(facts,slotDetails,orderTotal);
+        return facts.orders.size()==facts.declaredCount&&facts.deliveries.size()==facts.declaredCount
+            &&facts.rowAmountKopecks==orderTotal;
     }
 
     /**
@@ -839,3 +874,4 @@ public final class M4ForecastFactWriter {
         format.setTimeZone(TimeZone.getTimeZone("UTC")); return format.format(new Date());
     }
 }
+

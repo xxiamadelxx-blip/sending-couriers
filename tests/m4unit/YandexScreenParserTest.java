@@ -720,6 +720,34 @@ public final class YandexScreenParserTest {
         assertEquals(700,((Integer)fact(second,"deliveredMinute")).intValue());
     }
 
+    @Test public void overcountUsesOnlyConfirmedOrdersWithExactSlotSubtotal() throws Exception {
+        String slot="Слот: 200,00 ₽\n341234567\n2 заказа · 2 км\nЗаказы 200,00 ₽\n"
+            +"Начало 2026.10.17 07:30\nЗавершение 2026.10.17 22:00";
+        String list="Яндекс Про\nЗаказы\n11:20 100,00 ₽ >\n11:21 17,00 ₽ >\n11:22 34,00 ₽ >";
+        String first=detailCard("261017-1111111","10:55","11:20","99,00 ₽");
+        String second=detailCard("261017-3333333","11:25","11:40","100,00 ₽");
+        Object facts=extractFacts(videoWith(slot,list,first,second));
+        java.util.List<?> orders=(java.util.List<?>)fact(facts,"orders");
+        assertEquals(2,orders.size());
+        assertEquals(20000L,((Long)fact(facts,"rowAmountKopecks")).longValue());
+        assertEquals(2,((java.util.List<?>)fact(facts,"deliveries")).size());
+        assertEquals("261017-1111111",fact(orders.get(0),"orderNumber"));
+        assertEquals(10000L,((Long)fact(orders.get(0),"amountKopecks")).longValue());
+        assertEquals("261017-3333333",fact(orders.get(1),"orderNumber"));
+
+        for(VideoImportProcessor.Result ambiguous:java.util.Arrays.asList(
+            videoWith(slot,list,first),videoWith(slot,list,first,second.replace("100,00","99,00")),
+            videoWith(slot,list,first,second,detailCard("261017-4444444","11:41","11:50","10,00 ₽")))) {
+            try {
+                extractFacts(ambiguous);
+                fail("overscanned results with incomplete evidence, mismatched totals, or extra cards must not import");
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                assertTrue(expected.getCause() instanceof IllegalArgumentException);
+                assertTrue(expected.getCause().getMessage().contains("Извлечено уникальных строк"));
+            }
+        }
+    }
+
     @Test public void refusesSlotWhenOrderSubtotalAndTipsDoNotMatchDisplayedGross() throws Exception {
         String slot="Слот: 110,00 ₽\n341234567\n1 заказ\nЗаказы 100,00 ₽\n"
             +"Начало 2026.10.17 07:30\nЗавершение 2026.10.17 22:00";
@@ -989,3 +1017,4 @@ public final class YandexScreenParserTest {
         return null;
     }
 }
+
