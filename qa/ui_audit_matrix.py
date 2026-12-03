@@ -60,6 +60,82 @@ def capture(name):
     return root
 
 
+def node_bounds(node):
+    return list(map(int, re.findall(r'\d+', node.get('bounds', '')))) if node is not None else []
+
+
+def verify_add_center(root):
+    plus = node_bounds(device.find_node(root, 'Добавить слот'))
+    view = node_bounds(next((node for node in root.iter('node')
+                            if node.get('class') == 'android.webkit.WebView'), None))
+    assert len(plus) == len(view) == 4 and plus[2] - plus[0] >= 144, 'Add control missing'
+    assert abs((plus[0] + plus[2]) - (view[0] + view[2])) <= 6, (
+        f'Add control off WebView horizontal center: plus={plus}, view={view}')
+    assert view[1] < plus[1] < plus[3] <= view[3], f'Add control outside WebView: {plus}'
+
+
+def verify_return_to_tax_field(suffix):
+    """Switch to another real Activity; no tap or re-selection after return."""
+    label = 'Налог'
+    def tax(root):
+        nodes = list(root.iter('node'))
+        edit = next((n for n in nodes if n.get('class') == 'android.widget.EditText'
+                     and n.get('content-desc') == label), None)
+        if edit is not None:
+            return edit
+        for i, n in enumerate(nodes):
+            if n.get('text') != label:
+                continue
+            for other in nodes[i + 1:]:
+                if other.get('text') in ('Комиссия парка', 'Чаевые', 'Отдельные бонусы'):
+                    break
+                if other.get('class') == 'android.widget.EditText':
+                    return other
+        return None
+    root = device.dump(f'return-tax-start-{suffix}')
+    original_view = node_bounds(next(n for n in root.iter('node')
+                                    if n.get('class') == 'android.webkit.WebView'))
+    for i in range(7):
+        field = tax(root)
+        b = node_bounds(field)
+        save = node_bounds(device.find_node(root, 'Сохранить слот'))
+        if len(b) == len(save) == 4 and b[2] > b[0] and b[3] - b[1] >= 100 and b[3] <= save[1]:
+            break
+        x = (original_view[0]+original_view[2])//2
+        device.adb('shell', 'input', 'swipe', str(x), '1630', str(x), '900', '330')
+        root = device.dump(f'return-tax-scroll-{suffix}-{i}')
+    else:
+        raise AssertionError('Tax input not visible before app switch')
+    device.adb('shell','input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2))
+    device.adb('shell','input','text','123')
+    device.adb('shell','input','keycombination','113','29') # Ctrl+A
+    before = capture(f'return-tax-before-{suffix}')
+    field = tax(before)
+    assert field is not None and field.get('text') == '123' and field.get('focused') == 'true', 'Synthetic tax setup failed'
+    before_view = node_bounds(next(n for n in before.iter('node') if n.get('class') == 'android.webkit.WebView'))
+    assert before_view[3] < original_view[3]-200, 'Keyboard was not visible before switching'
+    device.adb('shell','am','start','-W','-a','android.settings.SETTINGS')
+    device.adb('shell','am','start','-W','-n',device.ACTIVITY)
+    after = None
+    for i in range(6):
+        after = device.dump(f'return-tax-focus-{suffix}-{i}')
+        field = tax(after)
+        web_node = next((n for n in after.iter('node') if n.get('class') == 'android.webkit.WebView'), None)
+        wb = node_bounds(web_node)
+        if field is not None and field.get('focused') == 'true' and len(wb) == 4 and wb[3] < original_view[3]-200:
+            break
+    else:
+        raise AssertionError('Tax input or keyboard was lost on return')
+    assert field.get('text') == '123', 'Tax text changed while away'
+    assert device.find_node(after, 'Сохранить слот') is not None, 'Slot form did not survive app switch'
+    # Typing without another tap must REPLACE the prior selection, not append.
+    device.adb('shell','input','text','95')
+    field = tax(capture(f'return-tax-replaced-{suffix}'))
+    assert field is not None and field.get('text') == '95', 'Selected digits were not preserved on return'
+    device.adb('shell','input','keyevent','4')
+    print('PASS: Android app switch retained slot tax, focus, selection and keyboard', flush=True)
+
+
 def scroll_forecast_to_top(attempts=8):
     """Scroll back to the forecast header before checking earlier controls."""
     for attempt in range(attempts):
@@ -487,8 +563,15 @@ def main():
                 # Save is below the full payment form; verify a safe on-screen
                 # hit target by scrolling before activating the unchanged fixture.
                 device.tap_visible_node('Сохранить условия')
+            if args.phase == 'after':
+                verify_add_center(device.dump('add-center-' + suffix))
             device.tap_node('Добавить слот')
             root = capture('form-' + suffix)
+            if args.phase == 'after' and args.focus == 'full' and suffix == '390-dark':
+                verify_return_to_tax_field(suffix)
+                device.tap_node('Отмена')
+                device.tap_node('Добавить слот')
+                root = capture('form-resumed-' + suffix)
             edit = next(n for n in root.iter('node') if n.get('class') == 'android.widget.EditText')
             b = list(map(int, re.findall(r'\d+', edit.get('bounds', ''))))
             device.adb('shell', 'input', 'tap', str((b[0]+b[2])//2), str((b[1]+b[3])//2))

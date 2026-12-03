@@ -32,7 +32,11 @@ test('Two slots share one expandable date card with separate stable id edit cont
 
 test('Missing slot hours/orders are unknown, not automatically zero',()=>{
  const x=periodDayMarkup([{id:'unknown-slot',date:'2026-10-20',dailyHours:null,dailyOrders:null,reward:0,tips:0,separateBonus:0}],()=>({hours:null,orders:null,paidReward:0}),date=>date,n=>n==null?'—':String(n),n=>n==null?'—':n+' ₽',esc);
- assert.ok(x.includes('— ч')); assert.ok(x.includes('Заказы не указаны'));assert.ok(x.includes('0 ₽'));
+ assert.match(x, /Активно<\/dt><dd class="period-value-missing">Не указано/);
+ assert.match(x, /Заказы<\/dt><dd class="period-value-missing">Не указано/);
+ assert.match(x, /Выплачено<\/dt><dd>0 ₽/);
+ assert.match(x, /Удержания<\/dt><dd class="period-value-missing">Не указано/);
+ assert.doesNotMatch(x,/—/);
 });
 
 test('No facts and malicious notes remain safe',()=>{

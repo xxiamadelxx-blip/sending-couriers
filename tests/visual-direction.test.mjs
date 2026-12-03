@@ -20,14 +20,15 @@ test('both themes and five bottom actions retain legible states',()=>{
   assert.match(js,/\['summary','Главная'/);
   assert.match(js,/\['forecast','Прогноз'/);
 });
-test('warm-gold accent is limited to secondary screens; Home and centered plus keep their roles',async()=>{
+test('secondary actions remain orange; gold is reserved for selected metrics and Home stays intact',async()=>{
   const html=await readFile(new URL('../web/index.html',import.meta.url),'utf8');
   const candidate=css.slice(css.lastIndexOf('/* Secondary-screen redesign'));
   const palette=css.slice(css.lastIndexOf('/* SHIFT CONTROL · Unslop pass'),css.lastIndexOf('/* SHIFT CONTROL · Unslop finish'));
   assert.match(candidate,/#app\.period-page,[\s\S]*?#app\.form-page,[\s\S]*?#app\.forecast-page,[\s\S]*?#app\.settings-page\s*\{/);
-  assert.match(candidate,/--accent:var\(--gold\)/);
+  assert.doesNotMatch(candidate,/--accent:var\(--gold\)/);
+  assert.match(candidate,/\.save-area \.button \{[^}]*background:var\(--accent\)/);
+  assert.match(candidate,/\.forecast-number \{[^}]*color:var\(--gold\)/);
   assert.match(candidate,/--primary-ink:#fffaf3/);
-  assert.match(candidate,/background:var\(--gold\); color:var\(--primary-ink\)/);
   assert.doesNotMatch(candidate,/#homeDeck|\.overview/,'Home-specific selectors stay outside the redesign');
   assert.match(palette,/--accent:#ff7952/);
   assert.match(palette,/--income-surface:#ffbd57/);

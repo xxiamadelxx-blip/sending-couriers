@@ -58,6 +58,8 @@ public final class MainActivity extends Activity {
     private boolean darkTheme = true;
     private Boolean appliedNightMode;
     private volatile boolean weatherLoading;
+    private boolean focusedWindowHadIme;
+    private boolean restoreSlotImeAfterStop;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -389,9 +391,46 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onPause() {
+        // If Recents already took window focus, retain the last focused value.
+        if (hasWindowFocus()) focusedWindowHadIme = visibleIme();
+        super.onPause();
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        restoreSlotImeAfterStop = focusedWindowHadIme;
+    }
+
     @Override public void onWindowFocusChanged(boolean hasFocus) {
+        if (!hasFocus && root != null) focusedWindowHadIme = visibleIme();
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && root != null) root.requestApplyInsets();
+        if (!hasFocus || root == null) return;
+        root.requestApplyInsets();
+        if (!restoreSlotImeAfterStop || web == null) return;
+        restoreSlotImeAfterStop = false;
+        // Never open the IME on navigation, startup or a different control.
+        // JavaScript returns true only for the existing slot editor selection.
+        web.evaluateJavascript("window.restoreSlotTextSelection?.() === true", restored -> {
+            if (!"true".equals(restored) || web == null || !web.hasFocus() || !hasWindowFocus()) return;
+            if (Build.VERSION.SDK_INT >= 30 && web.getWindowInsetsController() != null) {
+                web.getWindowInsetsController().show(WindowInsets.Type.ime());
+            } else {
+                android.view.inputmethod.InputMethodManager ime = getSystemService(android.view.inputmethod.InputMethodManager.class);
+                if (ime != null) ime.showSoftInput(web, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+            }
+        });
+    }
+
+    private boolean visibleIme() {
+        if (root == null) return false;
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsets insets = root.getRootWindowInsets();
+            return insets != null && insets.isVisible(WindowInsets.Type.ime());
+        }
+        android.graphics.Rect visible = new android.graphics.Rect();
+        root.getWindowVisibleDisplayFrame(visible);
+        return root.getRootView().getHeight() - visible.bottom > dp(100);
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {

@@ -15,6 +15,7 @@ import { syncSlots, ensureForecast, evaluateForecasts, currentProfile, assertFor
 import { weatherCache, weatherParts, weatherSymbol, weatherDescription, weatherLocation, resolvedWeatherLocation } from './weather.mjs';
 import { intervalField, bindIntervals, intervalValue } from './interval-control.mjs';
 import { withSlotWorkingTime } from './slot-work.mjs';
+import { trackSlotTextSelection } from './slot-resume.mjs';
 
 const $ = selector => document.querySelector(selector);
 const app = $('#app');
@@ -540,6 +541,9 @@ function field(key, label, value = '', { unit = '₽', full = false, integer = f
 // but may hide its human label behind the fixed page heading at 200% text.
 // Reserve the EXISTING slack below the input: never cover the input or Save.
 let formLabelFocusCleanup = null;
+let slotTextSelection = null;
+window.restoreSlotTextSelection = () => view === 'form' && slotTextSelection?.restore() === true;
+
 function installLargeTextFormLabelFocusGuard() {
   if (nativeFontScale < 1.6) return;
   formLabelFocusCleanup?.();
@@ -611,7 +615,11 @@ function form(id = null, returnTo = 'history') {
   const orderValue = original ? val('dailyOrders') : '0';
   app.innerHTML = slotFormMarkup(original,e,inputHint,orderValue,carried,val);
   // Unset optional values remain unknown; new order counters start at an editable zero.
-  app.querySelectorAll('.form-grid input[type="text"]').forEach(input => { input.placeholder = input.id === 'dailyHours' ? '00:00' : input.id === 'dailyOrders' ? '' : '0.0'; });
+  app.querySelectorAll('.form-grid input[type="text"]').forEach(input => { input.placeholder = input.id === 'dailyHours' ? '00:00' : input.id === 'dailyOrders' ? '' : 'Не указано'; });
+  if (Native) {
+    slotTextSelection?.dispose();
+    slotTextSelection = trackSlotTextSelection($('#dayForm'));
+  }
   installLargeTextFormLabelFocusGuard();
   $('#goBack').addEventListener('click', () => { Native?.clearSlotDraft?.(); returnTo === 'period' ? periodDetails() : history(); });
   renderSlotWorkingEditor(e.date,ctx);
@@ -633,7 +641,7 @@ function slotFormMarkup(original,e,inputHint,orderValue,carried,val) {
       ${field('tax', 'Налог', val('tax'), { unit: '₽', note: `Ориентир ${TAX_PERCENT_MIN}–${TAX_PERCENT_MAX}%`, validation: true })}
       ${field('parkCommission', 'Комиссия парка', val('parkCommission'), { unit: '₽', note: `Ориентир ${PARK_COMMISSION_PERCENT}%`, validation: true })}
       ${field('tips', 'Чаевые', val('tips'), { validation: true })}${field('separateBonus', 'Отдельные бонусы', val('separateBonus'), { validation: true })}
-      <section class="slot-live-summary full" aria-live="polite"><div><span>Удержания</span><strong id="slotDeductionTotal">— ₽</strong></div><div><span>Начислено</span><strong id="slotAccrued">— ₽</strong></div><p id="slotAccrualFormula">Часы × ставка + чаевые − удержания</p></section>
+      <section class="slot-live-summary full" aria-live="polite"><div><span>Удержания</span><strong id="slotDeductionTotal">Не указано</strong></div><div><span>Начислено</span><strong id="slotAccrued">Введите часы</strong></div><p id="slotAccrualFormula">Часы × ставка + чаевые − удержания</p></section>
     </div></section>
     <details class="additional slot-working"><summary>Рабочее время дня</summary><div id="slotWorkingEditor"></div></details>
     <div id="formError" class="error" role="alert" hidden></div>${original ? '<button type="button" id="deleteDay" class="danger-button">Удалить эту запись</button>' : ''}</div><div class="save-area"><button class="button primary" id="saveDay" type="submit">${original ? 'Сохранить изменения' : 'Сохранить слот'}</button></div></form>`;
@@ -729,7 +737,7 @@ function slotMoneyInput(key) { try { return parseMoney($('#'+key).value,key); } 
 function refreshSlotPreview() {
     const tax=slotMoneyInput('tax'),commission=slotMoneyInput('parkCommission'),tips=slotMoneyInput('tips');
     const deductions=Math.round((tax+commission)*100)/100;
-    $('#slotDeductionTotal').textContent=money(deductions);
+    $('#slotDeductionTotal').textContent=['tax','parkCommission'].some(key=>$('#'+key).value.trim()) ? money(deductions) : 'Не указано';
     let base=null,terms=null,hours=null;
     try{
       terms=paymentTermsFor(state,$('#date').value);
@@ -737,7 +745,7 @@ function refreshSlotPreview() {
       if(raw){hours=parseHours(raw);base=calculateScenario({hours:raw,orders:'0'},terms).hourlyBase;}
     }catch{}
     const accrued=accruedIncome(base,tips,tax,commission);
-    $('#slotAccrued').textContent=money(accrued);
+    $('#slotAccrued').textContent=accrued==null?'Введите часы':money(accrued);
     $('#slotAccrualFormula').textContent=base==null?'Введите часы, чтобы увидеть начисление':hoursText(hours)+' ч × '+money(terms.hourlyRate)+'/ч + '+money(tips)+' − '+money(deductions)+' = '+money(accrued);
 }
 

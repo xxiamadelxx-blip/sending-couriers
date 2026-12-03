@@ -10,7 +10,8 @@ export function orderedPeriodDates(entries) {
 export function periodDayMarkup(entries, dayTotals, dateLabel, hoursText, money, esc) {
   const dates=orderedPeriodDates(entries);
   if (!dates.length) return '<section class="period-no-days"><h2>Пока нет записей</h2><p>За выбранный период сохранённых слотов нет.</p></section>';
-  const display=(value,formatter)=>esc(formatter(value));
+  const display=(value,formatter,missing='Не указано')=>value==null?missing:esc(formatter(value));
+  const fact=(label,value,formatter)=>`<div><dt>${label}</dt><dd${value==null?' class="period-value-missing"':''}>${display(value,formatter)}</dd></div>`;
   return dates.map(date=>{
     const day=dayTotals(date);
     const stamp=new Date(`${date}T00:00:00Z`);
@@ -22,13 +23,21 @@ export function periodDayMarkup(entries, dayTotals, dateLabel, hoursText, money,
       const slotNumber=index+1;
       return `<article class="period-day-slot">
           <header class="period-slot-header"><strong>Слот ${slotNumber}</strong><button class="period-slot-edit" type="button" data-entry="${esc(entry.id)}" aria-label="Редактировать слот ${slotNumber}, ${esc(dateLabel(date))}" title="Редактировать слот ${slotNumber}">Редактировать ${icon['chevron-right']}</button></header>
-          <dl class="period-slot-facts"><div><dt>Активно</dt><dd>${display(entry.dailyHours,hoursText)} ч</dd></div><div><dt>Заказы</dt><dd>${entry.dailyOrders==null?'—':esc(entry.dailyOrders)}</dd></div><div><dt>Выплачено</dt><dd>${display(entry.reward,money)}</dd></div><div><dt>Чаевые</dt><dd>${display(entry.tips,money)}</dd></div><div><dt>Удержания</dt><dd>${display((entry.tax??0)+(entry.parkCommission??0),money)}</dd></div><div><dt>Бонусы отдельно</dt><dd>${display(entry.separateBonus,money)}</dd></div>${entry.displayedNet!=null?`<div><dt>Итог на экране</dt><dd>${display(entry.displayedNet,money)}</dd></div>`:''}</dl>
+          <dl class="period-slot-facts">
+            ${fact('Активно',entry.dailyHours,value=>hoursText(value)+' ч')}
+            ${fact('Заказы',entry.dailyOrders,String)}
+            ${fact('Выплачено',entry.reward,money)}
+            ${fact('Чаевые',entry.tips,money)}
+            ${fact('Удержания',entry.tax==null&&entry.parkCommission==null?null:(entry.tax??0)+(entry.parkCommission??0),money)}
+            ${fact('Бонусы отдельно',entry.separateBonus,money)}
+            ${entry.displayedNet==null?'':fact('Итог на экране',entry.displayedNet,money)}
+          </dl>
           ${entry.note?`<p class="period-slot-note">${esc(entry.note)}</p>`:''}
         </article>`;
     }).join('');
     return `<details class="period-day" data-date="${esc(date)}">
-      <summary><span class="period-day-title"><span class="period-day-stamp"><small>${esc(weekday)}</small><strong>${esc(date.slice(8,10))}</strong><small>${esc(month)}</small></span><span class="period-day-summary"><strong>${count} ${plural(count,['слот','слота','слотов'])}</strong><small>${display(day.hours,hoursText)} ч · ${day.orders==null?'Заказы не указаны':`${esc(day.orders)} ${plural(day.orders,['заказ','заказа','заказов'])}`}</small></span></span>
-        <span class="period-day-figures"><strong>${display(day.paidReward,money)}</strong><small>Выплачено</small></span>
+      <summary><span class="period-day-title"><span class="period-day-stamp"><small>${esc(weekday)}</small><strong>${esc(date.slice(8,10))}</strong><small>${esc(month)}</small></span><span class="period-day-summary"><strong>${count} ${plural(count,['слот','слота','слотов'])}</strong><small>${display(day.hours,value=>hoursText(value)+' ч','Часы не указаны')} · ${day.orders==null?'Заказы не указаны':`${esc(day.orders)} ${plural(day.orders,['заказ','заказа','заказов'])}`}</small></span></span>
+        <span class="period-day-figures"><strong${day.paidReward==null?' class="period-value-missing"':''}>${display(day.paidReward,money)}</strong><small>Выплачено</small></span>
         <span class="period-day-chevron" aria-hidden="true">${icon['chevron-down']}</span>
         </summary>
       <div class="period-day-slots">${slotHtml}</div>
