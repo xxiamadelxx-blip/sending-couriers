@@ -284,38 +284,37 @@ public final class VideoImportProcessor {
                 ScanDirections directions) {
             Set<String> discard=new HashSet<>();
             if(directions.ascendingSlots.isEmpty()&&directions.descendingSlots.isEmpty()) return discard;
-            for(Observation observation:observations) {
-                Map<String,Integer> extremeBySlot=new HashMap<>();
-                for(YandexScreenParser.Candidate candidate:evidence.frameCandidates.get(observation.frameIndex)) {
-                    if(!eligibleRow(candidate,evidence.slotCards)) continue;
-                    String slotId=value(candidate,"slot_id"); if(slotId==null) continue;
-                    boolean ascending=directions.ascendingSlots.contains(slotId);
-                    boolean descending=directions.descendingSlots.contains(slotId);
-                    if(!ascending&&!descending) continue;
-                    if(sequenceOutliers.contains(candidate.mergeKey())) continue;
-                    if(discardIfScanReversal(candidate,slotId,ascending,evidence,extremeBySlot,discard)) continue;
-                    int minute=orderMinute(candidate);
-                    Integer extreme=extremeBySlot.get(slotId);
-                    extremeBySlot.put(slotId,extreme==null?minute:(ascending
-                        ?Math.max(extreme.intValue(),minute):Math.min(extreme.intValue(),minute)));
-                }
-            }
+            for(Observation observation:observations)
+                discardScanReversalsInFrame(evidence.frameCandidates.get(observation.frameIndex),
+                    evidence,sequenceOutliers,directions,discard);
             return discard;
         }
 
-        private static boolean discardIfScanReversal(YandexScreenParser.Candidate candidate,String slotId,
-                boolean ascending,CandidateEvidence evidence,Map<String,Integer> extremeBySlot,Set<String> discard) {
-            Integer extreme=extremeBySlot.get(slotId);
-            if(extreme==null) return false;
-            String key=candidate.mergeKey();
-            SupportedCandidate supported=evidence.unique.get(key);
-            int minute=orderMinute(candidate);
-            boolean reversal=ascending?minute<extreme.intValue()-5:minute>extreme.intValue()+5;
-            if(supported!=null&&supported.frames<=2&&reversal) {
-                discard.add(key);
-                return true;
+        private static void discardScanReversalsInFrame(
+                List<YandexScreenParser.Candidate> frame,CandidateEvidence evidence,
+                Set<String> sequenceOutliers,ScanDirections directions,Set<String> discard) {
+            // Track the furthest trusted time for each slot independently in this frame.
+            Map<String,Integer> extremeBySlot=new HashMap<>();
+            for(YandexScreenParser.Candidate candidate:frame) {
+                if(!eligibleRow(candidate,evidence.slotCards)) continue;
+                String slotId=value(candidate,"slot_id");
+                if(slotId==null) continue;
+                boolean ascending=directions.ascendingSlots.contains(slotId);
+                if(!ascending&&!directions.descendingSlots.contains(slotId)) continue;
+                String key=candidate.mergeKey();
+                if(sequenceOutliers.contains(key)) continue;
+                int minute=orderMinute(candidate);
+                Integer extreme=extremeBySlot.get(slotId);
+                SupportedCandidate supported=evidence.unique.get(key);
+                if(extreme!=null&&supported!=null&&supported.frames<=2
+                        &&(ascending?minute<extreme-5:minute>extreme+5)) {
+                    // A discarded row must not move this scan frontier.
+                    discard.add(key);
+                    continue;
+                }
+                extremeBySlot.put(slotId,extreme==null?minute:(ascending
+                    ?Math.max(extreme,minute):Math.min(extreme,minute)));
             }
-            return false;
         }
 
         private Map<String,Set<String>> coObservedRows(CandidateEvidence evidence) {
