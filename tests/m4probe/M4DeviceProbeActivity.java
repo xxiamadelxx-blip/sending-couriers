@@ -157,6 +157,8 @@ public final class M4DeviceProbeActivity extends Activity {
             verifyContinuousTwoSlotImport();
             stage("verify amount-independent time persistence");
             verifyAmountIndependentTimePersistence();
+            stage("verify real OCR-to-SQLite time pairs on generated video");
+            verifySyntheticVideoTimePairs();
             stage("verify M5 cross-source deduplication");
             verifyM5CrossSourceDeduplication();
             String date=forecast.forecastDay.getString("date");
@@ -219,6 +221,62 @@ public final class M4DeviceProbeActivity extends Activity {
         File[] files=directory.listFiles();
         if(files!=null) for(File file:files) if(file.isFile()) names.add(file.getName());
         return names;
+    }
+
+    private void verifySyntheticVideoTimePairs() throws Exception {
+        File video=File.createTempFile("m4-times-", ".mp4",getCacheDir());
+        try {
+            try(InputStream input=getAssets().open("m4-fixture/time-pairs.mp4");
+                    FileOutputStream output=new FileOutputStream(video)) {
+                byte[] buffer=new byte[32768]; int count;
+                while((count=input.read(buffer))!=-1) output.write(buffer,0,count);
+            }
+            VideoImportProcessor.Result analysis;
+            try(TesseractOcrEngine ocr=new TesseractOcrEngine(this)) {
+                analysis=VideoImportProcessor.processFile(this,video,"video/mp4","time-pairs.mp4",
+                    new VideoImportProcessor.Ocr() {
+                        @Override public TesseractOcrEngine.Recognition recognize(android.graphics.Bitmap bitmap) {
+                            return ocr.recognize(bitmap);
+                        }
+                        @Override public TesseractOcrEngine.Recognition recognizeFocused(android.graphics.Bitmap bitmap) {
+                            return ocr.recognizeFocused(bitmap);
+                        }
+                    },null);
+            }
+            VideoImportDatabase evidence=new VideoImportDatabase(this);
+            evidence.persist(analysis,"video/mp4");
+            M4ForecastFactWriter.ImportResult first=M4ForecastFactWriter.importFacts(this,analysis);
+            if(!first.accepted||first.duplicate||first.orderCount!=2)
+                throw new AssertionError("generated timing clip not accepted: "+first.message);
+            try(CourierDatabase store=new CourierDatabase(this)) {
+                VideoForecastRecovery.reconcileFreshAnalysis(this,store,analysis);
+                verifySyntheticTimeRows(store.getReadableDatabase(),first.source);
+            }
+            M4ForecastFactWriter.ImportResult repeated=M4ForecastFactWriter.importFacts(this,analysis);
+            if(!repeated.accepted||!repeated.duplicate)
+                throw new AssertionError("replaying the same generated clip did not deduplicate");
+            try(CourierDatabase reopened=new CourierDatabase(this)) {
+                verifySyntheticTimeRows(reopened.getReadableDatabase(),first.source);
+            }
+            Log.i(PROBE_TAG,"M4 SYNTHETIC VIDEO TIME PAIRS PASS: 2 exact pairs, no duplicate rows");
+        } finally {video.delete();}
+    }
+
+    private static void verifySyntheticTimeRows(SQLiteDatabase db,String source) {
+        long[] rows=counts(db,"SELECT COUNT(*),COUNT(DISTINCT yandex_order_id) FROM active_orders WHERE source_id=?",source);
+        if(rows[0]!=2||rows[1]!=2)
+            throw new AssertionError("timing fixture expected 2 stored orders and 2 distinct IDs");
+        try(Cursor c=db.rawQuery("SELECT yandex_order_id,accepted_at,completed_at,reward_kopecks FROM active_orders "
+                +"WHERE source_id=? ORDER BY completed_at",new String[]{source})) {
+            verifySyntheticTimeRow(c,"260117-1111111","2026-01-17T07:55:00Z","2026-01-17T08:20:00Z");
+            verifySyntheticTimeRow(c,"260117-3333333","2026-01-17T08:25:00Z","2026-01-17T08:40:00Z");
+        }
+    }
+
+    private static void verifySyntheticTimeRow(Cursor c,String id,String accepted,String completed) {
+        if(!c.moveToNext()||!id.equals(c.getString(0))
+                ||!accepted.equals(c.getString(1))||!completed.equals(c.getString(2))||c.getLong(3)!=10000)
+            throw new AssertionError("generated timing clip lost an exact pair or changed list payout for "+id);
     }
 
     private void verifyAmountIndependentTimePersistence() throws Exception {

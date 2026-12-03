@@ -158,9 +158,10 @@ jobs:
           fixture_date=$(date -u -d "2026-01-01 + ${fixture_offset} days" +%Y.%m.%d)
           fixture_slot=$(printf '%09d' "$((100000000 + GITHUB_RUN_ID % 900000000))")
           java -Djava.awt.headless=true -cp "$RUNNER_TEMP/m4-fixture-classes" M4FixtureRenderer \
-            "$RUNNER_TEMP/m4-screen.png" "$fixture_date" "$fixture_slot"
+            "$RUNNER_TEMP/m4-screen.png" "$fixture_date" "$fixture_slot" "$RUNNER_TEMP/m4-timing"
           ffmpeg -hide_banner -loglevel error -loop 1 -i "$RUNNER_TEMP/m4-screen.png" -t 3 -r 2 -pix_fmt yuv420p -c:v libx264 -movflags +faststart "$fixture_dir/screen.mp4"
-          test -s "$fixture_dir/screen.mp4"
+          ffmpeg -hide_banner -loglevel error -framerate 1 -i "$RUNNER_TEMP/m4-timing/time-%02d.png" -vf fps=4 -pix_fmt yuv420p -c:v libx264 -movflags +faststart "$fixture_dir/time-pairs.mp4"
+          test -s "$fixture_dir/screen.mp4" && test -s "$fixture_dir/time-pairs.mp4"
       - name: Run parser unit tests and build isolated Android probe
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: Publish parser unit test reports
