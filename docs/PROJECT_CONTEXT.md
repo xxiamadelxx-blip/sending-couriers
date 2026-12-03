@@ -6,10 +6,10 @@
 - [Architecture](ARCHITECTURE.md), [repo rules](../AGENTS.md), [audit and test evidence](REFACTOR_REMAINING_AUDIT.md). Historical context: [November](archive/REFACTOR_CHECKPOINTS_2026-11.md), [December checkpoint](archive/REFACTOR_CHECKPOINTS_2026-12-02.md).
 
 ## Current evidence
-- The owner accepted the revised secondary screens (Period, Forecast and Add Slot) on 2026-12-03. Home was kept visually unchanged. [Android 35 UI audit](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47052138415) on `cc18ea3` also verified that switching apps retains the focused tax field, its selection and the keyboard.
-- The [original-signer in-place test](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47084324753) verified the built `cc18ea3` candidate over the authentic released 1.7.36. A synthetic slot (4 h, 8 orders, 1,200 ₽), light theme and native JSON export survived. This proof refers to that binary, not a future build.
+- The owner accepted the revised secondary screens (Period, Forecast and Add Slot) on 2026-12-03. Home was kept visually unchanged. The [final Android 35 UI audit](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47094499935) passed all six checks, including preservation of the tax field, its selection and keyboard after switching apps.
+- The [signed in-place Android 35 test](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47094223409) installed candidate product `e7750ce` over the real 1.7.36 with the original certificate. The slot (4 h, 8 orders, 1,200 ₽), light theme and native JSON export survived.
 - New changes after that package: Home renders once (eight identical Chromium screenshots), empty Forecast no longer opens a model worker, and the unreachable teaser and duplicate styles are removed. OCR scan reversal state is scoped to one frame; formulas, data schemas and accepted screen layouts are unchanged.
-- See the [master-prompt acceptance ledger](acceptance/REFACTOR_ACCEPTANCE_2026-12-03.md) for the browser command and precise coverage. Historical findings and older runs are not current release gates.
+- See the [master-prompt acceptance ledger](acceptance/REFACTOR_ACCEPTANCE_2026-12-03.md) for final build, browser, offline OCR and native verification evidence. Historical findings and older runs are not current release gates.
 
-## Next pending item
-- Finish verification on the final exact candidate: Android UI, offline OCR, and an original-signer update from authentic 1.7.36. Keep approved visuals, main and release unchanged.
+## Next step
+- Complete the release decision separately. The verified candidate remains unpublished and PR #19 remains draft and unmerged.
