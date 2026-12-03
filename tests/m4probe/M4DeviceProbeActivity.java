@@ -72,6 +72,7 @@ public final class M4DeviceProbeActivity extends Activity {
         session=new ProbeSession();
         session.attach(label);
         if(getIntent().getBooleanExtra("m4.verifyReal",false)) session.worker.execute(this::verifyRealAfterRestart);
+        else if(getIntent().getBooleanExtra("m4.verifyScale",false)) session.worker.execute(this::verifyScaleVideo);
         else if(getIntent().getBooleanExtra("m4.verifyRestart",false)) session.worker.execute(this::verifyForecastAfterRestart);
         else if(getIntent().getBooleanExtra("m6.verifyWorker",false)) session.worker.execute(this::verifyM6Worker);
         else if(getIntent().getBooleanExtra("m6.verifyRestart",false)) session.worker.execute(this::verifyM6Restart);
@@ -221,6 +222,64 @@ public final class M4DeviceProbeActivity extends Activity {
         File[] files=directory.listFiles();
         if(files!=null) for(File file:files) if(file.isFile()) names.add(file.getName());
         return names;
+    }
+
+    private void verifyScaleVideo() {
+        File video=null;
+        try {
+            stage("generated 28-card video");
+            video=File.createTempFile("m4-scale-", ".mp4",getCacheDir());
+            try(InputStream input=getAssets().open("m4-fixture/scale.mp4");
+                    FileOutputStream output=new FileOutputStream(video)) {
+                byte[] buffer=new byte[32768]; int count;
+                while((count=input.read(buffer))!=-1) output.write(buffer,0,count);
+            }
+            long started=android.os.SystemClock.elapsedRealtime();
+            VideoImportProcessor.Result analysis;
+            try(TesseractOcrEngine ocr=new TesseractOcrEngine(this)) {
+                analysis=VideoImportProcessor.processFile(this,video,"video/mp4","scale.mp4",
+                    new VideoImportProcessor.Ocr() {
+                        @Override public TesseractOcrEngine.Recognition recognize(android.graphics.Bitmap bitmap) {
+                            return ocr.recognize(bitmap);
+                        }
+                        @Override public TesseractOcrEngine.Recognition recognizeFocused(android.graphics.Bitmap bitmap) {
+                            return ocr.recognizeFocused(bitmap);
+                        }
+                    },(done,total)->{if(done%40==0||done==total) Log.i(PROBE_TAG,"M4 SCALE frames="+done+"/"+total);});
+            }
+            long extractionMs=android.os.SystemClock.elapsedRealtime()-started;
+            if(analysis.observations.size()<200||analysis.uniqueFramesOcr<28)
+                throw new AssertionError("scale fixture did not exercise the anticipated workload");
+            new VideoImportDatabase(this).persist(analysis,"video/mp4");
+            M4ForecastFactWriter.ImportResult first=M4ForecastFactWriter.importFacts(this,analysis);
+            if(!first.accepted||first.duplicate||first.orderCount!=28)
+                throw new AssertionError("synthetic 28-card import did not produce 28 accepted orders: "+first.message);
+            try(CourierDatabase store=new CourierDatabase(this)) {
+                VideoForecastRecovery.reconcileFreshAnalysis(this,store,analysis);
+            }
+            if(!M4ForecastFactWriter.importFacts(this,analysis).duplicate)
+                throw new AssertionError("repeat of 28-card import was not deduplicated");
+            try(CourierDatabase reopened=new CourierDatabase(this);
+                Cursor c=reopened.getReadableDatabase().rawQuery(
+                    "SELECT yandex_order_id,accepted_at,completed_at,reward_kopecks FROM active_orders "
+                    +"WHERE source_kind='video_import' AND source_id=? ORDER BY completed_at",new String[]{first.source})) {
+                if(c.getCount()!=28) throw new AssertionError("expected exactly 28 saved synthetic rows");
+                java.time.LocalDateTime start=java.time.LocalDateTime.of(2026,1,19,12,0);
+                java.time.ZoneOffset moscow=java.time.ZoneOffset.ofHours(3);
+                for(int i=0;i<28;i++) {
+                    java.time.LocalDateTime end=start.plusMinutes(3L*i);
+                    verifySyntheticTimeRow(c,String.format(java.util.Locale.ROOT,"260119-%07d",6200000+31*i),
+                        end.minusMinutes(2).toInstant(moscow).toString(),end.toInstant(moscow).toString());
+                }
+            }
+            String result="M4 SCALE PASS: 28 exact pairs, no duplicate rows; frames="+analysis.observations.size()
+                +", OCR frames="+analysis.uniqueFramesOcr+", decode/OCR ms="+extractionMs;
+            Log.i(PROBE_TAG,result);
+            show(result);
+        } catch(Throwable error) {
+            Log.e(PROBE_TAG,"M4 SCALE FAIL",error);
+            show("M4 SCALE FAIL: "+error.getMessage());
+        } finally { if(video!=null) video.delete(); }
     }
 
     private void verifySyntheticVideoTimePairs() throws Exception {

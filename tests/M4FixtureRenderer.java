@@ -5,6 +5,7 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import javax.imageio.ImageIO;
@@ -17,7 +18,7 @@ public final class M4FixtureRenderer {
     private static final DateTimeFormatter FIXTURE_DATE=DateTimeFormatter.ofPattern("uuuu.MM.dd",Locale.ROOT);
 
     public static void main(String[] args) throws Exception {
-        if(args.length!=3&&args.length!=4) throw new IllegalArgumentException("expected PNG, date, slot ID, and optional timing fixture directory");
+        if(args.length<3||args.length>5) throw new IllegalArgumentException("expected PNG, date, slot ID, and optional timing and scale fixture directories");
         LocalDate date=LocalDate.parse(args[1],FIXTURE_DATE);
         String slotId=args[2];
         if(!slotId.matches("[0-9]{9}")) throw new IllegalArgumentException("fixture slot ID must be nine digits");
@@ -45,7 +46,8 @@ public final class M4FixtureRenderer {
         g.drawString("Завершение "+date.format(FIXTURE_DATE)+" 13:00",44,1574);
         g.dispose();
         save(image,new File(args[0]));
-        if(args.length==4) writeTimingFixture(new File(args[3]));
+        if(args.length>=4) writeTimingFixture(new File(args[3]));
+        if(args.length==5) writeScaleFixture(new File(args[4]));
     }
     /** Independent generated card/list sequence; no recordings or order IDs from a real account. */
     private static void writeTimingFixture(File output) throws Exception {
@@ -63,12 +65,38 @@ public final class M4FixtureRenderer {
         g.drawString("Завершение 2026.01.17 22:00",45,675);
         g.dispose();
         save(list,new File(output,"time-01.png"));
-        save(timingCard(false,"260117-1111111","10:55","11:20","100,00"),new File(output,"time-02.png"));
+        save(timingCard(false,"260117-1111111","10:55","11:20","100,00","2026.01.17"),new File(output,"time-02.png"));
         save(list,new File(output,"time-03.png"));
-        save(timingCard(true,"260117-3333333","11:25","11:40","99,00"),new File(output,"time-04.png"));
+        save(timingCard(true,"260117-3333333","11:25","11:40","99,00","2026.01.17"),new File(output,"time-04.png"));
     }
 
-    private static BufferedImage timingCard(boolean dark,String id,String start,String end,String money) {
+    /** Twenty-eight entirely generated orders at normal phone-video resolution. */
+    private static void writeScaleFixture(File output) throws Exception {
+        if(!output.isDirectory()&&!output.mkdirs()) throw new IllegalStateException("Cannot create scale fixture directory");
+        BufferedImage list=new BufferedImage(720,1608,BufferedImage.TYPE_INT_RGB);
+        Graphics2D g=fixtureCanvas(list,true);
+        g.drawString("Яндекс Про",45,105);
+        g.drawString("Слот: 2800,00 ₽",45,190);
+        g.drawString("441234568",45,240);
+        g.drawString("28 заказов · 2 км",45,290);
+        g.drawString("Заказы",45,342);
+        for(int i=0;i<28;i++) {
+            LocalTime end=LocalTime.of(12,0).plusMinutes(3L*i);
+            int y=385+i*36;
+            g.drawString(end.toString(),45,y);
+            g.drawString("100,00 ₽",460,y);
+            String id=String.format(Locale.ROOT,"260119-%07d",6200000+31*i);
+            save(timingCard(i%2!=0,id,end.minusMinutes(2).toString(),end.toString(),"100,00",
+                "2026.01.19"),new File(output,String.format(Locale.ROOT,"scale-%02d.png",i+2)));
+        }
+        g.drawString("Начало 2026.01.19 07:30",45,1510);
+        g.drawString("Завершение 2026.01.19 22:00",45,1560);
+        g.dispose();
+        save(list,new File(output,"scale-01.png"));
+        save(list,new File(output,"scale-30.png"));
+    }
+
+    private static BufferedImage timingCard(boolean dark,String id,String start,String end,String money,String date) {
         BufferedImage image=new BufferedImage(720,1608,BufferedImage.TYPE_INT_RGB);
         Graphics2D g=fixtureCanvas(image,dark);
         g.drawString("Заказ",45,105);
@@ -77,8 +105,8 @@ public final class M4FixtureRenderer {
         g.drawString("Статус Завершён",45,590);
         g.drawString("Коэффициент спроса 1.0",45,650);
         g.drawString("Номер заказа "+id,45,710);
-        g.drawString("Начало 2026.01.17 "+start,45,765);
-        g.drawString("Завершение 2026.01.17 "+end,45,820);
+        g.drawString("Начало "+date+" "+start,45,765);
+        g.drawString("Завершение "+date+" "+end,45,820);
         g.dispose();
         return image;
     }

@@ -212,6 +212,13 @@ fi
 echo "M6 APP-OPEN CATCH-UP PASS: $target"
 capture_screen m6-app-open-catchup.png
 
+adb shell am force-stop "$package"
+disable_network
+adb shell am start -W -n "$package/$activity" --ez m4.verifyScale true
+wait_for_m4_probe "M4 SCALE PASS" "M4 SCALE FAIL" 180
+adb logcat -d -s M4DeviceProbe:I | grep -E 'M4 SCALE (frames|PASS)'
+capture_screen m4-scale-28.png
+
 if [[ -f "${RUNNER_TEMP}/m4-real/one.mp4" && -f "${RUNNER_TEMP}/m4-real/two.mp4" ]]; then
   import_real_video() {
     local name="$1" file="$2" expected="$3" screen="" progress="" observed_progress=""
