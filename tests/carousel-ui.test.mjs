@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {resolve,extname} from 'node:path';
 import { chromium, executablePath } from './browser-runtime.mjs';
 import {emptyState,upsertEntry,calculate} from '../web/core.mjs';
-import {addDays,forecastClock} from '../web/forecast.mjs';
+import {addDays} from '../web/forecast.mjs';
 
 
 const root=fileURLToPath(new URL('../web/',import.meta.url));
@@ -19,7 +19,7 @@ const server=createServer(async(req,res)=>{try{
 }catch{res.writeHead(404);res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
-const date=forecastClock(emptyState().forecast).date;
+const date='2026-10-24';
 function fixture(theme) {
   let s=emptyState();s.settings.theme=theme;s.settings.soundEnabled=false;s.settings.hapticsEnabled=false;
   s=upsertEntry(s,{date:addDays(date,-1),dailyHours:2,dailyOrders:4,reward:250,tips:5,displayedNet:230,note:'Старая заметка'});
@@ -31,6 +31,7 @@ const deck=page=>page.locator('#homeDeck');
 try{for(const width of [360,390])for(const theme of ['dark','light']){
   const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,locale:'ru-RU',timezoneId:'Europe/Moscow'});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(7500); await page.clock.setFixedTime(new Date('2026-10-24T11:00:00Z'));
   const initial=fixture(theme);
   await page.addInitScript(s=>{
     if(!localStorage.getItem('qa-176'))localStorage.setItem('qa-176',JSON.stringify(s));
@@ -47,9 +48,13 @@ try{for(const width of [360,390])for(const theme of ['dark','light']){
   await page.locator('#summaryGross').scrollIntoViewIfNeeded();
   await page.screenshot({path:`${out}/Home-income-${width}-${theme}.png`});
   await page.locator('#navPeriod').click();
-  assert.equal(await page.locator('.period-overview').count(),1);
-  assert.equal(await page.locator('#pacePremium,#cyclePremium,.period-overview .detail-amount,.cycle-settings .detail-amount').count(),0);
-  assert.equal(await page.locator('#premiumCycleStart').count(),1);
+  assert.equal(await page.getByRole('heading', { name: 'Ведомость дней' }).count(),1);
+  assert.equal(await page.locator('#summaryPace,#summaryGross,#pacePremium').count(),0);
+  assert.equal(await page.locator('#cyclePremium').count(),1);
+  assert.equal(await page.locator('#premiumCycleStart').isVisible(),false);
+  await page.locator('#configureCycle').click();
+  assert.equal(await page.locator('#premiumCycleStart').isVisible(),true);
+  await page.locator('#configureCycle').click();
   await page.screenshot({path:`${out}/Period-${width}-${theme}.png`});
   await page.locator('#navSettings').click();
   assert.equal(await page.locator('#paymentDeck').count(),0);
@@ -80,7 +85,9 @@ try{for(const width of [360,390])for(const theme of ['dark','light']){
   await page.locator('#dailyHours').fill('7');await page.locator('#dailyOrders').fill('18');
   await page.locator('#reward').fill('1500');await page.locator('#tips').fill('30');
   await page.locator('.slot-working summary').click();
-  await page.locator('#slotWorkMode').selectOption('intervals');
+  await page.locator('#slotWorkModeButton').click();
+  await page.getByRole('radio', { name: 'Интервалы С—До' }).click();
+  assert.equal(await page.locator('#slotWorkMode').inputValue(),'intervals');
   const rows=page.locator('#slotIntervals .interval-row');
   await rows.first().locator('[data-start]').fill('10:00');await rows.first().locator('[data-end]').fill('15:00');
   await page.locator('#slotIntervals [data-add]').click();
