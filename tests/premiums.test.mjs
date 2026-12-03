@@ -111,9 +111,12 @@ test('backup retains cycle start and importing old data preserves the chosen sta
 
 test('ChatGPT diagnostic export includes both formulas, cycle dates, IDs and audit instructions', () => {
   let state = core.updateSettings(core.emptyState(), { premiumCycleStart: '2026-10-02' });
-  state = add(state, '2026-10-02', 10, 28);
+  state = add(state, '2026-10-02', 10, 28, { tips: 100, separateBonus: 200 });
   const text = core.markdownReport(state, '2026-10-02', '2026-10-03');
   for (const expected of ['2,80', '12 недель', '2026-10-02', '2026-12-24', '180', state.entries[0].id, 'Проверь', 'не являются фактическими выплатами']) assert.ok(text.includes(expected), expected);
+  assert.match(text, /За 12 недель для введённых слотов берётся почасовая база без чаевых и отдельных бонусов/);
+  assert.match(text, /Отдельно учитывается ранее накопленная сумма, если она задана/);
+  assert.match(text, /\| 2026-10-02 \| 10 \| 360\s*₽ \| 3\s*600\s*₽ \| 5% \| 180\s*₽ \|/);
 });
 
 test('legacy intervals crossing either cycle boundary warn without inventing a daily allocation', () => {
