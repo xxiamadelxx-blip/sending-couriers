@@ -95,8 +95,6 @@ progress::-webkit-progress-bar{background:var(--gauge-track)}
 .payment-status>svg{width:20px;height:20px;flex-shrink:0;margin-top:1px;color:var(--muted)}.payment-status strong{display:block;font-size:13px;line-height:1.4;font-weight:650}.payment-status p{font-size:12px;line-height:1.45;color:var(--muted);margin-top:3px}
 .payment-status.risk{border-color:var(--error)}.payment-status.risk>svg,.payment-status.risk strong{color:var(--error)}.payment-status.met>svg{color:var(--teal)}
 /* Local forecast shares the existing daylight/black AMOLED palette and native insets. */
-.forecast-teaser{display:flex;align-items:center;justify-content:space-between;width:100%;padding:16px 13px;margin:18px 0 4px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:18px;text-align:left;gap:10px;min-height:72px}
-.forecast-teaser>span{display:flex;align-items:center;gap:12px;min-width:0}.forecast-teaser svg{width:23px;height:23px;flex-shrink:0;color:var(--teal)}.forecast-teaser strong{display:block;font-size:15px;color:var(--teal);margin-top:5px}.forecast-teaser span span{font-size:13px}
 .forecast-page{overflow-wrap:anywhere}.forecast-page .page-heading h1{font-size:23px}.forecast-page .detail-card{margin:14px 0;padding:17px}.forecast-page .detail-card h2{font-size:17px}.forecast-page .field{margin:15px 0}.forecast-page .field label{font-size:14px;display:block;margin-bottom:8px}.forecast-page .field input{width:100%;min-height:48px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;font-size:16px;box-sizing:border-box}.forecast-page select{width:100%;min-height:48px;font-size:15px}.forecast-page .button{min-height:44px}.forecast-page form>.button{width:100%;margin-top:16px}.forecast-page [hidden]{display:none!important}
 .forecast-simple-hero{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:24px 20px;margin:16px 0 20px}.forecast-simple-hero .forecast-eyebrow{margin:0 0 8px}.forecast-simple-hero h2{font-size:20px;line-height:1.25;margin:0 0 12px}.forecast-simple-hero .forecast-number{font-size:58px;line-height:1.12}.forecast-simple-hero .forecast-band{margin:9px 0 0;min-height:21px}.forecast-simple-plan{margin-top:0!important}.forecast-simple-plan h2{font-size:18px!important;margin-bottom:14px}.forecast-simple-plan .duration-control{margin:18px 0!important}.forecast-saved{color:var(--teal);font-size:13px;margin:12px 0 0}.forecast-import-button{width:100%;margin:12px 0 22px}
 .forecast-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);margin-bottom:18px;gap:3px}.forecast-tabs button{background:transparent;border:0;border-bottom:3px solid transparent;min-height:46px;font-size:13px;color:var(--muted);padding:7px 2px}.forecast-tabs button[aria-current]{color:var(--teal);border-color:var(--teal);font-weight:700}
@@ -545,8 +543,6 @@ input,select,textarea,.field input,.forecast-page .field input{border-radius:4px
 .forecast-page .duration-control .duration-value{font-family:ui-monospace,monospace;font-weight:800;letter-spacing:-.04em}
 .duration-track button{border-radius:3px!important;background:var(--field)}
 .duration-slider{accent-color:var(--teal)}
-.forecast-teaser{border:1px solid var(--line);border-radius:3px;background:var(--surface)}
-.forecast-teaser strong{font-family:ui-monospace,monospace}
 .settings-page .detail-card{border-radius:3px}
 .payment-settings #savePaymentTerms{border-radius:3px}
 dialog{background:var(--surface);color:var(--ink);border:2px solid var(--line);border-radius:3px}

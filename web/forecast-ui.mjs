@@ -5,7 +5,6 @@ import {durationField,bindDurations,syncDuration} from './duration-control.mjs';
 import {icon} from './icons.mjs';
 import {intervalField,bindIntervals,intervalValue,setIntervals} from './interval-control.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const weekdays=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
 const short=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 const num=n=>n==null?'—':ruNumber(n);
 const hours=m=>m==null?'—':`${num(m/60)} ч`;
@@ -16,11 +15,6 @@ export const forecastModelLabel=p=>p?.central==null?'':p.selectedModel==='weight
 const errorHTML='<p class="error" id="forecastError" role="alert" hidden></p>';
 const textField=(id,label,value='',type='text',extra='')=>`<div class="field"><label for="${id}">${label}</label><input id="${id}" type="${type}" aria-label="${esc(label)}" value="${esc(value)}" ${extra}></div>`;
 const metric=(name,value)=>`<div><span>${name}</span><strong>${esc(value)}</strong></div>`;
-export function forecastTeaser(state) {
-  const data=state.forecast??emptyForecast(),p=currentProfile(data),clock=forecastClock(data),result=predict(data,clock.date);
-  return `<button class="forecast-teaser" id="openForecast" type="button"><span>${icon['chart-bar']}<span>Прогноз заказов<strong>${esc(range(result))}</strong></span></span>${icon['chevron-right']}</button>`;
-}
-
 function readForecastHours(raw) {if(!raw.trim())return null;const n=Number(raw.replace(',','.'));if(!Number.isFinite(n)||n<0||n>24)throw new Error('Часы: число от 0 до 24.');return Math.round(n*60);}
 function planResult(ctx,date,plan,estimate) {
  const terms=paymentTermsFor(ctx.getState(),date),result=calculateScenario({hours:plan.slotMin==null?'':(plan.slotMin/60).toFixed(2),orders:estimate.central??''},terms);
