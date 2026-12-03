@@ -315,31 +315,6 @@ function summary() {
   const s = calculate(state, selectedPeriod), payout = calculatePeriodPayout(state, selectedPeriod), cycle = calculatePremiumCycle(state, cycleDate());
   const gap = s.pace == null ? null : Math.max(0, s.requiredOrders - s.orders);
   app.innerHTML=summaryMarkup(s,payout,cycle,gap,selectedPeriod);
-  // WebView 124 prunes named passive panels. Keep real headings and readouts
-  // available to accessibility without adding stops to keyboard Tab navigation.
-  app.querySelectorAll('#paceTitle,#summaryPace,.meter-value,#summaryPacePremium,#summaryCyclePremium').forEach(node=>node.tabIndex=-1);
-  const premiumTitle=$('#openPremiums .card-heading');
-  premiumTitle.setAttribute('role','heading');premiumTitle.setAttribute('aria-level','2');premiumTitle.tabIndex=-1;
-  // Redesign is presentation-only: facts, money and forecast remain in the same state.
-  const rhythm=$('.rhythm'),status=$('#paymentStatus'),income=$('.income-hero'),premiums=$('#openPremiums'),calculation=$('.calculation');
-  premiums.querySelector('.card-heading svg')?.remove();
-  const premiumHTML=`<div class="premiums-card">${premiums.innerHTML}</div>`;
-  const incomePanel=income.cloneNode(true);
-  incomePanel.querySelector('#openPremiums')?.remove();
-  const emptyDashboard=!s.entries.length&&!s.closure;
-  const emptyPanel=`<section class="home-empty" aria-labelledby="homeEmptyTitle">
-    <span class="home-empty-symbol" aria-hidden="true">${icon.package}</span>
-    <p class="home-eyebrow">Новый период</p>
-    <h2 id="homeEmptyTitle">Смена ещё не записана</h2>
-    <p class="home-empty-copy">Добавьте слот, чтобы увидеть темп, доход и выплаты.</p>
-    <button class="button primary" id="homeEmptyAdd" type="button">${icon.plus}Добавить первый слот</button>
-  </section>`;
-  const filledPanel=`<section class="home-focus" aria-label="Темп периода">${rhythm.outerHTML}</section>${status.outerHTML}
-    ${incomePanel.outerHTML}
-    <section class="home-premiums detail-card">${premiumHTML}${cycle.boundaryNote ? `<details class="calculation boundary-note"><summary>Есть старые интервалы</summary><p>${esc(cycle.boundaryNote)}</p></details>` : ''}</section>
-    ${calculation.outerHTML}`;
-  rhythm.insertAdjacentHTML('beforebegin',`<div id="homeDeck" class="home-stack">${emptyDashboard?emptyPanel:filledPanel}</div>`);
-  rhythm.remove();status.remove();income.remove();premiums.remove();calculation.remove();
   bottomNav('summary'); drawPaceGauge(s.pace, s.terms.basePace,s.paymentConditions.paceMet);
   $('#homeEmptyAdd')?.addEventListener('click',()=>form());
   $('#choosePeriod').addEventListener('click', history);
@@ -365,11 +340,30 @@ function summary() {
 }
 
 function summaryMarkup(s,payout,cycle,gap,selectedPeriod) {
+  const emptyDashboard=!s.entries.length&&!s.closure;
   return `<header class="overview-top"><div class="overview-toolbar">${weatherWidget()}<div class="header-tools"><button class="export-icon" id="export" type="button" aria-label="Экспорт для ChatGPT" title="Экспорт для ChatGPT">${icons.share}</button>${themeButton()}</div></div><h1>Рабочий ритм</h1><button class="period-button" id="choosePeriod" type="button" aria-label="Выбрать расчётный период">${icon.calendar}${esc(periodLabel(selectedPeriod))}${icons.down}</button>${s.closure?'<p class="summary-close-status">Период закрыт</p>':''}</header>
-    <section class="rhythm" aria-labelledby="paceTitle"><div class="pace-hero"><div><h2 id="paceTitle">Темп периода</h2><p id="summaryPace" class="hero-pace"><strong class="${paceText(s.pace).length > 7 ? 'wide' : paceText(s.pace).length > 5 ? 'compact' : ''}">${paceText(s.pace)}</strong> заказа/ч</p></div><div class="gauge"><canvas id="paceGauge" role="img" aria-label="${s.pace == null ? 'Пока нет данных о темпе' : `Выполнение нормы: ${Math.round(s.pace / s.terms.basePace * 100)}%`}"></canvas><div class="gauge-label" data-state="${s.paymentConditions.paceMet === false ? 'below' : 'other'}"><strong>${s.pace == null ? '—' : Math.round(s.pace / s.terms.basePace * 100) + '%'}</strong><span>Цель ${goalText(s.terms.basePace)}<br>заказа/ч</span></div></div></div>
-    <div class="meters" aria-label="Сумма часов и заказов за период"><div class="meter">${icon.clock}<div><p class="meter-value${meterSize(hoursText(s.hours))}" id="summaryHours">${hoursText(s.hours)}<span class="unit"> ч</span></p><p class="meter-label">отработано</p></div></div><div class="meter">${icon.package}<div><p class="meter-value${meterSize(s.orders)}"><span id="summaryOrders">${s.orders ?? '—'}</span><span class="orders-unit"> ${s.orders == null ? 'заказов' : orderWord(s.orders)}</span></p><p class="meter-label">выполнено</p></div></div></div>
-    <div class="pace-block"><div class="norm-row">${icon.target}<span>До нормы</span><div><strong>${gap ?? '—'}${gap == null ? '' : ' ' + orderWord(gap)}</strong></div></div>${s.reserve != null && s.reserve > 0 ? '<p class="reserve-line" id="summaryReserve">Запас времени без заказов: ' + reserveText(s.reserve) + '</p>' : ''}${s.pace != null && !s.matchedCounters ? '<p class="hint" id="paceNote">Неполные данные · темп по введённым итогам</p>' : ''}</div></section>${paymentStatus(s)}
-    <section class="income-hero" aria-labelledby="incomeTitle"><h2 id="incomeTitle">Общий доход</h2><div id="summaryGross">${amount(s.grossUserIncome, true)}</div><div class="income-parts"><div><span>За часы</span><strong>${esc(money(s.hourlyBase))}</strong></div><div><span>Чаевые</span><strong>${esc(money(s.tips))}</strong></div><div><span>Бонусы отдельно</span><strong>${esc(money(s.separateBonus))}</strong></div><div><span>Удержания</span><strong>${esc(money(s.deductions))}</strong></div></div><section class="payouts" aria-label="Выплаты"><div id="summaryPaid"><h2>Выплачено</h2>${amount(s.paidReward)}</div><div class="payout-owed"><div class="payout-owed-heading"><h2>Осталось выплатить</h2><div id="summaryOwed">${amount(payout.amount)}</div></div>${payout.premiumTotal > 0 && payout.amount != null ? `<div class="payout-premium-breakdown" id="summaryOwedPremium"><div><span>В том числе расчётные премии</span><strong>${esc(money(payout.premiumTotal))}</strong></div><small>За темп: ${esc(money(payout.pacePremium))}</small><small>За 12 недель: ${esc(money(payout.cyclePremium))}</small></div>` : ''}</div></section><button class="premiums-card" id="openPremiums" type="button"><span class="card-heading">Расчётные премии${icons.chevron}</span><span class="premium-teasers"><span>${icon['chart-bar']}<span>За темп · ${percentText(s.terms.paceBonusPercent)}%<strong id="summaryPacePremium">${esc(money(s.pacePremium))}</strong>${s.pace != null && s.pace < s.terms.premiumPace ? '<small class="premium-reason">Темп ниже цели ' + goalText(s.terms.premiumPace) + ' заказа/ч</small>' : ''}</span></span><span>${icon.gift}<span>${esc(cycleBonusLabel(cycle, s.terms))}<strong id="summaryCyclePremium">${esc(money(cycle.premium))}</strong></span></span></span></button></section><details class="calculation"><summary>Расчёт дохода</summary><p class="hint" id="financeHint">${esc(financeHint(s,payout))}</p></details>`;
+    <div id="homeDeck" class="home-stack">${emptyDashboard ? homeEmptyMarkup() : homeFilledMarkup(s,payout,cycle,gap)}</div>`;
+}
+
+function homeEmptyMarkup() {
+  return `<section class="home-empty" aria-labelledby="homeEmptyTitle">
+    <span class="home-empty-symbol" aria-hidden="true">${icon.package}</span>
+    <p class="home-eyebrow">Новый период</p>
+    <h2 id="homeEmptyTitle">Смена ещё не записана</h2>
+    <p class="home-empty-copy">Добавьте слот, чтобы увидеть темп, доход и выплаты.</p>
+    <button class="button primary" id="homeEmptyAdd" type="button">${icon.plus}Добавить первый слот</button>
+  </section>`;
+}
+
+function homeFilledMarkup(s,payout,cycle,gap) {
+  // WebView 124 prunes passive readouts without tabindex. Keep them accessible
+  // without adding stops to keyboard navigation.
+  return `<section class="home-focus" aria-label="Темп периода"><section class="rhythm" aria-labelledby="paceTitle"><div class="pace-hero"><div><h2 id="paceTitle" tabindex="-1">Темп периода</h2><p id="summaryPace" class="hero-pace" tabindex="-1"><strong class="${paceText(s.pace).length > 7 ? 'wide' : paceText(s.pace).length > 5 ? 'compact' : ''}">${paceText(s.pace)}</strong> заказа/ч</p></div><div class="gauge"><canvas id="paceGauge" role="img" aria-label="${s.pace == null ? 'Пока нет данных о темпе' : `Выполнение нормы: ${Math.round(s.pace / s.terms.basePace * 100)}%`}"></canvas><div class="gauge-label" data-state="${s.paymentConditions.paceMet === false ? 'below' : 'other'}"><strong>${s.pace == null ? '—' : Math.round(s.pace / s.terms.basePace * 100) + '%'}</strong><span>Цель ${goalText(s.terms.basePace)}<br>заказа/ч</span></div></div></div>
+    <div class="meters" aria-label="Сумма часов и заказов за период"><div class="meter">${icon.clock}<div><p class="meter-value${meterSize(hoursText(s.hours))}" id="summaryHours" tabindex="-1">${hoursText(s.hours)}<span class="unit"> ч</span></p><p class="meter-label">отработано</p></div></div><div class="meter">${icon.package}<div><p class="meter-value${meterSize(s.orders)}" tabindex="-1"><span id="summaryOrders">${s.orders ?? '—'}</span><span class="orders-unit"> ${s.orders == null ? 'заказов' : orderWord(s.orders)}</span></p><p class="meter-label">выполнено</p></div></div></div>
+    <div class="pace-block"><div class="norm-row">${icon.target}<span>До нормы</span><div><strong>${gap ?? '—'}${gap == null ? '' : ' ' + orderWord(gap)}</strong></div></div>${s.reserve != null && s.reserve > 0 ? '<p class="reserve-line" id="summaryReserve">Запас времени без заказов: ' + reserveText(s.reserve) + '</p>' : ''}${s.pace != null && !s.matchedCounters ? '<p class="hint" id="paceNote">Неполные данные · темп по введённым итогам</p>' : ''}</div></section></section>${paymentStatus(s)}
+    <section class="income-hero" aria-labelledby="incomeTitle"><h2 id="incomeTitle">Общий доход</h2><div id="summaryGross">${amount(s.grossUserIncome, true)}</div><div class="income-parts"><div><span>За часы</span><strong>${esc(money(s.hourlyBase))}</strong></div><div><span>Чаевые</span><strong>${esc(money(s.tips))}</strong></div><div><span>Бонусы отдельно</span><strong>${esc(money(s.separateBonus))}</strong></div><div><span>Удержания</span><strong>${esc(money(s.deductions))}</strong></div></div><section class="payouts" aria-label="Выплаты"><div id="summaryPaid"><h2>Выплачено</h2>${amount(s.paidReward)}</div><div class="payout-owed"><div class="payout-owed-heading"><h2>Осталось выплатить</h2><div id="summaryOwed">${amount(payout.amount)}</div></div>${payout.premiumTotal > 0 && payout.amount != null ? `<div class="payout-premium-breakdown" id="summaryOwedPremium"><div><span>В том числе расчётные премии</span><strong>${esc(money(payout.premiumTotal))}</strong></div><small>За темп: ${esc(money(payout.pacePremium))}</small><small>За 12 недель: ${esc(money(payout.cyclePremium))}</small></div>` : ''}</div></section></section>
+    <section class="home-premiums detail-card"><div class="premiums-card"><span class="card-heading" role="heading" aria-level="2" tabindex="-1">Расчётные премии</span><span class="premium-teasers"><span>${icon['chart-bar']}<span>За темп · ${percentText(s.terms.paceBonusPercent)}%<strong id="summaryPacePremium" tabindex="-1">${esc(money(s.pacePremium))}</strong>${s.pace != null && s.pace < s.terms.premiumPace ? '<small class="premium-reason">Темп ниже цели ' + goalText(s.terms.premiumPace) + ' заказа/ч</small>' : ''}</span></span><span>${icon.gift}<span>${esc(cycleBonusLabel(cycle, s.terms))}<strong id="summaryCyclePremium" tabindex="-1">${esc(money(cycle.premium))}</strong></span></span></span></div>${cycle.boundaryNote ? `<details class="calculation boundary-note"><summary>Есть старые интервалы</summary><p>${esc(cycle.boundaryNote)}</p></details>` : ''}</section>
+    <details class="calculation"><summary>Расчёт дохода</summary><p class="hint" id="financeHint">${esc(financeHint(s,payout))}</p></details>`;
 }
 
 function periodDetails() {

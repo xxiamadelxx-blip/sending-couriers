@@ -9,7 +9,7 @@ test('first launch has a single accessible action instead of empty statistics',(
   assert.match(app,/const emptyDashboard=!s\.entries\.length&&!s\.closure/);
   assert.match(app,/id="homeEmptyAdd"/);
   assert.match(app,/\$\('#homeEmptyAdd'\)\?\.addEventListener\('click',\(\)=>form\(\)\)/);
-  assert.match(app,/emptyDashboard\?emptyPanel:filledPanel/);
+  assert.match(app,/emptyDashboard \? homeEmptyMarkup\(\) : homeFilledMarkup/);
 });
 test('Home empty state keeps the existing package glyph after the staircase icon rollback',()=>{
   assert.match(app,/class="home-empty-symbol" aria-hidden="true">\$\{icon\.package\}/);
@@ -17,13 +17,12 @@ test('Home empty state keeps the existing package glyph after the staircase icon
 });
 test('pace and payout decision are separate cards in reading order',()=>{
   assert.match(app,/class="home-focus" aria-label="Темп периода"/);
-  assert.match(app,/\$\{rhythm\.outerHTML\}<\/section>\$\{status\.outerHTML\}/);
-  assert.match(app,/\$\{incomePanel\.outerHTML\}/);
+  assert.match(app,/<\/section><\/section>\$\{paymentStatus\(s\)\}/);
+  assert.match(app,/class="income-hero"/);
   assert.match(css,/#homeDeck \.payment-status\s*\{[^}]*border-radius:var\(--card-radius\)/);
 });
 test('home dashboard presents the premium ledger once, outside the gold income slab',()=>{
-  assert.match(app,/const incomePanel=income\.cloneNode\(true\);\s*incomePanel\.querySelector\('#openPremiums'\)\?\.remove\(\)/);
-  assert.match(app,/\$\{incomePanel\.outerHTML\}/);
+  assert.doesNotMatch(app,/income\.cloneNode|incomePanel\.outerHTML/);
   assert.match(app,/class="home-premiums detail-card"/);
 });
 test('two forecast duration controls and large text remain visible in the source',()=>{
