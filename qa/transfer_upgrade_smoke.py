@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Keep synthetic local records through a same-signer transfer-package update."""
+import argparse
+from pathlib import Path
+import re
+import subprocess
+
+import emulator_smoke as device
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--old', type=Path, required=True)
+parser.add_argument('--new', type=Path, required=True)
+parser.add_argument('--release-build-tools', type=Path,
+                    help='Verify both production signatures with aapt and apksigner before running.')
+parser.add_argument('--home-timeout-seconds', type=int, choices=range(45, 181),
+                    default=45, metavar='45..180',
+                    help='Allow a bounded additional wait on slow software emulators.')
+args = parser.parse_args()
+
+device.PACKAGE = 'ru.courier.finance.transfer'
+if device.adb('shell', 'getprop', 'ro.kernel.qemu').strip() != '1':
+    parser.error('Use a disposable Android emulator, not a physical phone.')
+installed = device.adb('shell', 'pm', 'path', device.PACKAGE, check=False)
+if any(line.startswith('package:') for line in installed.splitlines()):
+    parser.error('Use a fresh emulator with no transfer package installed.')
+
+if args.release_build_tools:
+    expected_fingerprint = 'eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1'
+    for apk, version, code in ((args.old, '1.7.36', 50), (args.new, '1.7.37', 51)):
+        apk = apk.resolve()
+        badging = subprocess.check_output(
+            [args.release_build_tools / 'aapt', 'dump', 'badging', apk], text=True)
+        if not badging.startswith(
+            f"package: name='{device.PACKAGE}' versionCode='{code}' versionName='{version}' "
+        ):
+            parser.error(f'Wrong transfer package or version for {apk.name}: expected {version}/{code}.')
+        signer = subprocess.check_output(
+            [args.release_build_tools / 'apksigner', 'verify', '--print-certs', apk], text=True)
+        digests = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]+)$',
+                             signer, flags=re.MULTILINE)
+        if [digest.lower() for digest in digests] != [expected_fingerprint]:
+            parser.error(f'Wrong production signing certificate for {apk.name}.')
+
+
+def launch_transfer():
+    """Resolve the installed transfer variant's real launcher component."""
+    output = device.adb(
+        'shell', 'cmd', 'package', 'resolve-activity', '--brief',
+        '-a', 'android.intent.action.MAIN',
+        '-c', 'android.intent.category.LAUNCHER',
+        '-p', device.PACKAGE,
+    )
+    device.ACTIVITY = next(
+        (line.strip() for line in output.splitlines()
+         if line.strip().startswith(device.PACKAGE + '/')),
+        None,
+    )
+    assert device.ACTIVITY, f"No launcher activity resolved for {device.PACKAGE}: {output}"
+    device.adb('shell', 'am', 'start', '-n', device.ACTIVITY)
+device.OUT = device.ROOT / 'qa-results' / 'ui-transfer-upgrade'
+device.OUT.mkdir(parents=True, exist_ok=True)
+
+# The UI matrix ends at 200% font scale; start this independent flow at baseline.
+device.adb('shell', 'wm', 'size', '1080x2400')
+device.adb('shell', 'wm', 'density', '480')
+device.adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
+
+device.adb('install', str(args.old.resolve()))
+launch_transfer()
+device.wait_home(args.home_timeout_seconds)
+# The installed default is dark. Change a real setting through the old app and
+# require the new app to read it, rather than only testing the default.
+device.tap_node('Включить дневную тему')
+device.wait_node('Включить ночную тему')
+device.add_slot(hours=4, orders=8, reward=1200)
+device.tap_node('Период')
+device.tap_visible_node('Записи периода')
+def assert_slot_visible(root, phase):
+    """Check the same factual slot across either old inline or new split labels.
+
+    Values remain independently strict: 4 actual hours, exactly 8 orders,
+    and the recorded 1200-ruble reward. Styling cannot alter these facts.
+    """
+    visible = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in root.iter('node'))).casefold()
+    assert re.search(r'(?<!\d)4\s*ч\b', visible), f"{phase}: 4 hours missing: {visible}"
+    assert re.search(r'(?<!\d)8\s+заказов\b', visible), f"{phase}: 8 orders missing: {visible}"
+    assert re.search(r'(?<!\d)1\s*200\s*₽', visible), f"{phase}: reward 1200 RUB missing: {visible}"
+
+
+assert_slot_visible(device.dump('before-update'), 'before-update')
+
+# Android rejects this update if the signing certificate or package changes.
+device.adb('install', '-r', str(args.new.resolve()))
+device.adb('shell', 'am', 'force-stop', device.PACKAGE)
+launch_transfer()
+device.wait_home(args.home_timeout_seconds)
+device.wait_node('Включить ночную тему')
+device.screenshot('after-update-retained-theme')
+device.tap_node('Период')
+device.tap_visible_node('Записи периода')
+assert_slot_visible(device.dump('after-update'), 'after-update')
+device.screenshot('after-update')
+
+# Verify the *persisted facts*, not just presentation. Read the backup using
+# the same Android DocumentsUI workflow available to the courier.
+from xlsx_import_smoke import exported_state
+saved = exported_state()
+assert saved.get('settings', {}).get('theme') == 'light', 'Upgrade changed the saved theme'
+entries = saved.get('entries')
+assert isinstance(entries, list) and len(entries) == 1, (
+    f"Upgrade must preserve exactly one synthetic slot, got {len(entries) if isinstance(entries, list) else 'invalid'}"
+)
+slot = entries[0]
+for key, expected in [('dailyHours', 4), ('dailyOrders', 8), ('reward', 1200)]:
+    assert slot.get(key) == expected, f"Upgrade changed persisted {key}: {slot.get(key)} != {expected}"
+kind = 'production signer' if args.release_build_tools else 'QA signer'
+print(f'PASS: {kind} upgrade retained the light theme and one stored slot: 4h, 8 orders, 1200 RUB')
