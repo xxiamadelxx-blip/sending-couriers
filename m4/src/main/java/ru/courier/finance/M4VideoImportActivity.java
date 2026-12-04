@@ -31,10 +31,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.math.BigDecimal;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -107,8 +105,9 @@ public final class M4VideoImportActivity extends Activity {
             File pending=null;
             try {
                 String name=displayName(uri); String mime=VideoImportProcessor.normalizedMime(getContentResolver().getType(uri),name);
-                pending=copyToPrivateQueue(uri);
-                String hash=sha256(pending);
+                QueuedVideo queued=copyToPrivateQueue(uri);
+                pending=queued.file;
+                String hash=queued.sha256;
                 Data input=new Data.Builder().putString(VideoImportWorker.KEY_FILE,pending.getAbsolutePath())
                     .putString(VideoImportWorker.KEY_SHA256,hash).putString(VideoImportWorker.KEY_MIME,mime)
                     .putString(VideoImportWorker.KEY_NAME,name).build();
@@ -208,29 +207,26 @@ public final class M4VideoImportActivity extends Activity {
         }
     }
 
-    private File copyToPrivateQueue(Uri uri) throws Exception {
+    private static final class QueuedVideo {
+        final File file;
+        final String sha256;
+
+        QueuedVideo(File file,String sha256) {
+            this.file=file;
+            this.sha256=sha256;
+        }
+    }
+
+    private QueuedVideo copyToPrivateQueue(Uri uri) throws Exception {
         File directory=new File(getFilesDir(),"video-import-queue");
         if(!directory.isDirectory()&&!directory.mkdirs()) throw new IllegalStateException("Не удалось подготовить локальное хранилище видео.");
         File temp=File.createTempFile("video-", ".mp4",directory);
-        long total=0;
         try(InputStream input=getContentResolver().openInputStream(uri);FileOutputStream output=new FileOutputStream(temp)) {
             if(input==null) throw new IllegalArgumentException("Не удалось открыть видео");
-            byte[] buffer=new byte[64*1024];int count;
-            while((count=input.read(buffer))!=-1) {
-                total+=count; if(total>VideoImportProcessor.MAX_VIDEO_BYTES) throw new IllegalArgumentException("Видео больше 2 ГБ");
-                output.write(buffer,0,count);
-            }
+            String hash=VideoQueueCopy.copyAndHash(input,output,VideoImportProcessor.MAX_VIDEO_BYTES);
             output.getFD().sync();
+            return new QueuedVideo(temp,hash);
         } catch(Exception failure) { temp.delete(); throw failure; }
-        return temp;
-    }
-
-    private static String sha256(File file) throws Exception {
-        MessageDigest digest=MessageDigest.getInstance("SHA-256");byte[] buffer=new byte[64*1024];int count;
-        try(InputStream input=java.nio.file.Files.newInputStream(file.toPath())) { while((count=input.read(buffer))!=-1) digest.update(buffer,0,count); }
-        StringBuilder out=new StringBuilder(64);
-        for(byte value:digest.digest()) out.append(String.format(Locale.ROOT,"%02x",value&0xff));
-        return out.toString();
     }
 
     private String displayName(Uri uri) {
