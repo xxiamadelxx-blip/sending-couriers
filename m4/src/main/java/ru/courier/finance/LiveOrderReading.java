@@ -8,6 +8,19 @@ import java.util.Map;
 final class LiveOrderReading {
     private LiveOrderReading() { }
 
+    static boolean darkBackground(int... samples) {
+        if (samples.length==0) return false;
+        int dark=0;
+        for (int luma:samples) if (luma<64) dark++;
+        return dark*4>=samples.length*3;
+    }
+
+    /** Early return only for a complete, explicitly labelled card with a visible total. */
+    static YandexScreenParser.Candidate fastDarkCard(YandexScreenParser.Candidate candidate,String date) {
+        if (!LiveOrderCards.readFields(candidate).containsKey("total_kopecks")) return null;
+        return prefer(null,candidate,date);
+    }
+
     static boolean shouldFocus(String wholeText, YandexScreenParser.Candidate primary, String date) {
         if (primary != null) {
             Map<String,String> p=LiveOrderCards.readFields(primary);

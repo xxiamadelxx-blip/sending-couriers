@@ -2,6 +2,10 @@ package ru.courier.finance;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.content.res.AssetManager;
 
 import com.googlecode.tesseract.android.TessBaseAPI;
@@ -65,6 +69,11 @@ public final class TesseractOcrEngine implements AutoCloseable {
 
     /** Retry only a plausible detail card and keep every pass on its original frame. */
     synchronized YandexScreenParser.Candidate recognizeLiveOrder(Bitmap frame, String date) {
+        boolean dark=hasDarkDetails(frame);
+        if (dark) {
+            YandexScreenParser.Candidate fast=recognizeDarkCrop(frame,date);
+            if (fast!=null) return fast;
+        }
         Recognition entire=recognize(frame);
         YandexScreenParser.Candidate primary=YandexScreenParser.liveOrderDetail(entire.text,entire.hocrText);
         if (!LiveOrderReading.shouldFocus(entire.text,primary,date)) return primary;
@@ -75,6 +84,42 @@ public final class TesseractOcrEngine implements AutoCloseable {
         YandexScreenParser.Candidate chosen=focusedLiveOrder(frame,date,primary,.32f,.82f,2f);
         if (chosen!=primary) return chosen;
         return focusedLiveOrder(frame,date,primary,.08f,.87f,1.5f);
+    }
+
+    private static boolean hasDarkDetails(Bitmap frame) {
+        // Read background between labels and values. The timer, navigation
+        // and bottom action buttons do not participate in this decision.
+        int[] samples=new int[15];
+        int i=0;
+        for (int row=0; row<5; row++) for (int col=0; col<3; col++) {
+            int x=(int)(frame.getWidth()*(.40f+col*.10f));
+            int y=(int)(frame.getHeight()*(.36f+row*.075f));
+            int pixel=frame.getPixel(x,y);
+            samples[i++]=(77*((pixel>>>16)&255)+150*((pixel>>>8)&255)+29*(pixel&255))>>>8;
+        }
+        return LiveOrderReading.darkBackground(samples);
+    }
+
+    private YandexScreenParser.Candidate recognizeDarkCrop(Bitmap frame,String date) {
+        int top=Math.round(frame.getHeight()*.27f), bottom=Math.round(frame.getHeight()*.79f);
+        if (bottom<=top) return null;
+        Bitmap crop=Bitmap.createBitmap(frame.getWidth(),bottom-top,Bitmap.Config.ARGB_8888);
+        try {
+            Paint paint=new Paint();
+            paint.setColorFilter(new ColorMatrixColorFilter(new float[]{
+                -.299f,-.587f,-.114f,0f,255f,
+                -.299f,-.587f,-.114f,0f,255f,
+                -.299f,-.587f,-.114f,0f,255f,
+                0f,0f,0f,1f,0f
+            }));
+            new Canvas(crop).drawBitmap(frame,new Rect(0,top,frame.getWidth(),bottom),
+                    new Rect(0,0,crop.getWidth(),crop.getHeight()),paint);
+            engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT);
+            try {
+                Recognition read=recognize(crop);
+                return LiveOrderReading.fastDarkCard(YandexScreenParser.liveOrderDetail(read.text,read.hocrText),date);
+            } finally { engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO); }
+        } finally { crop.recycle(); }
     }
 
     private YandexScreenParser.Candidate focusedLiveOrder(Bitmap frame, String date,

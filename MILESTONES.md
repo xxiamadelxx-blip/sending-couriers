@@ -16,3 +16,8 @@ Screens with only a continuation and no repeated order identity cannot be safely
 ## Focused OCR regression
 - On four visually checked original order frames from two private Yandex Pro recordings, desktop Tesseract 5.5 with the pinned Russian/English models plus the production Java decision logic recovered exact order ID, start and completion in 4/4 cases (0/4 with the former full-frame auto/block passes). The samples were selected for missing fields, not for estimating whole-session accuracy. This is not a real-time capture or import acceptance run.
 - Cropped retries keep the production confidence threshold and require a matching date. The last pending frame also uses the focused pass on Stop. The original videos, order IDs and addresses remain private.
+
+
+## Dark-card fast path
+- On the owner-supplied original dark screenshot, both the former desktop full-frame pass and the new inverted crop recovered the visible order number and both timestamps. The crop also recovered the visible total that the full-frame pass missed. Seven alternating desktop runs of the pinned OCR models measured median 0.177 s for the crop vs 0.633 s for the full frame. This measures OCR only, not Android capture latency or missed-frame frequency.
+- Tested the polarity classifier on the supplied dark screenshot and five original light frames; the light OCR and video-import paths are unchanged. The new fast path requires a labelled total and the existing confidence/date guards, otherwise it runs the previous path.

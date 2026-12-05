@@ -109,4 +109,19 @@ public class LiveCaptureTest {
         assertFalse(ack.confirm(1,true)); // verified conflict invalidated a previously complete card
         assertEquals(1,ack.savedCount());
     }
+
+    @Test public void detectsDarkBackgroundWithoutRequiringEverySampleToBeBlack() {
+        assertTrue(LiveOrderReading.darkBackground(0,8,2,245,0,1,25,250));
+        assertFalse(LiveOrderReading.darkBackground(0,250,255,255,180,245,230,30));
+        assertFalse(LiveOrderReading.darkBackground());
+    }
+
+    @Test public void darkFastPassRequiresExactDateAndLabelledTotal() {
+        assertNull(LiveOrderReading.fastDarkCard(strongFocus(),"2026-10-29"));
+        YandexScreenParser.Candidate complete=fields("order_number","123456-10001",
+                "order_number_confidence","91","status","COMPLETED","started_at","2026-10-29T12:00",
+                "completed_at","2026-10-29T12:20","time_pair_confidence","87","total_kopecks","12500");
+        assertSame(complete,LiveOrderReading.fastDarkCard(complete,"2026-10-29"));
+        assertNull(LiveOrderReading.fastDarkCard(complete,"2026-10-30"));
+    }
 }
