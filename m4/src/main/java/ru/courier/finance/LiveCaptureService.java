@@ -176,11 +176,11 @@ public final class LiveCaptureService extends Service {
             int dpi=Math.max(1,Math.round(density*scale));
             if (display == null) {
                 display=projection.createVirtualDisplay("Courier live orders",w,h,dpi,
-                        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,next.getSurface(),null,worker);
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,paused?null:next.getSurface(),null,worker);
                 if (display == null) throw new IllegalStateException("Virtual display unavailable");
             } else {
                 display.resize(w,h,dpi);
-                display.setSurface(next.getSurface());
+                display.setSurface(paused?null:next.getSurface());
             }
         } catch (RuntimeException failure) {
             next.close();
@@ -307,7 +307,15 @@ public final class LiveCaptureService extends Service {
         if (stopping || worker==null) return;
         paused=!paused;
         status=paused?"Пауза":"Откройте карточку заказа в Яндекс Про.";
-        worker.post(this::discardFrame);
+        worker.post(() -> {
+            try {
+                discardFrame();
+                if (!stopping && display!=null && reader!=null)
+                    display.setSurface(paused?null:reader.getSurface());
+            } catch (RuntimeException failure) {
+                main.post(() -> stopCapture("Android не разрешил продолжить захват."));
+            }
+        });
         main.removeCallbacks(tick);
         main.post(tick);
     }
@@ -321,8 +329,8 @@ public final class LiveCaptureService extends Service {
         worker.post(() -> {
             try { recognizePending(true); }
             finally {
-                releaseCapture();
-                main.post(this::finishCapture);
+                try { releaseCapture(); }
+                finally { main.post(this::finishCapture); }
             }
         });
     }
@@ -390,9 +398,11 @@ public final class LiveCaptureService extends Service {
         if (overlay != null) overlay.close();
         if (worker != null) {
             worker.post(() -> {
-                releaseCapture();
-                if (thread != null) thread.quitSafely();
-                busy=false;
+                try { releaseCapture(); }
+                finally {
+                    if (thread != null) thread.quitSafely();
+                    busy=false;
+                }
             });
         } else {
             releaseCapture();
