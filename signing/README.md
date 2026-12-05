@@ -1,21 +1,22 @@
-# Transfer APK signing
+# Подпись обновлений Shift Control
 
-When provisioned, the existing transfer-app signer is available in the private checkout at these paths:
+Сборка для обновления установленного приложения: пакет `ru.courier.finance.transfer`, исходный сертификат SHA-256 `eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1`, alias `courier-transfer`. APK с тестовой подписью, изменённым пакетом или более низким versionCode не заменяет установленный релиз.
 
-- Keystore: `signing/courier-transfer.jks`
-- Password file: `signing/password.txt`
-- Alias: `courier-transfer`
-- Certificate SHA-256: `eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1`
+## Как восстановить доступ из нового checkout
 
-The keystore and password are local private files ignored by Git. Check these paths before reporting that the signing key is unavailable. Never commit, upload, print, or copy them into build artifacts. A fresh clone does not contain ignored files; do not assume any checkout is provisioned.
+1. Сначала запусти `python3 build.py --check-signing`. На подготовленном компьютере ключ не нужно импортировать заново.
+2. Если ключа нет, найди **точное имя** `Courier-Finance-Transfer-Signing-PRIVATE-2026-10-24.zip` в **личной Библиотеке владельца** с авторизованным доступом. Материализуй файл в закрытый каталог **вне checkout**, с правами `0600` на архив. Не распаковывай его вручную. Не публикуй ссылку, не загружай копию в GitHub, CI, общий диск, чат или артефакты. Считай архив таким же чувствительным, как ключ и пароль.
+3. Проверь восстановленную копию: `python3 build.py --check-signing --signing-archive /private/path/to/archive.zip`. Команда сверяет закреплённый отпечаток и пробует использовать закрытый ключ. Метаданные Библиотеки или старая подписанная APK сами по себе не подтверждают доступ к ключу.
 
-Build an update-compatible transfer APK with `python3 build.py --variant transferRelease`. This requires the existing key and stops if it is missing. `--test-signing` creates or reuses a separate QA-only signer under `signing/qa/`; APKs signed with it cannot update the installed production app.
+Источники по порядку: явный `--signing-archive`, переменная `COURIER_SIGNING_ARCHIVE`, подготовленный соседний к checkout закрытый каталог `../.shift-control-private/` с оригинальным архивом, прежняя локальная пара `signing/courier-transfer.jks` + `signing/password.txt` (оба файла `0600`). Ошибка в выбранном источнике останавливает сборку; она не переключится на другой ключ. Приватные файлы доступны процессу подписи только во временном закрытом каталоге. Без доступа к личной Библиотеке или подготовленному компьютеру возможен только QA, не релиз.
 
-The original keystore came from the private archive `Courier-Finance-Transfer-Signing-PRIVATE-2026-10-24.zip`; the key identity was verified against the established certificate fingerprint above.
-
-To verify the production update independently of CI, run on a **fresh disposable Android emulator** with the authentic 1.7.36 APK and the signed candidate. The script verifies both packages, versions and original certificates before installing either APK, then checks that a synthetic record survives the update. Never run this with a production phone connected.
+## Сборка для обновления
 
 ```sh
-python3 qa/transfer_upgrade_smoke.py --old /private/Courier-1.7.36.apk \
-  --new /private/Courier-1.7.37.apk --release-build-tools "$ANDROID_HOME/build-tools/35.0.0"
+python3 build.py --variant transferRelease --previous-apk /private/path/to/installed-release.apk \
+  --output ../artifacts/Shift-Control-update.apk
 ```
+
+Используй именно APK версии, установленной у владельца, как `--previous-apk`. Перед выдачей файла сборка проверяет пакет и сертификат кандидата; с `--previous-apk` проверяет также подлинность предыдущего APK и строго больший versionCode. Для тестов без исходного ключа допустим только явный `--test-signing`: этот APK нельзя выдавать за обновление. Автопубликации нет.
+
+Перед передачей APK проверь обновление поверх исходного релиза и сохранение данных на одноразовом Android-эмуляторе. `qa/transfer_upgrade_smoke.py` закреплён за 1.7.36 → 1.7.37; для другой пары согласуй версию и сценарий отдельно. Проверка сертификата не заменяет эту приёмку.

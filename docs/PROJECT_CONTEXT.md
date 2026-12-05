@@ -11,5 +11,9 @@
 - New changes after that package: Home renders once (eight identical Chromium screenshots), empty Forecast no longer opens a model worker, and the unreachable teaser and duplicate styles are removed. OCR scan reversal state is scoped to one frame; formulas, data schemas and accepted screen layouts are unchanged.
 - See the [master-prompt acceptance ledger](acceptance/REFACTOR_ACCEPTANCE_2026-12-03.md) for final build, browser, offline OCR and native verification evidence. Historical findings and older runs are not current release gates.
 
+## Signing checkpoint
+- The original private Library backup was fetched into a clean workspace and used to sign the existing unsigned 1.7.37 transfer APK. Android build-tools confirmed the same certificate and package as authentic 1.7.36, with versionCode 50 → 51. The unsigned APK was rejected. This is signature and package verification, not a new app build or emulator upgrade run.
+- Use the [signing runbook](../signing/README.md) for private recovery and the `--previous-apk` gate before delivering another APK.
+
 ## Next step
 - Complete the release decision separately. The verified candidate remains unpublished and PR #19 remains draft and unmerged.
