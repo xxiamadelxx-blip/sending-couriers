@@ -10,6 +10,9 @@ import emulator_smoke as device
 parser = argparse.ArgumentParser()
 parser.add_argument('--old', type=Path, required=True)
 parser.add_argument('--new', type=Path, required=True)
+parser.add_argument('--release-pair', choices=('1.7.36-to-1.7.37', '1.7.37-to-1.7.38'),
+                    default='1.7.36-to-1.7.37',
+                    help='Select the exact authentic releases to check before installation.')
 parser.add_argument('--release-build-tools', type=Path,
                     help='Verify both production signatures with aapt and apksigner before running.')
 parser.add_argument('--home-timeout-seconds', type=int, choices=range(45, 181),
@@ -26,7 +29,11 @@ if any(line.startswith('package:') for line in installed.splitlines()):
 
 if args.release_build_tools:
     expected_fingerprint = 'eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1'
-    for apk, version, code in ((args.old, '1.7.36', 50), (args.new, '1.7.37', 51)):
+    versions = {
+        '1.7.36-to-1.7.37': (('1.7.36', 50), ('1.7.37', 51)),
+        '1.7.37-to-1.7.38': (('1.7.37', 51), ('1.7.38', 52)),
+    }
+    for apk, (version, code) in zip((args.old, args.new), versions[args.release_pair]):
         apk = apk.resolve()
         badging = subprocess.check_output(
             [args.release_build_tools / 'aapt', 'dump', 'badging', apk], text=True)
