@@ -14,6 +14,7 @@ Use the isolated **Juice design preview** workflow for design exploration. It do
 - Workflow: [`.github/workflows/juice-design.yml`](../.github/workflows/juice-design.yml)
 - Generator and Playwright renderer: [`tools/juice_design_workflow.mjs`](../tools/juice_design_workflow.mjs)
 - Prompt: [`design/juice/SHIFT_CONTROL_HOME_BRIEF.md`](../design/juice/SHIFT_CONTROL_HOME_BRIEF.md)
+- Current owner feedback and the supplied screen references: [`design/juice/OWNER_FEEDBACK_2026-12-05.md`](../design/juice/OWNER_FEEDBACK_2026-12-05.md). Read this before preparing another preview; the current prompt is the last generated version, so update it only when the owner asks for another generation.
 - It renders the existing Home screen at 390×844 and 360×800 using synthetic QA data. The 390×844 screenshot is attached as the reference image; no real user earnings are sent to Juice.
 - It requests three directions in one generation batch, waits for completion, saves each returned HTML page byte-for-byte from `GET /v1/generations/{id}/html`, and screenshots each page with Playwright at both mobile sizes.
 - The private GitHub Actions artifact contains the HTML pages, mobile screenshots, synthetic reference images, prompt and a sanitized summary. It is retained for seven days; no public share link is created.
