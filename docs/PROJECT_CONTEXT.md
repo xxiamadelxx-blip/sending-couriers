@@ -20,4 +20,5 @@
 
 ## Live capture checkpoint
 - Working branch `feature/live-order-capture` builds on `fix/home-pace-slot-1.7.38`. The user-visible entry point is in saved slots. Existing video import remains available.
-- Source and unit coverage are separate from physical-device acceptance. See [live capture milestones](../MILESTONES.md) for the open device and signing gates.
+- [GitHub run 47571021602](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47571021602) passed JavaScript and Python regressions, Android unit tests and the unsigned transfer build on `26117be`. It did not launch Android or use installation credentials.
+- No real Yandex Pro files or signed-in test device were available in the active environment. The original signer and authentic predecessor were unavailable. See [live capture milestones](../MILESTONES.md) for the open device and signing gates.
