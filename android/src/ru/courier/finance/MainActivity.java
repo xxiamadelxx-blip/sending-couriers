@@ -1,5 +1,6 @@
 package ru.courier.finance;
 
+import android.database.sqlite.SQLiteDatabase;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.UiModeManager;
@@ -146,8 +147,8 @@ public final class MainActivity extends Activity {
         applyAppearance(darkTheme);
         root.requestApplyInsets();
         web.loadUrl(ORIGIN + "/assets/index.html");
-        // WorkManager persists this schedule across force-stop/reboot. Its
-        // morning execution is best-effort; Web startup repairs stale dates.
+        // WorkManager recovers the SQLite mirror across process restarts.
+        // Only the bundled WebView engine issues new forecasts.
         ForecastAutomation.scheduleDaily(this,storedState());
         ForecastAutomation.enqueueEvaluation(this);
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> handleBack());
@@ -281,6 +282,7 @@ public final class MainActivity extends Activity {
                     ForecastAutomation.enqueueEvaluation(MainActivity.this);
                     return true;
                 }
+                if(factMirrorDatabase!=null)factMirrorDatabase.mirrorForecastJournal(value);
                 boolean saved = preferences.edit().putString("state", value).commit();
                 if (saved) {
                     mirrorFacts(value);
@@ -291,7 +293,15 @@ public final class MainActivity extends Activity {
             } catch (Exception ignored) { return false; }
         }
         @JavascriptInterface public String pendingNativeForecasts() {
-            try { return AutonomousForecastStore.automationSnapshots(factMirrorDatabase); }
+            try {
+                JSONObject archive=new JSONObject(AutonomousForecastStore.automationSnapshots(factMirrorDatabase));
+                JSONArray snapshots=archive.getJSONArray("snapshots");
+                SQLiteDatabase db=factMirrorDatabase.getReadableDatabase();
+                JSONArray issued=WebForecastJournal.read(db,"forecast_snapshots","target_date,created_at");
+                for(int i=0;i<issued.length();i++)snapshots.put(issued.getJSONObject(i));
+                archive.put("evaluations",WebForecastJournal.read(db,"forecast_evaluations","evaluated_at"));
+                return archive.toString();
+            }
             catch(Exception error) {
                 Log.e("CourierForecast","Native snapshot handoff failed: "+error.getClass().getSimpleName());
                 return "{\"snapshots\":[],\"models\":[]}";

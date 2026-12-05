@@ -1,6 +1,6 @@
 // Local forecasting. No financial formulas, network calls or owner-specific history.
 import {countForecast,validateCounts,validCountModel} from './forecast-count.mjs';
-export const FORECAST_VERSION = 'local-hourly-3';
+export const FORECAST_VERSION = 'local-hourly-4';
 export const EXPOSURE_VERSION = 'ready-or-delivering-1';
 const DAY = 86400000;
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -282,10 +282,28 @@ function safeRecords(input,max,label) { if(!Array.isArray(input)||input.length>m
 function recordId(value){if(typeof value!=='string'||!value||value.length>300)fail('Повреждён идентификатор прогноза.');return value;}
 function timestamp(value){if(typeof value!=='string'||!Number.isFinite(Date.parse(value)))fail('Повреждено время записи прогноза.');return value;}
 function signed(value){if(typeof value!=='number'||!Number.isFinite(value)||Math.abs(value)>1000000)fail('Повреждена оценка ошибки.');return value;}
-function evaluation(e){dayStamp(e.factDate);return {id:recordId(e.id),forecastId:recordId(e.forecastId),factDate:e.factDate,factRevision:integer(e.factRevision,100000),evaluatedAt:timestamp(e.evaluatedAt),fact:integer(e.fact),signedError:signed(e.signedError),absoluteError:number(e.absoluteError),percentageError:number(e.percentageError),covered:e.covered===true,prospective:e.prospective===true};}
+function evaluation(e){
+  dayStamp(e.factDate);
+  const scope=e.scope===undefined?undefined:e.scope;
+  if(scope!==undefined&&!['DAY','INTERVAL'].includes(scope)) fail('Повреждена область оценки прогноза.');
+  if(e.kind!==undefined&&!['MORNING','NOWCAST'].includes(e.kind)) fail('Повреждён тип оценки прогноза.');
+  if(e.errorConvention!==undefined&&e.errorConvention!=='actual-minus-forecast') fail('Повреждён знак ошибки прогноза.');
+  let interval;
+  if(scope==='INTERVAL'){
+    const start=integer(e.interval?.start,1439),end=integer(e.interval?.end,1440);
+    if(start==null||end==null||end<=start) fail('Повреждён интервал оценки прогноза.');
+    interval={start,end};
+  }
+  return {id:recordId(e.id),forecastId:recordId(e.forecastId),factDate:e.factDate,factRevision:integer(e.factRevision,100000),
+    evaluatedAt:timestamp(e.evaluatedAt),fact:integer(e.fact),signedError:signed(e.signedError),
+    absoluteError:number(e.absoluteError),percentageError:number(e.percentageError),covered:e.covered===true,prospective:e.prospective===true,
+    ...(scope?{scope}:{}),...(e.kind?{kind:e.kind}:{}),...(e.errorConvention?{errorConvention:e.errorConvention}:{}),...(interval?{interval}:{})};
+}
 function model(m){
   dayStamp(m.trainingDataCutoff);const q=m.validation??{};const validation={};
-  for(const k of ['n','mae','wape','smape','coverage','baselineMAE'])validation[k]=number(q[k]);validation.bias=q.bias==null?null:signed(q.bias);validation.method=String(q.method??'').slice(0,200);
+  for(const k of ['n','mae','wape','smape','rmse','coverage','baselineMAE'])validation[k]=number(q[k]);
+  if(q.rmse!==undefined)validation.rmse=number(q.rmse);
+  validation.bias=q.bias==null?null:signed(q.bias);validation.method=String(q.method??'').slice(0,200);
   return {...copy(m),id:recordId(m.id),trainedAt:timestamp(m.trainedAt),validation,features:Array.isArray(m.features)?m.features.slice(0,30).map(v=>String(v).slice(0,100)):[]};
 }
 function scenario(s){
@@ -299,6 +317,13 @@ function snapshot(s) {
   if(!Array.isArray(s.reasons)||s.reasons.length>20)fail('Повреждены основания прогноза.');
   const c=number(s.central),l=number(s.lower),u=number(s.upper);
   if(c!=null && (l==null||u==null||l>c||c>u)) fail('Повреждён диапазон прогноза.');
+  if(s.forecastBasis!==undefined&&!['DAY_TOTAL','REMAINING_ONLY'].includes(s.forecastBasis)) fail('Повреждён горизонт выпуска прогноза.');
+  if(s.forecastBasis&&s.kind==='NOWCAST'){
+    const remaining=s.remainingForecast??{},rc=number(remaining.central),rl=number(remaining.lower),ru=number(remaining.upper);
+    const fact=s.forecastBasis==='DAY_TOTAL'?integer(s.factAtIssue):0;
+    if(fact==null||[rc,rl,ru].some(v=>v==null)||rl>rc||rc>ru||rc+fact!==c||rl+fact!==l||ru+fact!==u)
+      fail('Повреждён внутридневной прогноз.');
+  }
   let parts;
   if(s.intervalForecasts!=null) {
     if(!Array.isArray(s.intervalForecasts)||s.intervalForecasts.length>100)fail('Повреждён прогноз рабочих окон.');
@@ -827,13 +852,35 @@ export function inferredPlan(data,date) {
   const workingMin=list.length?workingMinutes(list):rows.length>=3?totals[Math.floor(totals.length/2)]:null;
   return {date,profileVersion:null,zone:template?.zone??rows.at(-1)?.zone??'',timezone:template?.timezone??rows.at(-1)?.timezone??'Europe/Moscow',intervals:list,workingMin,accountedMin:null,slotMin:null,rest:false,assumption:workingMin!=null?'Типовой график из истории — допущение':null,source:template?.source??'historical median'};
 }
+export function forecastCalibrationHistory(data,date,zone='') {
+  const forecasts=new Map(data.snapshots.filter(s=>s.kind==='MORNING'&&!s.partialDayIssue&&s.date<date
+    &&(s.zone??'')===zone&&Number.isFinite(s.uncalibratedCentral)).map(s=>[s.id,s]));
+  const latest=new Map();
+  for(const e of data.evaluations){
+    const s=forecasts.get(e.forecastId);
+    if(!s||!e.prospective||e.scope==='INTERVAL'||e.factDate!==s.date||!Number.isFinite(e.fact)) continue;
+    const evaluatedAt=new Date(e.evaluatedAt);
+    if(!Number.isFinite(evaluatedAt.getTime())||localClock(s.timezone,evaluatedAt).date>=date) continue;
+    const previous=latest.get(s.date);
+    if(!previous||e.factRevision>previous.e.factRevision||
+        (e.factRevision===previous.e.factRevision&&e.evaluatedAt>previous.e.evaluatedAt)) latest.set(s.date,{e,s});
+  }
+  return [...latest].sort(([a],[b])=>a.localeCompare(b)).slice(-90)
+    .map(([date,{e,s}])=>({date,fact:e.fact,cf:s.uncalibratedCentral}));
+}
 export function predict(data,date,plan=planDay(data,date)) {
-  const p=profileFor(data,date);return countForecast(data.days,date,{...plan,zone:plan.zone??p?.zone??'',modelVersion:FORECAST_VERSION});
+  const profile=profileFor(data,date),zone=plan.zone??profile?.zone??'';
+  return countForecast(data.days,date,{...plan,zone,modelVersion:FORECAST_VERSION,calibrationHistory:forecastCalibrationHistory(data,date,zone)});
 }
 export function backtest(data,cutoff){return validateCounts(data.days,cutoff,FORECAST_VERSION,planDay(data,cutoff).zone??profileFor(data,cutoff)?.zone??'');}
-function forecastSnapshotRecord({estimate,id,date,kind,createdAt,signature,profile,fact,plan,clock,asOf,remainingMin}) {
-  return {...estimate,id,date,kind,createdAt,signature,profileVersion:profile?.version??null,timezone:profile?.timezone??plan.timezone??'Europe/Moscow',zone:profile?.zone??plan.zone??'',exposureDefinitionVersion:EXPOSURE_VERSION,
-    plannedIntervals:plan.intervals,atMinute:clock.minute,factAsOfMinute:asOf,remainingMin:kind==='NOWCAST'?remainingMin:null,factAtIssue:kind==='NOWCAST'&&fact?.ordersConfirmed?fact.orders:null,
+function forecastSnapshotRecord({estimate,id,date,kind,createdAt,signature,profile,fact,plan,clock,asOf,remainingMin,factAtIssue,remainingForecast,forecastBasis,expectedThrough,rawRemainingCentral,pace}) {
+  const zone=profile?.zone??plan.zone??'';
+  return {...estimate,id,date,kind,createdAt,signature,profileVersion:profile?.version??null,timezone:profile?.timezone??plan.timezone??'Europe/Moscow',zone,exposureDefinitionVersion:EXPOSURE_VERSION,
+    plannedIntervals:copy(plan.intervals),atMinute:clock.minute,factAsOfMinute:asOf,remainingMin:kind==='NOWCAST'?remainingMin:null,
+    factAtIssue:kind==='NOWCAST'?factAtIssue:null,forecastBasis,
+    ...(remainingForecast?{remainingForecast,expectedThrough,rawRemainingCentral,pace}:{}),
+    inputSummary:{planPrecision:plan.precision??null,plannedWorkingMin:plan.workingMin,sourceHash:estimate.sourceHash,
+      trainingCutoff:estimate.trainingCutoff,knownFactRevision:kind==='NOWCAST'&&factAtIssue!=null?fact?.revision??null:null},
     partialDayIssue:kind==='MORNING'&&(clock.minute>(plan.intervals.filter(i=>i.state==='WORK')[0]?.start??0)||!!(fact?.ordersConfirmed||fact?.workConfirmed||fact?.accountedConfirmed))};
 }
 function forecastModelList(models,{modelId,estimate,profile,plan,createdAt,forecastData,date}) {
@@ -842,12 +889,80 @@ function forecastModelList(models,{modelId,estimate,profile,plan,createdAt,forec
   return [...models.slice(-199),{id:modelId,modelVersion:FORECAST_VERSION,profileVersion:profile?.version??null,zone:profile?.zone??plan.zone??'',trainedAt:createdAt,trainingDataCutoff:estimate.trainingCutoff,
     exposureDefinitionVersion:EXPOSURE_VERSION,features:estimate.features??['working exposure','weekday','recency 35 days'],type:estimate.selectedModel??'weighted-count-baseline',fit:estimate.fit??null,selection:estimate.selection??null,trainingN:estimate.comparableN,validation,sourceHash:estimate.sourceHash}];
 }
+/** Learn the relationship between current pace and the rest of the day from earlier issued nowcasts only. */
+export function nowcastPaceFactor(data,date,zone,minute,done,expected){
+  if(!Number.isFinite(expected)||expected<3||!Number.isFinite(done))return {factor:1,n:0};
+  const snapshots=new Map(data.snapshots.filter(s=>s.kind==='NOWCAST'&&s.date<date&&(s.zone??'')===zone
+    &&Math.abs((s.atMinute??-1440)-minute)<=120&&s.forecastBasis==='DAY_TOTAL'
+    &&s.expectedThrough>=3&&Number.isFinite(s.rawRemainingCentral)&&s.rawRemainingCentral>0).map(s=>[s.id,s]));
+  const byDay=new Map();
+  for(const e of data.evaluations){
+    const s=snapshots.get(e.forecastId);
+    if(!s||!e.prospective||e.scope==='INTERVAL'||e.factDate!==s.date||e.fact<s.factAtIssue
+      ||!Number.isFinite(Date.parse(e.evaluatedAt))||localClock(s.timezone,new Date(e.evaluatedAt)).date>=date)continue;
+    const prev=byDay.get(s.date),near=Math.abs(s.atMinute-minute);
+    if(prev&&(near>prev.near||(near===prev.near&&e.factRevision<=prev.revision)))continue;
+    byDay.set(s.date,{near,revision:e.factRevision,x:(s.factAtIssue-s.expectedThrough)/s.expectedThrough,
+      base:s.rawRemainingCentral,actual:e.fact-s.factAtIssue});
+  }
+  const rows=[...byDay].sort(([a],[b])=>a.localeCompare(b)).slice(-30).map(([,row])=>row);
+  const coefficient=sample=>{
+    let product=0,squared=0;
+    for(const r of sample){const x=r.x*r.base;product+=x*(r.actual-r.base);squared+=x*x;}
+    return squared?Math.max(0,Math.min(1,product/squared)):0;
+  };
+  const cap=delta=>Math.max(-.2,Math.min(.2,delta));
+  let baseline=0,adjusted=0,n=0;
+  for(let i=6;i<rows.length;i++){
+    const r=rows[i],c=coefficient(rows.slice(0,i));
+    baseline+=Math.abs(r.actual-r.base);
+    adjusted+=Math.abs(r.actual-r.base*(1+cap(r.x*c)));
+    n++;
+  }
+  return {factor:n>=6&&adjusted<baseline*.95?1+cap((done-expected)/expected*coefficient(rows)):1,n};
+}
+
 function forecastIssueEstimate(data,clock,kind,plan,fact) {
-  const asOf=kind==='NOWCAST'&&fact?.ordersConfirmed?fact.completed?1440:fact.asOfMinute??clock.minute:clock.minute;
-  const remaining=kind==='NOWCAST'?plan.intervals.filter(i=>i.state==='WORK'&&i.end>asOf).map(i=>({...i,start:Math.max(asOf,i.start)})):plan.intervals;
-  const remainingMin=duration(remaining.filter(i=>i.state==='WORK').map(i=>[i.start,i.end]));
-  const estimate=predict(data,clock.date,kind==='NOWCAST'?{...plan,intervals:remaining,workingMin:plan.intervals.length||fact?.completed?remainingMin:null}:plan);
-  return {asOf,remainingMin,estimate};
+  if(kind!=='NOWCAST')return {asOf:clock.minute,remainingMin:null,estimate:predict(data,clock.date,plan),forecastBasis:'DAY_TOTAL'};
+  // A finished actual is an evaluation input, never a new zero-error forecast.
+  if(fact?.completed&&fact.ordersConfirmed)return null;
+  const asOf=clock.minute;
+  const remaining=plan.intervals.filter(i=>i.state==='WORK'&&i.end>asOf).map(i=>({...i,start:Math.max(asOf,i.start)}));
+  const remainingMin=duration(remaining.map(i=>[i.start,i.end]));
+  // Unknown start/end cannot be converted into a fictional hourly schedule.
+  if(!plan.intervals.length||!remainingMin)return null;
+  const projected=predict(data,clock.date,{...plan,intervals:remaining,workingMin:remainingMin});
+  const knownThrough=fact?.asOfMinute??asOf;
+  const factAtIssue=fact?.ordersConfirmed&&!fact.conflicts.length&&
+    !fact.sourceConflicts.length&&knownThrough<=asOf?fact.orders:null;
+  // Do not add a stale cumulative count to a forecast starting at the current
+  // minute when orders in between could be missing.
+  const dayTotal=factAtIssue!=null&&knownThrough===asOf;
+  const elapsed=dayTotal&&fact.workConfirmed?fact.intervals.filter(i=>i.state==='WORK'&&i.start<asOf)
+    .map(i=>({...i,end:Math.min(i.end,asOf)})):[];
+  const elapsedMin=duration(elapsed.map(i=>[i.start,i.end]));
+  const expectedThrough=elapsedMin?predict(data,clock.date,{...plan,intervals:elapsed,workingMin:elapsedMin}).central:null;
+  const pace=dayTotal?nowcastPaceFactor(data,clock.date,plan.zone??'',asOf,factAtIssue,expectedThrough):{factor:1,n:0};
+  const rawRemainingCentral=projected.central;
+  let cumulative=0;
+  const adjusted=pace.factor===1||projected.central==null?projected:{
+    ...projected,central:Math.round(projected.central*pace.factor),
+    lower:Math.floor(projected.lower*pace.factor),upper:Math.ceil(projected.upper*pace.factor),
+    intervalForecasts:(projected.intervalForecasts??[]).map(w=>{
+      const before=Math.round(cumulative*pace.factor);
+      cumulative+=w.central;
+      const central=Math.round(cumulative*pace.factor)-before;
+      return {...w,central,lower:Math.min(central,Math.floor(w.lower*pace.factor)),
+        upper:Math.max(central,Math.ceil(w.upper*pace.factor))};
+    })
+  };
+  const remainingForecast={central:adjusted.central,lower:adjusted.lower,upper:adjusted.upper};
+  const estimate=dayTotal&&adjusted.central!=null
+    ? {...adjusted,central:adjusted.central+factAtIssue,lower:adjusted.lower+factAtIssue,upper:adjusted.upper+factAtIssue}
+    : adjusted;
+  return {asOf:factAtIssue!=null?knownThrough:asOf,remainingMin,estimate,factAtIssue,remainingForecast,
+    forecastBasis:dayTotal?'DAY_TOTAL':'REMAINING_ONLY',expectedThrough,rawRemainingCentral,pace};
+
 }
 
 export function ensureForecast(data,now=new Date(),kind='MORNING') {
@@ -855,26 +970,64 @@ export function ensureForecast(data,now=new Date(),kind='MORNING') {
   const existing=data.snapshots.filter(s=>s.date===clock.date&&s.kind===kind);
   if(kind==='MORNING'&&existing.length) return data;
   const plan=planDay(data,clock.date),fact=data.days[clock.date];
-  const {asOf,remainingMin,estimate}=forecastIssueEstimate(data,clock,kind,plan,fact);
-  if(estimate.central==null)return data;
-  const signature=fingerprint({estimate,profile:p?.version??null,fact:fact?.revision,asOf:kind==='NOWCAST'?asOf:null});
+  const issue=forecastIssueEstimate(data,clock,kind,plan,fact);
+  if(!issue||issue.estimate.central==null)return data;
+  const {estimate,asOf}=issue;
+  const signature=fingerprint({estimate,profile:p?.version??null,fact:fact?.revision,asOf:kind==='NOWCAST'?asOf:null,
+    forecastBasis:issue.forecastBasis,factAtIssue:issue.factAtIssue,remainingForecast:issue.remainingForecast});
   if(kind==='NOWCAST'&&existing.at(-1)?.signature===signature) return data;
   const createdAt=now.toISOString(),id=`${kind}-${clock.date}-${fingerprint({createdAt,signature})}`;
-  const result=forecastSnapshotRecord({estimate,id,date:clock.date,kind,createdAt,signature,profile:p,fact,plan,clock,asOf,remainingMin});
+  const result=forecastSnapshotRecord({...issue,id,date:clock.date,kind,createdAt,signature,profile:p,fact,plan,clock});
   const modelId=`${FORECAST_VERSION}-${estimate.sourceHash}-${p?.zone??plan.zone??''}`;
   const models=forecastModelList(data.models,{modelId,estimate,profile:p,plan,createdAt,forecastData:data,date:clock.date});
   return {...data,snapshots:[...data.snapshots,result],models};
 }
+
+function evaluatedOrderCount(d,start,end){
+  if(!d.evidenceComplete||!d.workConfirmed||d.precision!=='intervals')return null;
+  const work=d.intervals.filter(i=>i.state==='WORK').map(i=>[
+    Math.max(start,i.start),Math.min(end,i.end)
+  ]).filter(([a,b])=>b>a);
+  if(duration(work)!==end-start)return null;
+  const events=d.orderEvidence.map(row=>row.confirmed&&row.fieldSources?.deliveredMin?.status==='CONFIRMED'?row.deliveredMin:null);
+  return events.some(t=>t==null)?null:events.filter(t=>t>=start&&t<end).length;
+}
 export function evaluateForecasts(data,now=new Date()) {
-  const evaluations=[...data.evaluations];
+  const evaluations=[...data.evaluations],existing=new Set(evaluations.map(e=>e.id)),evaluatedAt=now.toISOString();
   for(const s of data.snapshots) {
     const d=data.days[s.date];
-    if(s.kind!=='MORNING'||s.central==null||!d?.ordersConfirmed||!d.completed||d.conflicts.length||s.date>=localClock(s.timezone,now).date) continue;
-    const id=`eval-${s.id}-${d.revision}`; if(evaluations.some(e=>e.id===id)) continue;
-    evaluations.push({id,forecastId:s.id,factDate:d.date,factRevision:d.revision,evaluatedAt:now.toISOString(),fact:d.orders,signedError:s.central-d.orders,absoluteError:Math.abs(s.central-d.orders),percentageError:d.orders?Math.abs(s.central-d.orders)/d.orders:null,covered:d.orders>=s.lower&&d.orders<=s.upper,prospective:!s.partialDayIssue});
+    if(!['MORNING','NOWCAST'].includes(s.kind)||s.central==null||!d?.ordersConfirmed||d.orders==null||
+       d.conflicts.length||d.sourceConflicts.length) continue;
+    const clock=localClock(s.timezone,now);
+    if(s.date>clock.date)continue;
+    const beforeIssue=!s.partialDayIssue;
+    const endOfActual=d.intervals.reduce((end,w)=>w.state==='WORK'?Math.max(end,w.end):end,0);
+    // An explicit same-day closure may be earlier than planned, but the
+    // checkpoint cannot predate confirmed work or be in the future.
+    const closed=d.completed&&(s.date<clock.date||(d.asOfMinute!=null&&d.asOfMinute>=endOfActual&&d.asOfMinute<=clock.minute));
+    const append=(id,fact,prediction,scope,prospective,interval)=>{
+      if(existing.has(id))return;
+      existing.add(id);
+      const signedError=fact-prediction.central, absoluteError=Math.abs(signedError);
+      evaluations.push({id,forecastId:s.id,factDate:d.date,factRevision:d.revision,evaluatedAt,fact,
+        signedError,absoluteError,percentageError:fact?absoluteError/fact:null,covered:fact>=prediction.lower&&fact<=prediction.upper,
+        prospective,scope,kind:s.kind,errorConvention:'actual-minus-forecast',...(interval?{interval}:{})});
+    };
+    const id=`eval-${s.id}-${d.revision}`;
+    if(closed&&(s.kind==='MORNING'||s.forecastBasis==='DAY_TOTAL'))append(id,d.orders,s,'DAY',beforeIssue);
+    // Leave legacy NOWCAST amounts untouched: only newly issued intervals
+    // have an unambiguous future-window interpretation.
+    if(!s.forecastBasis)continue;
+    const horizon=closed?1440:Math.min(d.asOfMinute??0,s.date===clock.date?clock.minute:1440);
+    for(const part of s.intervalForecasts??[]){
+      if(part.end>horizon||(s.atMinute??1440)>part.start)continue;
+      const actual=evaluatedOrderCount(d,part.start,part.end);
+      if(actual!=null)append(`${id}-${part.start}-${part.end}`,actual,part,'INTERVAL',true,{start:part.start,end:part.end});
+    }
   }
   return {...data,evaluations};
 }
+
 export function forecastDay(data,date,overrides={}) {
   dayStamp(date);const plan=planDay(data,date,overrides);return {...plan,forecast:predict(data,date,plan),status:'SCENARIO'};
 }
@@ -895,7 +1048,7 @@ function forecastReportDayLines(rows) { return rows.map(d=>`| ${d.date} | ${d.or
 function forecastReportSnapshotLines(data) { return data.snapshots.slice(-60).map(s=>`- ${s.id}: ${s.createdAt}; ${s.kind}; ${s.date}; ${s.central??'—'} [${s.lower??'—'}; ${s.upper??'—'}]; n=${s.comparableN}; cutoff=${s.trainingCutoff}; hash=${s.sourceHash}; profile=${s.profileVersion}; model=${s.modelVersion}; поздняя фиксация=${Boolean(s.partialDayIssue)}.`); }
 function forecastReportModelLines(data) { return data.models.slice(-20).map(m=>`- ${m.id}: выбран ${m.type}; обновлён ${m.trainedAt}; cutoff=${m.trainingDataCutoff}; n=${m.trainingN??'—'}; MAE=${m.validation?.mae??'—'}; baseline MAE=${m.validation?.baselineMAE??'—'}; bias=${m.validation?.bias??'—'}; coverage=${m.validation?.coverage??'—'}; проверенных дней=${m.validation?.n??0}; обученный кандидат=${m.fit?.type??'нет достаточных данных'}; подтверждённых дат=${m.fit?.days??0}; окон=${m.fit?.observations??0}.`); }
 function forecastReportHourStatusLines(rows) { return rows.map(d=>`- ${d.date}: работа=${d.fieldSources.workingMin.status}; учёт=${d.fieldSources.appAccountedMin.status}; RAW=${d.orderEvidence.length}/${d.orders??'неизвестно'}; перечень=${d.rawComplete?'полный':'частичный'}; временные поля=${d.evidenceComplete?'полные':'частичные'}.`); }
-function forecastReportEvaluationLines(data) { return data.evaluations.slice(-60).map(e=>`- ${e.id}; факт v${e.factRevision}=${e.fact}; ошибка=${e.signedError}; в диапазоне=${e.covered}; до начала работы=${e.prospective}.`); }
+function forecastReportEvaluationLines(data) { return data.evaluations.slice(-60).map(e=>`- ${e.id}; факт v${e.factRevision}=${e.fact}; ошибка=${e.signedError}; в диапазоне=${e.covered}; без ретроспекции=${e.prospective}.`); }
 export function forecastReport(data) {
   const rows=Object.values(data.days).sort((a,b)=>a.date.localeCompare(b.date));
   return ['','## Локальный прогноз',`Модель: ${FORECAST_VERSION}; экспозиция: ${EXPOSURE_VERSION}.`,`Профилей: ${data.profiles.length}; дней: ${rows.length}; выпусков: ${data.snapshots.length}; оценок: ${data.evaluations.length}; архивных выпусков: ${data.archive?.forecasts?.length??0}.`,

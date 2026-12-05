@@ -24,3 +24,7 @@
 - No real Yandex Pro files or signed-in test device were available in the active environment. The original signer is accessible via the signing runbook; the previously delivered 1.7.38 is the comparison baseline, not a confirmed installation on the owner’s phone. See [live capture milestones](../MILESTONES.md) for the open device and signing gates.
 
 - In 1.7.39 the floating timer opens compact pause/stop controls, not an expandable results panel. Manual stop opens in-app review; system stop keeps recoverable results without opening a window.
+
+## Current offline forecast work
+- The active capture branch shares one local count engine and append-only journal across the forecast UI and Android storage. See [audit, model contract, and real-history evidence](OFFLINE_ADAPTIVE_FORECAST.md) instead of applying older forecast reports as current behavior.
+- Real accuracy and production-signed upgrade acceptance remain open. No missing working hours were imputed as verified facts.

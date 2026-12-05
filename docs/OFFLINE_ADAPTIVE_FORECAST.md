@@ -1,0 +1,36 @@
+# Offline adaptive order forecasting — implementation and evidence
+
+## Audit and production ownership
+
+- The simple Forecast screen runs `predict` in the bundled JavaScript count module. The WebView ships these assets locally; it does not fetch models. The same source generates the local Worker bundle. The existing weather feature is independent; weather, payments, tips, tax, bonuses and commission are not model inputs.
+- Before this change Android WorkManager also issued independent `native-count-1` morning forecasts. The WebView imported those into the same history, sometimes alongside its own morning forecast. WorkManager now mirrors the existing journal only. Old native forecasts are retained as history. **No new forecast is claimed to run in the background when the application is closed.** Publication happens in the local app; late reconstruction does not become an on-time morning forecast.
+- Captured or imported accepted/completed order events reach the same forecast facts and are deduplicated by ID. They do not prove periods of online work. Confirmed work exposure is separate from slot duration, offline windows and account-paid time. Completing a delivery outside confirmed windows does not extend exposure; the day count can still be known, while inconsistent hourly evidence is excluded for training rather than moved into another hour.
+- SQLite appends the JS issue/evaluation payload to the existing immutable tables. Existing preference/primary database modes and IDs remain. The full JSON state and existing historical archives remain readable. Restoration is by stable IDs; facts revised after an issue never change that issue's center or range.
+
+## Model rules
+
+- `CF_BASELINE_DOW_HOUR` explicitly implements 20/30/50 weights for the last three comparable observations. The denominator is weighted observed work, not an arithmetic mean of daily rates. It uses weekday-plus-hour, weekday-plus-window, pooled hour, then confirmed aggregate exposure.
+- Day total predicts completed orders, not payments. Acceptance and completion counts, time on orders, wait durations, multiorder overlap and weekly productivity are separate diagnostics where the respective evidence exists. They are not promoted to model features without evidence. Two parallel orders count twice; their occupied intervals are unioned and clipped to confirmed working windows.
+- Candidate engine: original recency/exposure baseline, CF, comparable-day mean, hourly profile, EWMA, Poisson, negative binomial and capped residual correction. Replacement requires at least six matched held-out predictions and more than 5% improvement. A model without the required evidence is not rated as zero error and is not promoted. Residual calibration starts only after six earlier eligible errors, adds shrinkage, and caps the adjustment. Actual prospective morning evaluations take precedence over a re-created error for the same day. Bulk-imported or later corrected historical revisions do not participate in candidate promotion until the training information is verified as available before the fold.
+- Morning and later snapshots are immutable. Nowcast total is confirmed completions plus the remaining estimate when that checkpoint is known. Remaining and total stay separate. A pace adjustment requires confirmed elapsed work and previously issued comparable nowcasts with at least six matched improving held-out evaluations. No adjustment is applied from the first orders or where no validated relationship exists. Day and eligible known work-window evaluations store fact revisions with signed error **actual minus forecast**; previous rows keep their historical convention. The journal export includes full versions and separates prospective, older and retrospective evidence.
+- The nominal predictive interval remains 90%; empirical coverage is reported only where evaluation evidence exists. A fitted distribution or a nominal interval is not a guarantee of actual coverage.
+
+## Real-history verification
+
+Benchmark ran privately on an original device backup and the newer non-overlapping recorded November/December import, covering **68 dated records, 66 confirmed daily counts**, Aug 21–Dec 2. Later recording data included 149 paired times over 150 orders but did not confirm work windows; it was not treated as 9-hour days. Two October rows marked confirmed in the backup were disqualified because the canonical record derived counts from a reward ratio and did not verify working hours. One further old row has conflict in its paired time evidence.
+
+| Comparison | Folds | Previous app baseline MAE | CF MAE | Result |
+|---|---:|---:|---:|---|
+| Strict, unchanged evidence after source adjudication | 0 | — | — | Insufficient confirmed exposure |
+| Separate reviewed historical window/count tier | 2 | 3.00 | 2.00 | Not enough folds to promote or claim real precision |
+
+The supplementary tier uses only separately corroborated windows and counts, keeps two dates count-only, and trains before each held-out day. It uses actual, retrospectively known windows rather than pretending to reconstruct pre-shift plan availability. Poisson, NB and the adaptive candidate could not be evaluated on this tier. No private source, paths or adjudication rows go into APKs or Git.
+
+Four recovered original same-morning forecasts were 28→33, 34→29, 37→33 and 33→28 (forecast→fact). Errors were +5, −5, −4 and −5, MAE 4.75; separate from the archived 23-day audit (3.57 vs 3.52) whose hours had mixed evidence, and separate from the new comparison. The target of 2–3 orders is **not established**.
+
+Reproduction: `node qa/offline_forecast_backtest.mjs PRIVATE_BACKUP.json PRIVATE_SOURCE_REVIEW.json PRIVATE_NONOVERLAPPING_IMPORT.json`. The source review is required to exclude money-derived historical counts; no such excluded money values are passed to the model. Compare candidates only where the exact same pre-date history, horizon, work windows and actual count are available.
+
+## Release gates
+
+- Evidence levels are separate: unit arithmetic, mobile Chromium workflow, Android SQLite/WebView, production-signer Android upgrade, and real-data accuracy. Browser and QA-signed Android tests are not proof that the owner's existing installation safely updates or that the actual MAE target has been met.
+- A recoverable source record strict enough for validation and an authorized Android environment are still necessary before declaring full acceptance.

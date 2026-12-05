@@ -159,6 +159,18 @@ public final class CourierDatabase extends SQLiteOpenHelper {
      * copy, original IDs, nulls, separate slots, and exact kopeck amounts.
      * Never manufactures order rows or unobserved work intervals.
      */
+    public synchronized void mirrorForecastJournal(String raw) throws Exception {
+        if(raw==null||raw.isEmpty())return;
+        JSONObject forecast=new JSONObject(raw).optJSONObject("forecast");
+        if(forecast==null)return;
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try {
+            WebForecastJournal.append(db,forecast);
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+
     public synchronized boolean mirrorLegacy(String raw) throws Exception {
         if(raw==null||raw.isEmpty()) return false;
         JSONObject state=new JSONObject(raw);
@@ -220,6 +232,7 @@ public final class CourierDatabase extends SQLiteOpenHelper {
                     db.insertOrThrow("financial_ledger",null,financial);
                 }
             }
+            WebForecastJournal.append(db,state.optJSONObject("forecast"));
             ContentValues snapshot=new ContentValues();
             snapshot.put("id",1);snapshot.put("state_json",raw);
             snapshot.put("sha256",fingerprint);snapshot.put("schema_version",schema);

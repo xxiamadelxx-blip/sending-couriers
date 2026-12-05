@@ -261,18 +261,24 @@ window.receivePendingVideoResults = raw => {
     }
   } catch(error) { notify(`Не удалось восстановить результат импорта видео: ${error.message}`); }
 };
+function mergeNativeForecastJournal(forecast,incoming) {
+  function addMissing(existing,payload) {
+    if(!Array.isArray(payload))return existing;
+    const ids=new Set(existing.map(row=>row.id)), added=[];
+    for(const row of payload)if(row&&typeof row.id==='string'&&!ids.has(row.id)) { ids.add(row.id); added.push(row); }
+    return added.length?[...existing,...added]:existing;
+  }
+  const snapshots=addMissing(forecast.snapshots,incoming?.snapshots);
+  const models=addMissing(forecast.models,incoming?.models);
+  const evaluations=addMissing(forecast.evaluations,incoming?.evaluations);
+  return snapshots===forecast.snapshots&&models===forecast.models&&evaluations===forecast.evaluations
+    ?forecast:{...forecast,snapshots,models,evaluations};
+}
 window.receiveNativeForecasts = raw => {
   try {
     if(!state)return;
-    const incoming=JSON.parse(typeof raw==='string'?raw:JSON.stringify(raw));
-    const snapshots=Array.isArray(incoming?.snapshots)?incoming.snapshots:[];
-    const models=Array.isArray(incoming?.models)?incoming.models:[];
-    const snapshotIds=new Set(state.forecast.snapshots.map(s=>s.id));
-    const modelIds=new Set(state.forecast.models.map(m=>m.id));
-    const addedSnapshots=snapshots.filter(s=>s&&typeof s.id==='string'&&!snapshotIds.has(s.id));
-    const addedModels=models.filter(m=>m&&typeof m.id==='string'&&!modelIds.has(m.id));
-    if(!addedSnapshots.length&&!addedModels.length)return;
-    const forecast={...state.forecast,snapshots:[...state.forecast.snapshots,...addedSnapshots],models:[...state.forecast.models,...addedModels]};
+    const forecast=mergeNativeForecastJournal(state.forecast,JSON.parse(typeof raw==='string'?raw:JSON.stringify(raw)));
+    if(forecast===state.forecast)return;
     persist({...state,forecast},true);
     if(view==='forecast')forecastScreen?.refresh?.();
     else if(view==='summary')summary();
@@ -1185,6 +1191,11 @@ window.appBack = () => {
 try {
   const raw = Native ? Native.readState() : localStorage.getItem('courier-finance-v1');
   state = raw ? normalizeState(JSON.parse(raw)) : emptyState();
+  // Restore issued IDs before ensureForecast can consider writing a new issue.
+  try {
+    const ledger=Native?.pendingNativeForecasts?.();
+    if(ledger)state={...state,forecast:mergeNativeForecastJournal(state.forecast,JSON.parse(ledger))};
+  } catch(error) { console.warn('Forecast journal startup recovery failed:',error?.message??String(error)); }
   applyAppearance();
   summary();
   if (Object.keys(state.forecast.days).length || state.forecast.profiles.length) {

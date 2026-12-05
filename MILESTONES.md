@@ -29,3 +29,8 @@ Screens with only a continuation and no repeated order identity cannot be safely
 ### Live capture reliability batch (unreleased)
 - Separate captured-frame ingestion and OCR with a three-frame waiting queue, acknowledge only verified writes, and drain before final review. Added a strictly row-anchored live amount and a last sparse retry for plausible light cards with incomplete detail. The video importer is unchanged.
 - See [release scenarios and evidence](docs/LIVE_CAPTURE_ACCEPTANCE.md). Native live capture and in-place update are still open; do not treat a sample replay or unsigned build as acceptance.
+
+## Offline order forecast checkpoint
+- Restored the weighted CF candidate in the production forecast engine and added matched historical comparisons, guarded calibration and append-only issues/evaluations.
+- Private archive processed: 68 dated records; strict evaluation has no eligible folds. The separately corroborated tier has two retrospective folds (CF MAE 2, prior baseline 3), not sufficient for activation or an accuracy claim. See [forecast evidence and limitations](docs/OFFLINE_ADAPTIVE_FORECAST.md).
+- Android QA work is isolated from release signing. Real signed-update and physical WebView acceptance are open.

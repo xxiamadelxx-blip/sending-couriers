@@ -479,6 +479,14 @@ public final class M4DeviceProbeActivity extends Activity {
             JSONObject forecast=new JSONObject().put("version",1).put("location",new JSONObject().put("timezone",zone))
                 .put("typicalPlan",new JSONObject().put("timezone",zone).put("intervals",intervals).put("precision","intervals"))
                 .put("days",days);
+            // Simulate process death after the canonical JS writer committed
+            // an issued record but before its SQLite mirror finished.
+            JSONObject issued=new JSONObject().put("id","qa-web-MORNING-"+target)
+                .put("date",target.toString()).put("createdAt",target.atTime(6,0).atZone(ZoneId.of(zone)).toInstant().toString())
+                .put("kind","MORNING").put("modelVersion","local-hourly-4")
+                .put("trainingCutoff",target.minusDays(1).toString())
+                .put("central",20).put("lower",15).put("upper",25);
+            forecast.put("snapshots",new JSONArray().put(issued));
             JSONObject state=new JSONObject().put("schemaVersion",6).put("entries",new JSONArray()).put("forecast",forecast);
             if(!getSharedPreferences("courier_finance",MODE_PRIVATE).edit().putString("state",state.toString())
                     .putBoolean("m2_sqlite_primary",false).commit())
@@ -497,7 +505,7 @@ public final class M4DeviceProbeActivity extends Activity {
             if(!getSharedPreferences("m6-forecast-qa",MODE_PRIVATE).edit()
                     .putString("target",target.toString()).putString("workId",id.toString()).commit())
                 throw new AssertionError("queued forecast marker was not committed");
-            show("M6 ENQUEUED\nDelayed offline forecast queued before process kill.");
+            show("M6 ENQUEUED\nAlready-issued forecast recovery queued before process kill.");
         } catch(Throwable error) {
             show("M6 WORKER FAIL\n"+error.getClass().getSimpleName()+": "+String.valueOf(error.getMessage()));
         }
@@ -525,15 +533,19 @@ public final class M4DeviceProbeActivity extends Activity {
             SQLiteDatabase db=store.getReadableDatabase();
             String createdAt;
             try(Cursor cursor=db.rawQuery("SELECT COUNT(*),MIN(training_cutoff),MIN(center_orders),MIN(created_at) FROM forecast_snapshots WHERE id=?",
-                    new String[]{"native-MORNING-"+target})) {
+                    new String[]{"qa-web-MORNING-"+target})) {
                 if(!cursor.moveToFirst()||cursor.getInt(0)!=1||cursor.isNull(1)
                         ||cursor.getString(1).compareTo(target)>=0||cursor.isNull(2)||cursor.isNull(3))
                     throw new AssertionError("published forecast did not survive scheduled process recovery");
                 createdAt=cursor.getString(3);
             }
+            try(Cursor c=db.rawQuery("SELECT COUNT(*) FROM forecast_snapshots WHERE id=?",
+                    new String[]{"native-MORNING-"+target})) {
+                if(!c.moveToFirst()||c.getInt(0)!=0)throw new AssertionError("background worker issued a second forecast");
+            }
             if(!marker.edit().putString("nativeCreatedAt",createdAt).commit())
                 throw new AssertionError("native forecast creation marker was not committed");
-            show("M6 RESTART PASS\nQueued forecast ran after process death and survived app restoration.");
+            show("M6 RESTART PASS\nQueued SQLite mirror restored the already issued forecast after process death.");
         } catch(Throwable error) {
             show("M6 RESTART FAIL\n"+error.getClass().getSimpleName()+": "+String.valueOf(error.getMessage()));
         } finally { if(store!=null)store.close(); }
@@ -608,12 +620,12 @@ public final class M4DeviceProbeActivity extends Activity {
             store=new CourierDatabase(this);
             try(Cursor cursor=store.getReadableDatabase().rawQuery(
                     "SELECT COUNT(*),MIN(created_at) FROM forecast_snapshots WHERE id=?",
-                    new String[]{"native-MORNING-"+target})) {
+                    new String[]{"qa-web-MORNING-"+target})) {
                 if(!cursor.moveToFirst()||cursor.getInt(0)!=1||cursor.isNull(1)
                         ||!expectedCreatedAt.equals(cursor.getString(1)))
                     throw new AssertionError("reboot retry changed or duplicated the immutable morning snapshot");
             }
-            show("M6 REBOOT PASS\nOffline WorkManager job survived reboot; morning snapshot stayed immutable.");
+            show("M6 REBOOT PASS\nOffline WorkManager recovery survived reboot; morning snapshot stayed immutable.");
         } catch(Throwable error) {
             show("M6 REBOOT FAIL\n"+error.getClass().getSimpleName()+": "+String.valueOf(error.getMessage()));
         } finally { if(store!=null)store.close(); }

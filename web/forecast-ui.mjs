@@ -1,9 +1,10 @@
-import {emptyForecast,profileFor,planDay,parseWindows,windowsText,saveTimeline,workingMinutes,currentProfile,forecastClock,addDays,minuteLabel,predict,backtest,ensureForecast,evaluateForecasts,weekPlan,saveScenario,parseMinute,saveForecastHours,videoImportReceipt} from './forecast.mjs';
+import {emptyForecast,profileFor,planDay,parseWindows,windowsText,saveTimeline,workingMinutes,currentProfile,forecastClock,addDays,minuteLabel,predict,backtest,ensureForecast,evaluateForecasts,weekPlan,saveScenario,parseMinute,saveForecastHours,videoImportReceipt,weekday} from './forecast.mjs';
 import {parseForecastFile,applyHistory,importSummary} from './forecast-import.mjs';
 import {forecastFinances,calculateScenario,calculate,ruNumber,plural,goalText,money,hoursText,formatDate,periodLabel,periodFor,paymentTermsFor} from './core.mjs';
 import {durationField,bindDurations,syncDuration} from './duration-control.mjs';
 import {icon} from './icons.mjs';
 import {intervalField,bindIntervals,intervalValue,setIntervals} from './interval-control.mjs';
+import {forecastErrorSummary,forecastQualityExport,savedForecastQuality} from './forecast-quality.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const short=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 const num=n=>n==null?'—':ruNumber(n);
@@ -11,7 +12,7 @@ const hours=m=>m==null?'—':`${num(m/60)} ч`;
 const orderText=n=>n==null?'—':`${num(n)} ${plural(n,['заказ','заказа','заказов'])}`;
 const range=p=>p?.central==null?'Нет оценки':`${orderText(p.central)} · ${num(p.lower)}–${num(p.upper)} ${plural(p.upper,['заказ','заказа','заказов'])}`;
 const confidence=p=>({rest:'Отдых',insufficient:'Недостаточно истории',low:'Низкая уверенность',limited:'Ограниченная уверенность',moderate:'Личная история'}[p?.confidence]??'Нет оценки');
-export const forecastModelLabel=p=>p?.central==null?'':p.selectedModel==='weighted-count-baseline'?(p.timeKind?'Почасовые события учтены · выбран базовый расчёт':'Оценка по дневным итогам · почасовая модель не обучена'):['poisson-offset','negative-binomial','poisson-offset-daily','negative-binomial-daily'].includes(p.selectedModel)?'Почасовая модель по подтверждённым рабочим окнам':'';
+export const forecastModelLabel=p=>p?.central==null?'':p.selectedModel==='CF_BASELINE_DOW_HOUR'?'День недели и рабочие часы · CF':p.selectedModel==='adaptive-cf'?'CF с поправкой по накопленным ошибкам':p.selectedModel==='hourly-confirmed-exposure'?'Почасовая модель по подтверждённым окнам':p.selectedModel==='comparable-days-average'?'Среднее сопоставимых дней':p.selectedModel==='exponential-exposure'?'Сопоставимые дни с весом свежести':p.selectedModel==='weighted-count-baseline'?(p.timeKind?'Почасовые события учтены · выбран базовый расчёт':'Оценка по дневным итогам · почасовая модель не обучена'):['poisson-offset','negative-binomial','poisson-offset-daily','negative-binomial-daily'].includes(p.selectedModel)?'Почасовая модель по подтверждённым рабочим окнам':'';
 const errorHTML='<p class="error" id="forecastError" role="alert" hidden></p>';
 const textField=(id,label,value='',type='text',extra='')=>`<div class="field"><label for="${id}">${label}</label><input id="${id}" type="${type}" aria-label="${esc(label)}" value="${esc(value)}" ${extra}></div>`;
 const metric=(name,value)=>`<div><span>${name}</span><strong>${esc(value)}</strong></div>`;
@@ -34,7 +35,7 @@ function renderForecastShell(ctx,title,body,active,heading,nav,leave) {
  const {root}=ctx;
   root.className='forecast-page';
   root.innerHTML=`${heading(title)}${['today','week','accuracy','data'].includes(active)?`<nav class="forecast-tabs" aria-label="Прогноз"><button type="button" data-tab="today" ${active==='today'?'aria-current="page"':''}>Сегодня</button><button type="button" data-tab="week" ${active==='week'?'aria-current="page"':''}>Неделя</button></nav>`:''}${body}${['today','week','accuracy','data'].includes(active)?'<div class="forecast-tools"><button type="button" data-tab="accuracy">Точность</button><button type="button" data-tab="data">История и импорт</button></div>':''}`;
-  ctx.$('#goBack').onclick=()=>['profile','day','import'].includes(ctx.screen)?ctx.render('today'):leave();
+  ctx.$('#goBack').onclick=()=>['profile','day','import','todayPlan','accuracy'].includes(ctx.screen)?ctx.render('today'):leave();
   root.querySelectorAll('[data-tab]').forEach(button=>button.onclick=()=>ctx.render(button.dataset.tab));
   bindDurations(root);bindIntervals(root);nav();window.scrollTo(0,0);
 }
@@ -146,7 +147,7 @@ function simpleView(ctx) {
       :`<div class="period-norm-stat"><span>${missingNorm===0?'Норма достигнута':'Заказов до нормы'}</span><strong>${orderText(missingNorm)}</strong></div><p class="period-norm-copy">${orderText(periodProgress.orders)} за ${hoursText(periodProgress.hours)} · цель ${goalText(periodProgress.terms.basePace)} заказа/ч.</p>`;
     let plan;try{plan=planDay(f,date);}catch(error){if(!/Ночная работа пересекает следующий день/.test(error.message))throw error;plan={};}
     const slot=own?.slotMin??f.weekConfig?.slotMin??plan.slotMin??plan.accountedMin??840;
-    const work=own?.workingMin??f.weekConfig?.workingMin??plan.workingMin??480;
+    const work=plan.intervals?.some(i=>i.state==='WORK')?plan.workingMin:own?.workingMin??f.weekConfig?.workingMin??plan.workingMin??480;
     shell('Прогноз',simpleMarkup({f,date,slot,work,periodProgress,daysInHistory,periodNorm,receipt}),'simple');
     bindSimplePlanControls(ctx,date);
     bindSimpleImportActions(ctx);
@@ -155,12 +156,21 @@ function simpleView(ctx) {
 
 function simpleMarkup({f,date,slot,work,periodProgress,daysInHistory,periodNorm,receipt}) {
  return `<p class="forecast-intro">Оценка по вашей истории смен · ${esc(formatDate(date,true))}</p>
-      <section class="detail-card forecast-simple-plan" aria-labelledby="forecastPlanTitle"><div class="forecast-section-heading"><h2 id="forecastPlanTitle">Настройки</h2><span>План смены</span></div>${durationField('todayWorkHours','Активные часы',work,'',30)}${durationField('todaySlotHours','Полный слот',slot,'',30)}<p class="forecast-work-note">Активное время — работа. Полный слот включает простой.</p><p class="error" id="forecastError" role="alert" hidden></p><p class="forecast-saved" id="forecastSaved" role="status" hidden>Время сохранено для следующих дней</p></section>
+      <section class="detail-card forecast-simple-plan" aria-labelledby="forecastPlanTitle"><div class="forecast-section-heading"><h2 id="forecastPlanTitle">Настройки</h2><span>План смены</span></div>${durationField('todayWorkHours','Активные часы',work,'',30)}${durationField('todaySlotHours','Полный слот',slot,'',30)}<p class="forecast-work-note">Активное время — работа. Полный слот включает простой. Ожидание на линии входит в активное время, офлайн — нет.</p><p class="error" id="forecastError" role="alert" hidden></p><p class="forecast-saved" id="forecastSaved" role="status" hidden>План сохранён</p></section>
       <section class="forecast-simple-hero" aria-live="polite"><p class="forecast-section-label">Результат</p><h2>Прогноз заказов</h2><p class="forecast-result-basis">По активным часам</p><div class="forecast-number is-unknown" id="simpleCount" aria-label="Прогноз заказов неизвестен" hidden>—</div><div class="forecast-band forecast-insufficient" id="simpleRange" role="status"></div></section>
       ${simpleVideoReceiptMarkup(f,receipt)}
       <section class="forecast-facts" aria-label="Факты периода"><p class="forecast-section-label">Факты</p><div class="forecast-facts-card"><div><span>Темп активного времени</span><strong>${periodProgress.pace==null?'Нет данных':`${num(periodProgress.pace)} заказа/ч`}</strong></div><div><span>Дней с записями</span><strong>${daysInHistory}</strong></div></div></section>
       <section class="detail-card period-norm-card" aria-labelledby="periodNormTitle"><div><p class="forecast-eyebrow">${esc(periodLabel(periodFor(date)))}</p><h2 id="periodNormTitle">До нормы за период</h2></div>${periodNorm}</section>
-      <div class="forecast-import-actions"><button class="button outline forecast-import-button" id="importForecast" type="button">Импортировать отчёт</button><button class="button outline forecast-import-button" id="importForecastVideo" type="button">Импортировать видео</button></div><input id="forecastFile" type="file" accept=".xlsx,.json" hidden>`;
+      <div class="forecast-import-actions"><button class="button outline forecast-import-button" id="importForecast" type="button">Импортировать отчёт</button><button class="button outline forecast-import-button" id="importForecastVideo" type="button">Импортировать видео</button></div><input id="forecastFile" type="file" accept=".xlsx,.json" hidden><div class="forecast-tools"><button type="button" data-tab="todayPlan">Рабочие окна</button><button type="button" data-tab="accuracy">Точность прогноза</button></div>`;
+}
+
+export function simpleForecastPlan(data,date,pair) {
+ const supplied=data.plans?.[date]??data.weekConfig??profileFor(data,date)?.week[weekday(date)];
+ // Reuse the configured windows (rather than the merged overnight view) only
+ // if the displayed working duration still matches the effective plan.
+ if(supplied?.intervals?.some(i=>i.state==='WORK')&&planDay(data,date).workingMin===pair.workingMin)
+  return {...pair,intervals:supplied.intervals,precision:'intervals'};
+ return {...pair,intervals:[],precision:'total',mode:'simple'};
 }
 
 function bindSimplePlanControls(ctx,date) {
@@ -169,10 +179,12 @@ function bindSimplePlanControls(ctx,date) {
     const slotCaption=$('label[for="todaySlotHours"]');
     if(slotCaption)slotCaption.textContent='Полный слот';
     let saveTimer,dirty=false;
-    const read=()=>{const pair=readPair('todayWorkHours','todaySlotHours');if(pair.slotMin==null||pair.workingMin==null)throw new Error('Укажите длительность слота и рабочее время.');return {...pair,intervals:[],precision:'total',mode:'simple'};};
+    const read=()=>{const pair=readPair('todayWorkHours','todaySlotHours');if(pair.slotMin==null||pair.workingMin==null)throw new Error('Укажите длительность слота и рабочее время.');return simpleForecastPlan(data(),date,pair);};
     const preview=()=>refreshSimpleForecastPreview(ctx,date,read);
     const save=pair=>{
-      const next=saveForecastHours(data(),date,pair.slotMin,pair.workingMin);
+      const current=data();
+      const next=pair.precision==='intervals'?{...current,plans:{...current.plans,[date]:pair}}
+       :saveForecastHours(data(),date,pair.slotMin,pair.workingMin);
       if(JSON.stringify(next.weekConfig)===JSON.stringify(data().weekConfig)&&JSON.stringify(next.plans[date])===JSON.stringify(data().plans[date]))return;
       write(next,{nowcast:false});
       const status=$('#forecastSaved');if(status){status.hidden=false;setTimeout(()=>{status.hidden=true;},2200);}
@@ -195,10 +207,11 @@ function bindSimpleImportActions(ctx) {
     $('#forecastFile').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>8000000)throw new Error('Файл больше 8 МБ.');if(file.name.toLowerCase().endsWith('.xlsx'))throw new Error('Откройте XLSX в Android-приложении.');ctx.receiveImport(await file.text(),file.name);}catch(error){showError(error);}};}
 
 function todayMarkup({f,clock,p,morning,nowcast,estimate,slot,plan,closed}) {
+  const remaining=nowcast?.remainingForecast??nowcast;
   return `<section class="forecast-hero"><div class="forecast-eyebrow">${esc(formatDate(clock.date,true))}</div><h2>${morning?'Исходный прогноз дня':'За рабочий день'}</h2><div class="forecast-number">${orderText(estimate.central)}</div><div class="forecast-band">${estimate.central==null?esc(confidence(estimate)):`Диапазон ${estimate.lower}–${estimate.upper} · ${esc(confidence(estimate))}`}</div><p class="forecast-model-label" id="todayModelStatus" role="status">${esc(forecastModelLabel(estimate))}</p>${morning?`<p class="hint">Зафиксирован ${esc(new Date(morning.createdAt).toLocaleTimeString('ru-RU',{timeZone:morning.timezone,hour:'2-digit',minute:'2-digit'}))}${morning.partialDayIssue?' · после начала рабочего окна':''}</p>`:''}</section>
       <form id="todayPlan" class="detail-card"><h2>План на сегодня</h2>${durationField('todaySlotHours','Номинальный слот',slot,closed?'disabled':'',30)}${intervalField('todayWorkHours',f.plans[clock.date]?.intervals??plan.intervals,plan.workingMin,closed)}<div id="todayPlanResult"></div><p class="hint">Риск темпа — если весь слот учитывается Яндексом.</p>${errorHTML}<button class="button outline" id="saveTodayPlan" type="submit" ${closed?'disabled':''}>Сохранить план</button></form>
       ${estimate.intervalForecasts?.length?`<section class="detail-card"><h2>По рабочим окнам</h2><table class="forecast-table"><thead><tr><th>Время</th><th>Заказы</th><th>Диапазон</th></tr></thead><tbody>${estimate.intervalForecasts.map(w=>`<tr><td>${esc(minuteLabel(w.start))}–${esc(minuteLabel(w.end))}</td><td>${esc(w.central)}</td><td>${esc(w.lower)}–${esc(w.upper)}</td></tr>`).join('')}</tbody></table></section>`:''}
-      ${nowcast?.central!=null?`<section class="detail-card" id="remainingForecast"><h2>Прогноз до конца смены</h2><p class="forecast-subnumber">Ещё ${orderText(nowcast.central)}</p><p class="hint">Диапазон ${nowcast.lower}–${nowcast.upper} · осталось ${hours(nowcast.remainingMin)} работы</p></section>`:''}
+      ${remaining?.central!=null?`<section class="detail-card" id="remainingForecast"><h2>Прогноз до конца смены</h2><p class="forecast-subnumber">Ещё ${orderText(remaining.central)}</p><p class="hint">Диапазон ${remaining.lower}–${remaining.upper} · осталось ${hours(nowcast.remainingMin)} работы${nowcast.forecastBasis==='DAY_TOTAL'?` · всего за день: ${orderText(nowcast.central)}`:''}</p></section>`:''}
       <details class="calculation"><summary>На чём основан прогноз</summary><p>${esc(estimate.reasons?.join('. ')??'')}</p><p>Похожих наблюдений: ${estimate.comparableN??0}. Простая база: ${num(estimate.baseline)}. Модель ${esc(estimate.modelVersion??'—')}.</p><p>История до ${esc(estimate.trainingCutoff??'—')}; профиль v${morning?.profileVersion??p?.version??'—'}. Паузы и неизвестное время не становятся нулевым спросом.</p></details>`;
 }
 function bindTodayPlan(ctx,clock,closed) {
@@ -342,14 +355,35 @@ function weekView(ctx) {
   }
 
 function accuracyMetricsMarkup(q) {
- return `<div class="forecast-metrics">${metric('Проверенных дней',q.n)}${metric('Средняя ошибка, заказов',num(q.mae))}${metric('Смещение',num(q.bias))}${metric('Ошибка простой базы',num(q.baselineMAE))}${metric('WAPE',q.wape==null?'—':num(q.wape*100)+'%')}${metric('Попадание в диапазон',q.coverage==null?'—':num(q.coverage*100)+'%')}</div>`;
+ const stats=forecastErrorSummary(q.results??[]);
+ return `<div class="forecast-metrics">${metric('Проверенных дней',q.n)}${metric('Средняя ошибка, заказов',num(stats.mae))}${metric('Смещение (факт − прогноз)',num(stats.bias))}${metric('RMSE',num(stats.rmse))}${metric('Ошибка простой базы',num(q.baselineMAE))}${metric('WAPE',shareText(stats.wape))}${metric('Попадание в диапазон',shareText(stats.coverage))}</div>`;
 }
-function accuracyEvaluationsMarkup(f) {
- const prospective=f.evaluations.filter(e=>e.prospective);
- const rows=f.evaluations.length
-  ?f.evaluations.slice(-12).reverse().map(e=>`<div class="forecast-audit-row"><strong>${esc(formatDate(e.factDate))} · факт v${e.factRevision}</strong><span>Факт ${e.fact}, ошибка ${num(e.signedError)} · ${e.covered?'в диапазоне':'вне диапазона'}${e.prospective?'':' · поздняя фиксация'}</span></div>`).join('')
-  :'<p class="hint">Оценка появится после подтверждения итога прошедшего дня.</p>';
- return `<p>${f.snapshots.filter(s=>s.kind==='MORNING').length} исходных прогнозов · ${prospective.length} оценок до начала работы</p>${rows}`;
+const shareText=value=>value==null?'—':num(value*100)+'%';
+function biasText(bias) {
+ if(bias==null)return '—';
+ if(Math.abs(bias)<.05)return 'Без заметного смещения';
+ return `${bias>0?'Занижает':'Завышает'} на ${num(Math.abs(bias))}`;
+}
+function accuracyEvaluationsMarkup(quality) {
+ const {morning,nowcast,recent7,recent30,previous7}=quality;
+ const rows=quality.rows.slice(0,12).map(e=>{
+  const kind=e.kind==='MORNING'?'Исходный':'Внутридневной';
+  const band=e.lower==null||e.upper==null?'':` [${num(e.lower)}–${num(e.upper)}]`;
+  const result=!e.wholeDay?' · старый формат: только остаток'
+   :e.fact==null?' · факт ещё не оценён'
+   :` · факт ${num(e.fact)} (v${num(e.factRevision)}) · ошибка ${num(e.error)}`;
+  return `<div class="forecast-audit-row"><strong>${esc(formatDate(e.date))} · ${kind}</strong><span>Прогноз ${num(e.predicted)}${band}${result}${e.late?' · записан поздно':''}</span></div>`;
+ }).join('')||'<p class="hint">Оценка появится после подтверждения фактического итога.</p>';
+ return `<p class="hint">Метрики исходных прогнозов используют последнюю подтверждённую ревизию факта. Поздние выпуски исключены.</p>
+   <div class="forecast-metrics">${metric('Оценено выпусков',quality.evaluatedForecasts)}
+   ${metric('Исходные: MAE',num(morning.mae))}${metric('Исходные: смещение',biasText(morning.bias))}
+   ${metric('Внутридневные: MAE',num(nowcast.mae))}${metric('Внутридневные: оценено',nowcast.n)}
+   ${metric('Окна с началом до 12:00: MAE',num(quality.morningWindows.mae))}
+   ${metric('Окна с началом с 12:00: MAE',num(quality.laterWindows.mae))}
+   ${metric('MAE за 7 дней',num(recent7.mae))}${metric('MAE за 30 дней',num(recent30.mae))}
+   ${metric('MAE за предыдущие 7 дней',num(previous7.mae))}
+   ${[2,3,5].map(k=>metric('Ошибка ≤ '+k,shareText(morning.within[k]))).join('')}</div>
+   <details class="calculation"><summary>Последние прогнозы и факты</summary>${rows}</details>`;
 }
 function archivedAccuracyMarkup(f) {
  const forecasts=f.archive?.forecasts??[];
@@ -359,11 +393,39 @@ function archivedAccuracyMarkup(f) {
 function modelVersionsMarkup(f) {
  return f.models.slice(-8).reverse().map(m=>`<p>${esc(m.modelVersion)} · до ${esc(m.trainingDataCutoff)} · ${esc(m.sourceHash)}</p>`).join('');
 }
+function processQualityMarkup(p) {
+ const perHour=(p?.hours??[]).filter(h=>h.onlineMinutes>0);
+ const hourly=perHour.map(h=>`<tr><td>${esc(minuteLabel(h.hour*60))}</td><td>${num(h.acceptedRate)}</td><td>${num(h.completedRate)}</td><td>${shareText(h.utilization)}</td></tr>`).join('');
+ return `<details class="calculation"><summary>Спрос и выполнение заказов</summary>
+    ${!p?.completeDays?'<p class="hint">Пока нет подтверждённых рабочих окон с полным набором отметок заказов.</p>':''}
+    <div class="forecast-metrics">${metric('Заказов с парой отметок',p?.paired??'—')}
+    ${metric('Длительность заказа, медиана',p?.medianDeliveryMin==null?'—':num(p.medianDeliveryMin)+' мин')}
+    ${metric('Ожидание на линии, медиана',p?.medianWaitMin==null?'—':num(p.medianWaitMin)+' мин')}
+    ${metric('Параллельные заказы',shareText(p?.multiOrderShare))}
+    ${metric('Заказов/ч за последние 7 дней',num(p?.recentWeek?.ordersPerHour))}
+    ${metric('Заказов/ч за предыдущие 7 дней',num(p?.previousWeek?.ordersPerHour))}</div>
+    ${hourly?`<table class="forecast-table"><thead><tr><th>Час</th><th>Принято/ч</th><th>Завершено/ч</th><th>Загрузка</th></tr></thead><tbody>${hourly}</tbody></table>`:''}</details>`;
+}
 function accuracyView(ctx) {
  const {data,current,shell}=ctx;
- const f=data(),q=backtest(f,current().date);
- shell('Точность прогноза',`<section class="detail-card"><h2>Проверка по прошлым дням</h2>${accuracyMetricsMarkup(q)}<p class="hint">Каждый день проверяется только по более ранней истории. ${q.n<20?'Истории мало; вероятности выполнения условий пока не показываются.':'Диапазон отражает наблюдаемую изменчивость, без обещания гарантии.'}</p></section>
-      <section class="detail-card"><h2>Зафиксированные выпуски</h2>${accuracyEvaluationsMarkup(f)}</section><section class="detail-card"><h2>Архив из отчёта</h2>${archivedAccuracyMarkup(f)}</section><details class="calculation"><summary>Версии модели</summary>${modelVersionsMarkup(f)}</details>${errorHTML}`);
+ const f=data(),date=current().date,q=backtest(f,date),quality=savedForecastQuality(f,date),estimate=predict(f,date);
+ const model={version:estimate.modelVersion??null,algorithm:estimate.central!=null?estimate.selectedModel??null:null};
+ const process=f.trainedModel?.key===estimate.sourceHash?f.trainedModel?.process??null:null;
+ shell('Точность прогноза',`<section class="detail-card"><h2>Текущая модель</h2>
+      <p>${esc(model.version??'—')}${model.algorithm?' · '+esc(model.algorithm):' · ещё нет оценки'}</p>
+      <div class="forecast-metrics">${metric('Исторических заказов',quality.historicalOrders)}${metric('Подтверждённых рабочих дней',quality.confirmedWorkDays)}</div>
+      <button type="button" class="button outline" id="exportForecastJournal">Экспорт журнала JSON</button></section>
+      ${processQualityMarkup(process)}
+      <section class="detail-card"><h2>Зафиксированные выпуски</h2>${accuracyEvaluationsMarkup(quality)}</section>
+      <section class="detail-card"><h2>Проверка по прошлым дням</h2>${accuracyMetricsMarkup(q)}<p class="hint">Это пересчёт задним числом, а не прогнозы, выпущенные в те дни. Для каждой даты используется только более ранняя история. ${q.n<20?'Истории мало; вероятности выполнения условий пока не показываются.':'Диапазон отражает наблюдаемую изменчивость, без обещания гарантии.'}</p></section>
+      <details class="calculation"><summary>Архив из отчёта</summary>${archivedAccuracyMarkup(f)}</details><details class="calculation"><summary>Версии модели</summary>${modelVersionsMarkup(f)}</details>${errorHTML}`);
+ ctx.$('#exportForecastJournal').onclick=()=>ctx.run(()=>{
+  const text=JSON.stringify(forecastQualityExport(f,date,model,q,process)),name=`shift-control-forecast-journal-${date}.json`;
+  if(typeof ctx.Native?.exportFile==='function'){ctx.Native.exportFile(name,text,'application/json','save');return;}
+  const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30_000);
+ });
+ ctx.updateModel=()=>ctx.run(()=>accuracyView(ctx));
   }
 
 function dataView(ctx) {
