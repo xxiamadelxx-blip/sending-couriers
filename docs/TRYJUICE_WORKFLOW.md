@@ -21,6 +21,13 @@ Use the isolated **Juice design preview** workflow for design exploration. It do
 - The workflow runs on a path-limited push to `feature/live-order-capture` and also declares `workflow_dispatch`. GitHub only offers manual dispatch after the workflow exists on the default branch. The first run should therefore be triggered by a commit touching one of the three path-filtered files on the working branch.
 - Re-running the identical brief, model and 390×844 reference reuses the existing Juice batch and does not create another charge. Edit the brief when a new set of three directions is wanted; that is a new paid request when the account has enough credits.
 
+## Secondary screens preview
+
+- Use [`.github/workflows/juice-secondary-screens.yml`](../.github/workflows/juice-secondary-screens.yml) with [`design/juice/SECONDARY_SCREENS_BRIEF.md`](../design/juice/SECONDARY_SCREENS_BRIEF.md) for Settings, Forecast, Add Slot and Period.
+- It creates three Juice design directions. Each returned HTML should contain four labelled screen sections; Playwright attempts to capture every section at 390×844 and 360×800. If a direction omits section markers, the artifact includes a full-page screenshot and a sanitized list of missing markers for review.
+- The user screenshots arrive as chat attachments unavailable to the GitHub runner as local files. The brief records their visible hierarchy and styles, sends no reference image, and uses synthetic sample values only.
+- A push commit marked `[secondary-screens]` skips the Home-preview job while the dedicated secondary-screen workflow runs, avoiding a duplicate paid batch. The Android emulator/build workflows do not run on this branch for these design-only paths.
+
 ## Official documentation
 
 - [Quick start](https://tryjuice.ai/platform/docs/quick-start)

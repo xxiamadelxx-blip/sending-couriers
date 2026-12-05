@@ -11,7 +11,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = resolve(process.env.JUICE_OUTPUT_DIR || join(root, 'build/juice-design'));
 const baseUrl = 'https://api.tryjuice.ai/v1';
 const mcpUrl = 'https://api.tryjuice.ai/mcp';
-const count = 3;
+const count = Number.parseInt(process.env.JUICE_DESIGN_COUNT || '3', 10);
 const previewDate = '2026-10-23';
 const browserNow = '2026-10-24T11:00:00Z';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -303,9 +303,10 @@ async function startStaticServer(directory) {
   return { server, url: `http://127.0.0.1:${server.address().port}` };
 }
 
-async function saveScreenshots(browser, jobs) {
+async function saveScreenshots(browser, jobs, screenTargets = []) {
   const site = await startStaticServer(output);
   const screenshots = [];
+  const missingScreens = [];
   try {
     for (let index = 0; index < jobs.length; index++) {
       const name = `direction-${String(index + 1).padStart(2, '0')}`;
@@ -318,16 +319,46 @@ async function saveScreenshots(browser, jobs) {
         const page = await context.newPage();
         await page.goto(`${site.url}/${htmlName}`, { waitUntil: 'load', timeout: 90000 });
         await page.evaluate(() => document.fonts.ready);
-        const shot = `${name}-${width}x${height}.png`;
-        await page.screenshot({ path: join(output, shot), fullPage: false, animations: 'disabled', timeout: 90000 });
-        screenshots.push(shot);
+        if (screenTargets.length) {
+          let found = 0;
+          const missingBefore = missingScreens.length;
+          for (const target of screenTargets) {
+            const candidates = [`[data-screen="${target}"]`, `#${target}-screen`, `#${target}`];
+            let locator = null;
+            for (const selector of candidates) {
+              const candidate = page.locator(selector).first();
+              if (await candidate.count()) { locator = candidate; break; }
+            }
+            if (!locator) {
+              missingScreens.push(`${name}:${target}:${width}x${height}`);
+              continue;
+            }
+            const shot = `${name}-${target}-${width}x${height}.png`;
+            await locator.screenshot({ path: join(output, shot), animations: 'disabled', timeout: 90000 });
+            screenshots.push(shot);
+            found++;
+          }
+          if (!found) {
+            const shot = `${name}-fullpage-${width}x${height}.png`;
+            await page.screenshot({ path: join(output, shot), fullPage: true, animations: 'disabled', timeout: 90000 });
+            screenshots.push(shot);
+          } else if (missingScreens.length > missingBefore) {
+            const shot = `${name}-fullpage-${width}x${height}.png`;
+            await page.screenshot({ path: join(output, shot), fullPage: true, animations: 'disabled', timeout: 90000 });
+            screenshots.push(shot);
+          }
+        } else {
+          const shot = `${name}-${width}x${height}.png`;
+          await page.screenshot({ path: join(output, shot), fullPage: false, animations: 'disabled', timeout: 90000 });
+          screenshots.push(shot);
+        }
         await context.close();
       }
     }
   } finally {
     await new Promise(resolve => site.server.close(resolve));
   }
-  return screenshots;
+  return { files: screenshots, missingScreens };
 }
 
 function designFingerprint(prompt, model, image, amount) {
@@ -335,7 +366,7 @@ function designFingerprint(prompt, model, image, amount) {
   return createHash('sha256').update(JSON.stringify({ prompt, model, count: amount, imageHash })).digest('hex');
 }
 
-async function findReusableBatch(token, prompt, model, fingerprint) {
+async function findReusableBatch(token, prompt, model, fingerprint, expectedImageCount = 1) {
   let cursor = null;
   const groups = new Map();
   for (let page = 0; page < 5; page++) {
@@ -345,7 +376,7 @@ async function findReusableBatch(token, prompt, model, fingerprint) {
     const items = Array.isArray(response.data?.data) ? response.data.data : [];
     for (const job of items) {
       const image = job.images?.[0];
-      const imageCountMatches = job.images == null || job.images.length === 1;
+      const imageCountMatches = job.images == null || job.images.length === expectedImageCount;
       const sameScreen = image?.width == null || image?.height == null || (image.width === 390 && image.height === 844);
       if (job.source !== 'api' || !job.external_reference?.startsWith('sending-couriers-shift-control-')
           || job.prompt !== prompt || job.model !== model || !imageCountMatches || !sameScreen
@@ -396,14 +427,21 @@ async function writeSummary(summary) {
 
 async function main() {
   await mkdir(output, { recursive: true });
+  if (!Number.isInteger(count) || count < 1 || count > 4) throw new Error('JUICE_DESIGN_COUNT must be an integer from 1 to 4.');
   const captureOnly = process.argv.includes('--capture-reference-only');
   const token = process.env.JUICE_API_KEY;
   if (!captureOnly && !token) throw new Error('JUICE_API_KEY is unavailable to this workflow.');
   const require = createRequire(import.meta.url);
   const playwrightModule = process.env.PLAYWRIGHT_MODULE || 'playwright';
   const { chromium } = require(playwrightModule);
-  const { referenceImage, browser } = await captureReference(chromium);
-  const brief = (await readFile(join(root, 'design/juice/SHIFT_CONTROL_HOME_BRIEF.md'), 'utf8')).trim();
+  const includeReferenceImage = process.env.JUICE_SEND_REFERENCE_IMAGE !== 'false';
+  const briefPath = resolve(root, process.env.JUICE_BRIEF_PATH || 'design/juice/SHIFT_CONTROL_HOME_BRIEF.md');
+  if (!briefPath.startsWith(`${root}/`)) throw new Error('JUICE_BRIEF_PATH must point inside the repository.');
+  const { referenceImage, browser } = includeReferenceImage
+    ? await captureReference(chromium)
+    : { referenceImage: null, browser: await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] }) };
+  const brief = (await readFile(briefPath, 'utf8')).trim();
+  const screenTargets = (process.env.JUICE_SCREEN_TARGETS || '').split(',').map(value => value.trim()).filter(Boolean);
   await writeFile(join(output, 'brief.md'), `${brief}\n`);
 
   if (captureOnly) {
@@ -460,10 +498,11 @@ async function main() {
     console.log(`Estimated per-design cost: ${displayMetric(summary.preflight.estimate)}.`);
     console.log(`Estimated cost for ${count} directions: ${displayMetric(summary.preflight.estimatedTotal)}.`);
 
-    const screenshotData = `data:image/png;base64,${referenceImage.toString('base64')}`;
-    const fingerprint = designFingerprint(brief, selectedModel.id, referenceImage, count);
+    const screenshotData = referenceImage ? `data:image/png;base64,${referenceImage.toString('base64')}` : null;
+    const imageFingerprintInput = referenceImage || Buffer.alloc(0);
+    const fingerprint = designFingerprint(brief, selectedModel.id, imageFingerprintInput, count);
     const externalReference = `sending-couriers-shift-control-${fingerprint.slice(0, 24)}`;
-    const reusable = await findReusableBatch(token, brief, selectedModel.id, fingerprint);
+    const reusable = await findReusableBatch(token, brief, selectedModel.id, fingerprint, referenceImage ? 1 : 0);
     let jobs = reusable?.jobs || null;
     if (reusable) {
       summary.reusedExisting = true;
@@ -495,7 +534,7 @@ async function main() {
     const generationBody = {
       prompt: brief,
       model: selectedModel.id,
-      images: [screenshotData],
+      ...(screenshotData ? { images: [screenshotData] } : {}),
       count,
       external_reference: externalReference
     };
@@ -581,8 +620,10 @@ async function main() {
     }
     summary.generations = designs;
     summary.status = 'generated';
-    summary.screenshots = await saveScreenshots(browser, completed);
-    summary.note = 'HTML was saved byte-for-byte from GET /v1/generations/{id}/html. Screenshots are from the returned Juice pages.';
+    const screenshotResult = await saveScreenshots(browser, completed, screenTargets);
+    summary.screenshots = screenshotResult.files;
+    if (screenshotResult.missingScreens.length) summary.missingScreenshots = screenshotResult.missingScreens;
+    summary.note = `HTML was saved byte-for-byte from GET /v1/generations/{id}/html. Screenshots are from the returned Juice pages.${includeReferenceImage ? '' : ' The API request used the written prompt and synthetic values; no reference image was sent.'}`;
     await writeSummary(summary);
     console.log(`Saved ${designs.length} Juice HTML pages and ${summary.screenshots.length} mobile screenshots.`);
   } catch (error) {

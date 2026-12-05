@@ -2,13 +2,15 @@
 
 This note records the owner's direction for the next **Home screen design preview**. It is not approval to change the application UI. Keep app source unchanged until the owner approves a specific design.
 
-## Changes requested for the next Home preview
+## Latest direction for the next Home preview
 
-1. Rework the bottom navigation panel in the Home mockup, but keep it visible. Preserve the existing destinations and order — “Главная”, “Период”, central “+”, “Прогноз”, “Настройки” — while refining its visual treatment using the supplied Period screenshot as a reference.
-2. Keep the “Сверх нормы” label and excess-order count, but remove the orange treatment from its icon. Use a quiet neutral icon color.
-3. Remove the Home header row that shows the selected period/date range (for example, `27 нояб. — 10 дек. 2026`). This applies to the Home mockup; retain the dedicated Period screen and its date-range controls.
+These points supersede earlier notes in this document about removing the Home period row or making the target icon neutral:
 
-Do not treat the first generated preview's navigation or period row as approved. Do not remove the bottom navigation, the “Сверх нормы” status, or its count.
+1. Keep the bottom navigation panel and refine it. Preserve its existing destinations and order — “Главная”, “Период”, central “+”, “Прогноз”, “Настройки”. Update the “Прогноз” and “Настройки” icons to match the third Juice variant.
+2. Keep the period/date row below “Рабочий ритм” and show its calendar icon in orange.
+3. Keep the “Сверх нормы” / “До нормы” status and order count. Color the target icon in that row orange, like the calendar icon.
+
+Do not remove the navigation panel, the period/date row, or the status/count. The third Juice variant is in [run 47575875734](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47575875734), in `direction-03.html` and its mobile screenshot.
 
 ## Owner-supplied screen references
 
@@ -22,4 +24,4 @@ The owner supplied five dark-theme app screenshots in chat: **Settings**, **Fore
 
 ## Preview status
 
-The three previews from Juice run `47575875734` remain exploratory. They are saved in the run artifact and local workspace; no generated design has been integrated into the app. Before another generation, update [`SHIFT_CONTROL_HOME_BRIEF.md`](SHIFT_CONTROL_HOME_BRIEF.md) to apply the three requested changes and incorporate the supplied screen references, then run the isolated Juice workflow.
+The three previews from Juice run `47575875734` remain exploratory. They are saved in the run artifact and local workspace; no generated design has been integrated into the app. Before another generation, update [`SHIFT_CONTROL_HOME_BRIEF.md`](SHIFT_CONTROL_HOME_BRIEF.md) to apply the latest three directions and incorporate the supplied screen references, then run the isolated Juice workflow.
