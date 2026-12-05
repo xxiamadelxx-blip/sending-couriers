@@ -17,7 +17,8 @@ Use the isolated **Juice design preview** workflow for design exploration. It do
 - It renders the existing Home screen at 390×844 and 360×800 using synthetic QA data. The 390×844 screenshot is attached as the reference image; no real user earnings are sent to Juice.
 - It requests three directions in one generation batch, waits for completion, saves each returned HTML page byte-for-byte from `GET /v1/generations/{id}/html`, and screenshots each page with Playwright at both mobile sizes.
 - The private GitHub Actions artifact contains the HTML pages, mobile screenshots, synthetic reference images, prompt and a sanitized summary. It is retained for seven days; no public share link is created.
-- The workflow runs on a path-limited push to `feature/live-order-capture` and also declares `workflow_dispatch`. GitHub only offers manual dispatch after the workflow exists on the default branch. The first run should therefore be triggered by a commit touching one of the three path-filtered files on the working branch. Re-running requests three additional directions and may incur another generation charge.
+- The workflow runs on a path-limited push to `feature/live-order-capture` and also declares `workflow_dispatch`. GitHub only offers manual dispatch after the workflow exists on the default branch. The first run should therefore be triggered by a commit touching one of the three path-filtered files on the working branch.
+- Re-running the identical brief, model and 390×844 reference reuses the existing Juice batch and does not create another charge. Edit the brief when a new set of three directions is wanted; that is a new paid request when the account has enough credits.
 
 ## Official documentation
 

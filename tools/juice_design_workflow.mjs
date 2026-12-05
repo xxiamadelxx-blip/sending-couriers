@@ -303,7 +303,7 @@ async function startStaticServer(directory) {
   return { server, url: `http://127.0.0.1:${server.address().port}` };
 }
 
-async function saveScreenshots(chromium, jobs) {
+async function saveScreenshots(browser, jobs) {
   const site = await startStaticServer(output);
   const screenshots = [];
   try {
@@ -311,7 +311,7 @@ async function saveScreenshots(chromium, jobs) {
       const name = `direction-${String(index + 1).padStart(2, '0')}`;
       const htmlName = `${name}.html`;
       for (const { width, height } of [{ width: 390, height: 844 }, { width: 360, height: 800 }]) {
-        const context = await chromium.newContext({
+        const context = await browser.newContext({
           viewport: { width, height }, deviceScaleFactor: 1,
           locale: 'ru-RU', isMobile: true, hasTouch: true, reducedMotion: 'reduce'
         });
@@ -330,6 +330,51 @@ async function saveScreenshots(chromium, jobs) {
   return screenshots;
 }
 
+function designFingerprint(prompt, model, image, amount) {
+  const imageHash = createHash('sha256').update(image).digest('hex');
+  return createHash('sha256').update(JSON.stringify({ prompt, model, count: amount, imageHash })).digest('hex');
+}
+
+async function findReusableBatch(token, prompt, model, fingerprint) {
+  let cursor = null;
+  const groups = new Map();
+  for (let page = 0; page < 5; page++) {
+    const query = new URLSearchParams({ limit: '100', source: 'api' });
+    if (cursor) query.set('cursor', cursor);
+    const response = await apiRequest(token, 'GET', `/generations?${query}`);
+    const items = Array.isArray(response.data?.data) ? response.data.data : [];
+    for (const job of items) {
+      const image = job.images?.[0];
+      const imageCountMatches = job.images == null || job.images.length === 1;
+      const sameScreen = image?.width == null || image?.height == null || (image.width === 390 && image.height === 844);
+      if (job.source !== 'api' || !job.external_reference?.startsWith('sending-couriers-shift-control-')
+          || job.prompt !== prompt || job.model !== model || !imageCountMatches || !sameScreen
+          || !['pending', 'processing', 'completed'].includes(job.status)) continue;
+      const group = groups.get(job.external_reference) || [];
+      group.push(job);
+      groups.set(job.external_reference, group);
+    }
+    cursor = response.data?.next_cursor || null;
+    if (!cursor || items.length === 0) break;
+  }
+  const stableReference = `sending-couriers-shift-control-${fingerprint.slice(0, 24)}`;
+  const candidates = [...groups.entries()]
+    .map(([externalReference, jobs]) => ({ externalReference, jobs: jobs.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) }))
+    .filter(group => group.jobs.length === count)
+    .sort((a, b) => {
+      if (a.externalReference === stableReference) return -1;
+      if (b.externalReference === stableReference) return 1;
+      return String(b.jobs.at(-1)?.created_at).localeCompare(String(a.jobs.at(-1)?.created_at));
+    });
+  return candidates[0] || null;
+}
+
+function displayMetric(metric) {
+  if (!metric) return 'not exposed';
+  const digits = metric.unit === 'USD' ? 2 : 4;
+  return `${new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(metric.value)} ${metric.unit}`;
+}
+
 async function writeSummary(summary) {
   await jsonWrite(join(output, 'summary.json'), summary);
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -337,10 +382,11 @@ async function writeSummary(summary) {
       '# TryJuice design preview', '',
       `- Result: ${summary.status}`,
       `- Models: ${(summary.models || []).map(model => model.id).join(', ') || 'unavailable'}`,
-      `- Available balance: ${summary.preflight?.balance ? `${summary.preflight.balance.value} ${summary.preflight.balance.unit}` : 'not exposed'}`,
-      `- Estimated cost per design: ${summary.preflight?.estimate ? `${summary.preflight.estimate.value} ${summary.preflight.estimate.unit}` : 'not exposed'}`,
-      `- Estimated batch cost: ${summary.preflight?.estimatedTotal ? `${summary.preflight.estimatedTotal.value} ${summary.preflight.estimatedTotal.unit}` : 'not exposed'}`,
+      `- Available balance: ${displayMetric(summary.preflight?.balance)}`,
+      `- Estimated cost per design: ${displayMetric(summary.preflight?.estimate)}`,
+      `- Estimated batch cost: ${displayMetric(summary.preflight?.estimatedTotal)}`,
       `- Generated directions: ${summary.generations?.length || 0}`,
+      ...(summary.reusedExisting ? ['- Reused the matching existing batch; no second generation was created.'] : []),
       ...(summary.generations || []).map((generation, index) => `  - ${index + 1}. ${generation.title || generation.id} (${generation.status}, ${generation.model})${generation.actualCost ? ` — ${generation.actualCost.value} ${generation.actualCost.unit}` : ''}`),
       ...(summary.note ? ['', `> ${summary.note}`] : [])
     ];
@@ -410,24 +456,34 @@ async function main() {
     summary.preflight.metricFields = [...new Set(metrics.map(metric => metric.key))].slice(0, 40);
     summary.preflight.requestedCount = count;
     if (estimateMetric) summary.preflight.estimatedTotal = { value: estimateMetric.value * count, unit: unitFor(estimateMetric) };
-    console.log(`Juice account balance: ${balanceMetric ? `${balanceMetric.value} ${unitFor(balanceMetric)}` : 'not exposed by account response'}.`);
-    console.log(`Estimated per-design cost: ${estimateMetric ? `${estimateMetric.value} ${unitFor(estimateMetric)}` : 'not listed in account/model response; the API will enforce its documented 402 balance check without auto-reload'}.`);
-    if (summary.preflight.estimatedTotal) console.log(`Estimated cost for ${count} directions: ${summary.preflight.estimatedTotal.value} ${summary.preflight.estimatedTotal.unit}.`);
+    console.log(`Juice account balance: ${displayMetric(summary.preflight.balance)}.`);
+    console.log(`Estimated per-design cost: ${displayMetric(summary.preflight.estimate)}.`);
+    console.log(`Estimated cost for ${count} directions: ${displayMetric(summary.preflight.estimatedTotal)}.`);
 
-    if (!balanceMetric) {
+    const screenshotData = `data:image/png;base64,${referenceImage.toString('base64')}`;
+    const fingerprint = designFingerprint(brief, selectedModel.id, referenceImage, count);
+    const externalReference = `sending-couriers-shift-control-${fingerprint.slice(0, 24)}`;
+    const reusable = await findReusableBatch(token, brief, selectedModel.id, fingerprint);
+    let jobs = reusable?.jobs || null;
+    if (reusable) {
+      summary.reusedExisting = true;
+      console.log(`Reusing the matching existing Juice batch (${reusable.externalReference}); no generation request was sent.`);
+    }
+
+    if (!jobs && !balanceMetric) {
       summary.status = 'preflight_incomplete';
       summary.note = 'Juice authenticated and returned models, but the account response did not expose a machine-readable credit balance. No generation request was sent.';
       await writeSummary(summary);
       process.exitCode = 1;
       return;
     }
-    if (balanceMetric.value <= 0) {
+    if (!jobs && balanceMetric.value <= 0) {
       summary.status = 'insufficient_credits';
       summary.note = 'Available balance is zero or below. No generation was sent and no automatic top-up was attempted.';
       await writeSummary(summary);
       return;
     }
-    if (estimateMetric && unitFor(balanceMetric) === unitFor(estimateMetric)
+    if (!jobs && estimateMetric && unitFor(balanceMetric) === unitFor(estimateMetric)
         && balanceMetric.value < estimateMetric.value * count) {
       summary.status = 'insufficient_credits';
       summary.preflight.estimatedTotal = { value: estimateMetric.value * count, unit: unitFor(estimateMetric) };
@@ -436,25 +492,20 @@ async function main() {
       return;
     }
 
-    const screenshotData = `data:image/png;base64,${referenceImage.toString('base64')}`;
-    const runId = process.env.GITHUB_RUN_ID || 'local';
     const generationBody = {
       prompt: brief,
       model: selectedModel.id,
       images: [screenshotData],
       count,
-      external_reference: `sending-couriers-shift-control-${runId}`
+      external_reference: externalReference
     };
-    const idempotencyKey = createHash('sha256')
-      .update(`${runId}:${brief}:${createHash('sha256').update(referenceImage).digest('hex')}`)
-      .digest('hex');
     let created;
-    try {
+    if (!jobs) try {
       const response = await fetch(`${baseUrl}/generations`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json',
-          'Idempotency-Key': idempotencyKey
+          'Idempotency-Key': fingerprint
         },
         body: JSON.stringify(generationBody)
       });
@@ -487,7 +538,7 @@ async function main() {
       throw error;
     }
 
-    const jobs = Array.isArray(created?.data) ? created.data : created?.id ? [created] : [];
+    jobs = jobs || (Array.isArray(created?.data) ? created.data : created?.id ? [created] : []);
     if (jobs.length !== count) throw new Error(`Juice returned ${jobs.length} design jobs; expected ${count}.`);
     console.log(`Juice accepted ${jobs.length} design directions; waiting for completion.`);
 
@@ -530,7 +581,7 @@ async function main() {
     }
     summary.generations = designs;
     summary.status = 'generated';
-    summary.screenshots = await saveScreenshots(chromium, completed);
+    summary.screenshots = await saveScreenshots(browser, completed);
     summary.note = 'HTML was saved byte-for-byte from GET /v1/generations/{id}/html. Screenshots are from the returned Juice pages.';
     await writeSummary(summary);
     console.log(`Saved ${designs.length} Juice HTML pages and ${summary.screenshots.length} mobile screenshots.`);
