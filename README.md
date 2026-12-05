@@ -23,7 +23,7 @@ python3 -m unittest discover -s tests -v
 python3 build.py --variant transferRelease --output ../artifacts/Courier-Finance-transfer-local.apk
 ```
 
-Для обновления transfer-приложения используется существующий сертификат из локальных, исключённых из Git файлов `signing/courier-transfer.jks` и `signing/password.txt`; инструкции и SHA-256 сертификата находятся в [`signing/README.md`](signing/README.md). Если этих файлов нет, сборка останавливается и не создаёт новый ключ. Временные тестовые APK собираются только с явным `--test-signing` и не подходят для обновления установленного приложения.
+Перед сборкой обновления запусти `python3 build.py --check-signing`. Если checkout новый, [инструкция подписи](signing/README.md) указывает, как восстановить оригинальный ключ из приватной резервной копии и сверить APK с установленной версией. Тестовый ключ не подходит для обновления.
 
 ## Документация
 

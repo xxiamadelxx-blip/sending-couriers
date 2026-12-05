@@ -11,5 +11,9 @@
 - The newer Home refactor in `30e765f` removes the cloned/intermediate DOM. Eight Chromium before/after screenshots (empty and populated, dark/light, 360/390 px) were byte-identical; 303 JS and 118 Python tests passed. [Native UI audit for this block](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47089744903) was started. Follow its conclusion, not the earlier binary.
 - The [audit](REFACTOR_REMAINING_AUDIT.md#legacy-browser-scenario-triage) records ten historical browser files that also failed on 1.7.36. The dashboard/tariff/slot journey in `carousel-ui.test.mjs` now passes all four current width/theme combinations, including legacy history edit and pause preservation. This is coverage of the approved current UI, not a claim that the old layout on 1.7.36 matches the new one.
 
+## Signing checkpoint
+- The original private Library backup was fetched into a clean workspace and used to sign the existing unsigned 1.7.37 transfer APK. Android build-tools confirmed the same certificate and package as authentic 1.7.36, with versionCode 50 → 51. The unsigned APK was rejected. This is signature and package verification, not a new app build or emulator upgrade run.
+- Use the [signing runbook](../signing/README.md) for private recovery and the `--previous-apk` gate before delivering another APK.
+
 ## Next pending item
 - Recover remaining browser scenarios using current approved interactions and unchanged financial contracts; then finish the residual code audit and repeat package acceptance for the final exact candidate. Keep the approved visuals, main branch and release unchanged.
