@@ -24,7 +24,7 @@ on:
         description: Android checks to run
         type: choice
         default: full
-        options: [full, delta, content]
+        options: [full, delta, content, capture-build]
 permissions:
   contents: read
 concurrency:
@@ -32,6 +32,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   code-quality:
+    if: inputs.focus != 'capture-build'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -89,6 +90,7 @@ jobs:
             ${{ runner.temp }}/mutator-scan.txt
           if-no-files-found: warn
   ui-audit:
+    if: inputs.focus != 'capture-build'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -236,3 +238,48 @@ jobs:
             ${{ runner.temp }}/courier-transfer-unsigned.apk
             ${{ runner.temp }}/apksigner.jar
           if-no-files-found: error
+
+  capture-build:
+    if: inputs.focus == 'capture-build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm test
+      - run: python3 -m unittest discover -s tests -v
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Prepare Android SDK and pinned offline models
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          mkdir -p m4-models/tessdata
+          base=https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd
+          curl -fL "$base/rus.traineddata" -o m4-models/tessdata/rus.traineddata
+          curl -fL "$base/eng.traineddata" -o m4-models/tessdata/eng.traineddata
+          test "$(git hash-object m4-models/tessdata/rus.traineddata)" = b146cb2263acbc6383f8e92ea0ce759537687bb8
+          test "$(git hash-object m4-models/tessdata/eng.traineddata)" = bbef4675053b5b468cdb477053e28b1c698ba08e
+      - name: Compile and test the unsigned transfer variant
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:testTransferUnitTest :app:assembleTransfer
+          apk=app/build/outputs/apk/transfer/app-transfer-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" |
+            grep "package: name='ru.courier.finance.transfer'"
+          test -s "$apk"
+      - name: Preserve Android unit-test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capture-android-unit-${{ github.sha }}
+          path: app/build/test-results/testTransferUnitTest/
+          if-no-files-found: warn

@@ -148,7 +148,13 @@ function normalizeOrderEvidence(input=[]) {
     const id=String(o.id??'').slice(0,160); if(!id||ids.has(id)) fail('Повторяется идентификатор заказа.'); ids.add(id);
     const acceptedMin=number(o.acceptedMin,2880),deliveredMin=number(o.deliveredMin,2880),visibleMin=number(o.visibleMin,1440);
     if(acceptedMin!=null && deliveredMin!=null && deliveredMin<acceptedMin) fail('Завершение заказа раньше принятия.');
-    return {id,visibleMin,acceptedMin,deliveredMin,orderNumber:orderNumber(o.orderNumber),source:String(o.source??'manual').slice(0,200),confidence:String(o.confidence??'').slice(0,100),note:String(o.note??'').slice(0,1000),workingInterval:String(o.workingInterval??'').slice(0,100),fieldSources:normalizedOrderFieldSources(o),completeness:acceptedMin!=null&&deliveredMin!=null?'FULL':'PARTIAL',confirmed:o.confirmed===true};
+    const capture = o.capture && typeof o.capture.slotId === 'string' && o.capture.slotId
+      ? {slotId:o.capture.slotId.slice(0,120),startedAt:String(o.capture.startedAt??'').slice(0,16),
+        completedAt:String(o.capture.completedAt??'').slice(0,16),totalKopecks:integer(o.capture.totalKopecks,Number.MAX_SAFE_INTEGER),
+        tipsKopecks:integer(o.capture.tipsKopecks,Number.MAX_SAFE_INTEGER),
+        bonusKopecks:integer(o.capture.bonusKopecks,Number.MAX_SAFE_INTEGER)}
+      : null;
+    return {id,...(capture?{capture}:{}),visibleMin,acceptedMin,deliveredMin,orderNumber:orderNumber(o.orderNumber),source:String(o.source??'manual').slice(0,200),confidence:String(o.confidence??'').slice(0,100),note:String(o.note??'').slice(0,1000),workingInterval:String(o.workingInterval??'').slice(0,100),fieldSources:normalizedOrderFieldSources(o),completeness:acceptedMin!=null&&deliveredMin!=null?'FULL':'PARTIAL',confirmed:o.confirmed===true};
   });
 }
 function normalizeVideoSlots(input=[]) {

@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyState,upsertEntry} from '../web/core.mjs';
+import {importLiveCapture} from '../web/live-capture.mjs';
+
+const date = '2026-10-24';
+const slotId = 'slot-test';
+function session(cards) { return {id:'test-session',slotId,date,cards}; }
+function card(orderNumber, overrides={}) {
+  return {orderNumber,startedAt:date+'T12:05',completedAt:date+'T12:25',
+    status:'COMPLETED',totalKopecks:18000,...overrides};
+}
+function state(orders=0) {
+  return upsertEntry(emptyState(),{id:slotId,date,dailyHours:5,dailyOrders:orders,reward:720});
+}
+test('imports 55 distinct cards with identical times once into the selected slot',()=>{
+  const capture=session(Array.from({length:55},(_,i)=>card(String(1234560000+i))));
+  capture.cards.push(capture.cards[0]);
+  const first=importLiveCapture(state(),capture);
+  assert.equal(first.imported,55);
+  assert.equal(first.next.entries[0].dailyOrders,55);
+  assert.equal(first.next.entries[0].reward,720);
+  const rows=first.next.forecast.days[date].orderEvidence;
+  assert.equal(rows.length,55);
+  assert.equal(rows[0].acceptedMin,725);
+  assert.equal(rows[0].deliveredMin,745);
+  assert.equal(rows[0].capture.totalKopecks,18000);
+  assert.equal(rows[0].capture.slotId,slotId);
+  assert.equal(importLiveCapture(first.next,capture).imported,0);
+});
+test('incomplete, conflicting, outside-date and ambiguous cards stay out of confirmed data',()=>{
+  const result=importLiveCapture(state(28),session([
+    card('1234560000'),card(null),card('1234561111',{completedAt:null}),
+    card('1234562222',{startedAt:'2026-10-25T12:00',completedAt:'2026-10-25T12:05'}),
+    card('1234563333',{conflict:true}),
+  ]));
+  assert.equal(result.imported,1);
+  assert.equal(result.review.length,4);
+  assert.equal(result.next.entries[0].dailyOrders,28);
+  assert.throws(()=>importLiveCapture(state(),{...session([]),slotId:'missing'}),/слот/i);
+});

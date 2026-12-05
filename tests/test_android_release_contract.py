@@ -16,9 +16,14 @@ class AndroidReleaseContractTest(unittest.TestCase):
         self.assertEqual(
             {element.attrib[NS + "name"] for element in manifest.findall("uses-permission")},
             {"android.permission.INTERNET", "android.permission.FOREGROUND_SERVICE",
-             "android.permission.FOREGROUND_SERVICE_DATA_SYNC"},
+             "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+             "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+             "android.permission.SYSTEM_ALERT_WINDOW"},
         )
         app = manifest.find("application")
+        capture = next(node for node in app.findall("service") if node.get(NS + "name")==".LiveCaptureService")
+        self.assertEqual(capture.get(NS + "exported"), "false")
+        self.assertEqual(capture.get(NS + "foregroundServiceType"), "mediaProjection")
         self.assertEqual(app.get(NS + "allowBackup"), "true")
         self.assertEqual(app.get(NS + "fullBackupContent"), "@xml/backup_rules")
         self.assertEqual(app.get(NS + "dataExtractionRules"), "@xml/data_extraction_rules")
@@ -46,6 +51,9 @@ class AndroidReleaseContractTest(unittest.TestCase):
             "pendingVideoResults": ("String", ()),
             "acknowledgeVideoImport": ("boolean", ("String",)),
             "ready": ("void", ()),
+            "startLiveCapture": ("void", ("String", "String")),
+            "pendingLiveCapture": ("String", ()),
+            "clearLiveCapture": ("boolean", ("String",)),
             "importVideo": ("void", ()),
             "importData": ("void", ()),
             "importForecast": ("void", ()),
@@ -53,7 +61,7 @@ class AndroidReleaseContractTest(unittest.TestCase):
             "exportFile": ("void", ("String", "String", "String", "String")),
         })
         self.assertRegex(native, r'addJavascriptInterface\s*\([^,]+,\s*"CourierNative"\s*\)')
-        for callback in ("receiveImport", "receiveForecastImport", "receiveVideoImport", "receiveWeather"):
+        for callback in ("receiveImport", "receiveForecastImport", "receiveVideoImport", "receiveWeather", "reviewLiveCapture"):
             with self.subTest(callback=callback):
                 self.assertRegex(native, rf"\bwindow\.{callback}\b")
                 self.assertRegex(web, rf"(?m)^window\.{callback}\s*=\s*")

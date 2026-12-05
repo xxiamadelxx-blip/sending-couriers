@@ -16,6 +16,7 @@ import { weatherCache, weatherParts, weatherSymbol, weatherDescription, weatherL
 import { intervalField, bindIntervals, intervalValue } from './interval-control.mjs';
 import { withSlotWorkingTime } from './slot-work.mjs';
 import { trackSlotTextSelection } from './slot-resume.mjs';
+import {importLiveCapture} from './live-capture.mjs';
 
 const $ = selector => document.querySelector(selector);
 const app = $('#app');
@@ -119,6 +120,77 @@ window.receiveVideoImport = raw => {
     else { notify(result.forecastFactMessage||`Разобрано кадров: ${result.frames}; извлечённые факты не прошли сверку и не записаны в прогноз.`); acknowledge(); }
   } catch(error) { notify(error?.message||'Импорт видео завершился без читаемого результата.'); }
 };
+function pendingLiveCapture() {
+  const snapshot = JSON.parse(Native?.pendingLiveCapture?.() ?? 'null');
+  if (snapshot?.error) throw new Error(snapshot.error);
+  return snapshot;
+}
+
+window.reviewLiveCapture = () => {
+  try {
+    const snapshot = pendingLiveCapture();
+    if (!snapshot) { notify('Нет сохранённых карточек захвата.'); return; }
+    if (snapshot.active) { notify('Остановите захват в плавающем виджете.'); return; }
+    if ($('#liveCaptureReview')) return;
+    let result, failure;
+    try { result = importLiveCapture(state,snapshot); }
+    catch (error) { failure = error.message; }
+    const incomplete = new Set(result?.review ?? snapshot.cards ?? []);
+    const cards = (snapshot.cards ?? []).map(card => {
+      const values = [['totalKopecks','Итого'],['tipsKopecks','Чаевые'],['bonusKopecks','Доплата']];
+      const amount = values.filter(([key])=>card[key]!=null).map(([key,label])=>' · '+label+' '+money(card[key]/100)).join('');
+      return '<li>'+esc(card.orderNumber || 'Номер не виден')+' · '+esc(card.startedAt?.replace('T',' ') ?? 'Начало не видно')
+        +' — '+esc(card.completedAt?.replace('T',' ') ?? 'Завершение не видно')+esc(amount)
+        +(incomplete.has(card)?' <strong>Требует проверки</strong>':'')+'</li>';
+    }).join('');
+    const dialog = document.createElement('dialog');
+    dialog.id = 'liveCaptureReview';
+    dialog.className = 'live-capture-review';
+    dialog.setAttribute('aria-labelledby','liveCaptureTitle');
+    dialog.innerHTML = `<h2 id="liveCaptureTitle">Заказы из захвата</h2><p>Слот за ${esc(formatDate(snapshot.date))}</p>
+      <p>${esc(snapshot.finished ? snapshot.status : 'Сеанс прерван. Показаны сохранённые карточки.')}</p>
+      <p>${failure ? esc(failure) : `К импорту: ${result.imported} · Повторы: ${result.duplicates} · Требуют проверки: ${result.review.length}`}</p>
+      <ol>${cards}</ol><p id="liveCaptureError" role="alert"></p>
+      <div class="actions"><button type="button" class="button outline" id="liveCaptureClose">Закрыть</button>
+      <button type="button" class="button outline" id="liveCaptureDiscard">Удалить сеанс</button>
+      <button type="button" class="button primary" id="liveCaptureApply"${result?.imported ? '' : ' disabled'}>Импортировать</button></div>`;
+    document.body.append(dialog);
+    dialog.addEventListener('close', () => dialog.remove(), {once:true});
+    $('#liveCaptureClose').addEventListener('click', () => dialog.close());
+    $('#liveCaptureDiscard').addEventListener('click', () => {
+      if (!window.confirm('Удалить сохранённые карточки этого сеанса?')) return;
+      if (Native.clearLiveCapture(snapshot.id)) dialog.close();
+      else $('#liveCaptureError').textContent = 'Не удалось удалить сеанс.';
+    });
+    $('#liveCaptureApply').addEventListener('click', () => {
+      try {
+        const current = importLiveCapture(state,snapshot);
+        if (current.imported) persist(current.next);
+        const cleared = Native.clearLiveCapture(snapshot.id);
+        dialog.close();
+        if (view === 'form' && editingId === snapshot.slotId) {
+          $('#dailyOrders').value = String(state.entries.find(entry=>entry.id===snapshot.slotId)?.dailyOrders ?? '');
+          $('#dailyOrders').dispatchEvent(new Event('input',{bubbles:true}));
+        } else if (view === 'summary') summary();
+        else if (view === 'period') periodDetails();
+        else if (view === 'history') history();
+        else if (view === 'forecast') forecastScreen?.refresh?.();
+        notify(cleared ? `Импортировано: ${current.imported} ${orderWord(current.imported)}.`
+          : 'Заказы сохранены. Сеанс остался в списке, повторный импорт безопасен.');
+      } catch (error) { $('#liveCaptureError').textContent = error.message; }
+    });
+    dialog.showModal();
+  } catch (error) { notify(error.message); }
+};
+
+function startLiveCapture(slot) {
+  try {
+    if (pendingLiveCapture()) { window.reviewLiveCapture(); return; }
+    if ($('#date').value !== slot.date) { notify('Сначала сохраните новую дату слота.'); return; }
+    Native.startLiveCapture(slot.id,slot.date);
+  } catch (error) { notify(error.message); }
+}
+
 window.receivePendingVideoResults = raw => {
   try {
     const reports=JSON.parse(typeof raw==='string'?raw:JSON.stringify(raw));
@@ -676,6 +748,7 @@ function form(id = null, returnTo = 'history') {
   $('#goBack').addEventListener('click', () => { Native?.clearSlotDraft?.(); returnTo === 'period' ? periodDetails() : history(); });
   renderSlotWorkingEditor(e.date,ctx);
   bindSlotFormEvents(ctx);
+  $('#liveCaptureStart')?.addEventListener('click', () => startLiveCapture(original));
   resetScroll();
 }
 
@@ -687,7 +760,7 @@ function slotFormMarkup(original,e,inputHint,orderValue,carried,val) {
     <section class="slot-form-section slot-hours-section"><h2>Часы и заказы</h2><div class="form-grid">
       ${field('dailyHours', carried ? 'Часы за интервал' : 'Часы за слот', val('dailyHours'), { unit: 'ч', labelClass: 'daily-label', note: carried ? 'Время между прежними записями' : '', validation: true })}
       ${field('dailyOrders', carried ? 'Заказы за интервал' : 'Заказы за слот', orderValue, { integer: true, unit: 'заказов', labelClass: 'daily-label', note: carried ? 'Количество между записями' : 'По умолчанию 0. Введите фактическое число; очистите поле, если количество неизвестно.', validation: true })}
-    </div></section>
+    </div>${original && Native?.startLiveCapture ? '<button type="button" class="button outline live-capture-start" id="liveCaptureStart">Захват заказов</button>' : ''}</section>
     <section class="slot-form-section slot-money-section"><h2>Деньги слота</h2><div class="form-grid">
       ${field('reward', 'Выплачено', val('reward'), { full: true, note: 'Фактическая сумма выплаты за слот', validation: true })}
       ${field('tax', 'Налог', val('tax'), { unit: '₽', note: `Ориентир ${TAX_PERCENT_MIN}–${TAX_PERCENT_MAX}%`, validation: true })}

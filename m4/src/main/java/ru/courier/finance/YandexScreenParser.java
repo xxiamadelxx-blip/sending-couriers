@@ -266,7 +266,7 @@ public final class YandexScreenParser {
 
         List<Candidate> candidates=new ArrayList<>();
         if(screen==ScreenType.ORDERS) {
-            addOrderDetail(lines,hocrText,candidates);
+            addOrderDetail(lines,hocrText,candidates,true);
             String slotId=addSlotDetail(lines,hocrText,candidates);
             int before=candidates.size();
             addOrderRowsFromHocr(hocrText,slotId,candidates);
@@ -418,7 +418,14 @@ public final class YandexScreenParser {
         return new Result(type,review,reason,Collections.<Candidate>emptyList());
     }
 
-    private static void addOrderDetail(String[] lines,String hocr,List<Candidate> out) {
+    /** The live path accepts only labelled timestamps, including partial card fragments. */
+    static Candidate liveOrderDetail(String text,String hocr) {
+        List<Candidate> candidates=new ArrayList<>(1);
+        addOrderDetail(lines(text),hocr,candidates,false);
+        return candidates.isEmpty()?null:candidates.get(0);
+    }
+
+    private static void addOrderDetail(String[] lines,String hocr,List<Candidate> out,boolean recoverStart) {
         if(!containsLine(lines,"номер заказа")&&!containsLine(lines,"коэффициент спроса")) return;
         String orderNumber=valueAfter(lines,"номер\\s+заказа");
         String total=valueAfter(lines,"итого");
@@ -437,7 +444,7 @@ public final class YandexScreenParser {
         // OCR can corrupt the "Начало" label while leaving both visible
         // timestamps intact. Only recover an earlier date when the explicit
         // completion label anchors the later of exactly two dates on the card.
-        if(startedAt==null&&completedAt!=null) {
+        if(recoverStart&&startedAt==null&&completedAt!=null) {
             java.util.LinkedHashSet<String> dates=new java.util.LinkedHashSet<>();
             for(String line:lines) {
                 String value=parseDateTime(line);
@@ -459,6 +466,10 @@ public final class YandexScreenParser {
         Long totalKopecks=parseLabeledMoney(total);
         if(totalKopecks==null) totalKopecks=hocrOrderDetailTotal(hocr);
         addMoney(candidate,"total_kopecks",totalKopecks);
+        if(!recoverStart) {
+            addMoney(candidate,"tips_kopecks",parseLabeledMoney(valueAfter(lines,"чаевые")));
+            addMoney(candidate,"bonus_kopecks",parseLabeledMoney(valueAfter(lines,"бонус(?:ы)?|доплата")));
+        }
         addDecimal(candidate,"demand_coefficient",parseDecimal(coefficient));
         addDateTime(candidate,"started_at",startedAt);
         addDateTime(candidate,"completed_at",completedAt);

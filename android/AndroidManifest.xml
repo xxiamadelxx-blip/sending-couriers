@@ -4,10 +4,14 @@
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
   <application android:label="Courier Income" android:icon="@drawable/approved_launcher" android:theme="@style/AppTheme" android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:supportsRtl="false" android:enableOnBackInvokedCallback="true">
     <activity android:name=".MainActivity" android:exported="true" android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|uiMode" android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
     </activity>
+    <activity android:name=".LiveCapturePermissionActivity" android:exported="false" />
+    <service android:name=".LiveCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
     <provider android:name=".ExportProvider" android:authorities="ru.courier.finance.exports" android:exported="false" android:grantUriPermissions="true" />
     <service android:name="androidx.work.impl.foreground.SystemForegroundService" android:foregroundServiceType="dataSync" tools:node="merge" tools:replace="android:foregroundServiceType" />
   </application>

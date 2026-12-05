@@ -2889,3 +2889,9 @@ html,body {
   #app.form-page .slot-editor-heading { grid-template-columns:76px minmax(0,1fr) 40px; }
   #app.form-page .slot-editor-heading h1 { font-size:18px!important; }
 }
+
+.live-capture-start { margin-top: 12px; }
+.live-capture-review { max-width: min(440px, calc(100vw - 24px)); }
+.live-capture-review ol { max-height: 36vh; overflow-y: auto; padding-inline-start: 24px; }
+.live-capture-review li { padding-block: 4px; overflow-wrap: anywhere; }
+.live-capture-review .actions { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -153,6 +153,19 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> handleBack());
     }
 
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        reviewLiveCaptureIntent(intent);
+    }
+
+    private void reviewLiveCaptureIntent(Intent intent) {
+        if (web != null && intent != null && LiveCaptureService.ACTION_REVIEW.equals(intent.getAction())) {
+            web.evaluateJavascript("typeof window.reviewLiveCapture === 'function' && (window.reviewLiveCapture(), true)",
+                    handled -> { if ("true".equals(handled)) intent.setAction(null); });
+        }
+    }
+
     private static WebResourceResponse blocked() {
         return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", null, new ByteArrayInputStream(new byte[0]));
     }
@@ -314,7 +327,38 @@ public final class MainActivity extends Activity {
                 return result.getPath().startsWith(root.getPath()+File.separator)&&(!result.exists()||result.delete());
             }catch(Exception ignored){return false;}
         }
-        @JavascriptInterface public void ready() { }
+        @JavascriptInterface public void ready() {
+            runOnUiThread(() -> reviewLiveCaptureIntent(getIntent()));
+        }
+        @JavascriptInterface public void startLiveCapture(String slotId, String date) {
+            if (slotId == null || slotId.isEmpty() || slotId.length() > 120 || date == null) return;
+            runOnUiThread(() -> {
+                try {
+                    if (LiveCaptureService.busy || LiveCaptureJournal.read(MainActivity.this) != null) {
+                        error("Завершите или проверьте предыдущий сеанс захвата.");
+                        return;
+                    }
+                    startActivity(new Intent(MainActivity.this,LiveCapturePermissionActivity.class)
+                            .putExtra(LiveCaptureService.SLOT,slotId).putExtra(LiveCaptureService.DATE,date));
+                } catch (Exception failure) { error("Не удалось открыть захват заказов."); }
+            });
+        }
+        @JavascriptInterface public String pendingLiveCapture() {
+            try {
+                JSONObject snapshot=LiveCaptureJournal.read(MainActivity.this);
+                if (snapshot == null) return LiveCaptureService.busy ? "{\"active\":true}" : "null";
+                if (LiveCaptureService.busy && !snapshot.optBoolean("finished")) return "{\"active\":true}";
+                return snapshot.toString();
+            } catch (Exception failure) { return "{\"error\":\"Не удалось прочитать сохранённый сеанс.\"}"; }
+        }
+        @JavascriptInterface public boolean clearLiveCapture(String id) {
+            if (id == null) return false;
+            try {
+                JSONObject snapshot=LiveCaptureJournal.read(MainActivity.this);
+                if (LiveCaptureService.busy && (snapshot == null || !snapshot.optBoolean("finished"))) return false;
+                return LiveCaptureJournal.clear(MainActivity.this,id);
+            } catch (Exception failure) { return false; }
+        }
         @JavascriptInterface public void importVideo() {
             runOnUiThread(() -> {
                 try {

@@ -17,3 +17,7 @@
 
 ## Next pending item
 - Recover remaining browser scenarios using current approved interactions and unchanged financial contracts; then finish the residual code audit and repeat package acceptance for the final exact candidate. Keep the approved visuals, main branch and release unchanged.
+
+## Live capture checkpoint
+- Working branch `feature/live-order-capture` builds on `fix/home-pace-slot-1.7.38`. The user-visible entry point is in saved slots. Existing video import remains available.
+- Source and unit coverage are separate from physical-device acceptance. See [live capture milestones](../MILESTONES.md) for the open device and signing gates.
