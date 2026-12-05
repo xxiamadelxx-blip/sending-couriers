@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   calculate, emptyState, markdownReport, mergeImport, normalizeState,
-  paceText, reserveText, upsertEntry
+  paceText, reserveText, upsertEntry, slotOrdersAtPace
 } from '../web/core.mjs';
 
 const period = '2026-10-02';
@@ -81,4 +81,10 @@ test('Markdown exports the computed partial pace and explains missing counters w
   assert.match(md, /\| 2026-10-10 \| 14 \| — \|/);
   assert.doesNotMatch(md, /Если набор дней.*темп и запас не определяются/);
   assert.doesNotMatch(md, /NaN|Infinity/);
+});
+
+test('slot order minimum rounds up and keeps exact pace boundaries', () => {
+  for (const [hours, orders] of [[0.5, 2], [4, 9], [10, 21], [10.25, 22], [24, 51]]) {
+    assert.equal(slotOrdersAtPace(hours, 2.1), orders);
+  }
 });

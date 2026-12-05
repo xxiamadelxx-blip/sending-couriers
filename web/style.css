@@ -2635,6 +2635,34 @@ html,body {
   text-underline-offset:3px;
 }
 
+
+#app.overview .pace-slot {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: .875rem;
+  color: var(--muted);
+}
+#app.overview .pace-slot-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+#app.overview .pace-slot-row > :last-child {
+  color: var(--ink);
+  font-weight: 650;
+}
+#app.overview .pace-slot input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  accent-color: var(--accent);
+  touch-action: pan-y;
+}
+
 /* Secondary-screen redesign: warmer, quieter surfaces; the Home dashboard
    and its coral pace signal remain on the original palette. */
 #app.period-page,

@@ -2,7 +2,7 @@ import { emptyForecast, normalizeForecast, mergeForecast, forecastReport, weekPl
 export const RATE = 360;
 export const THRESHOLD = 1.8;
 export const SCHEMA_VERSION = 6;
-export const APP_VERSION = '1.7.37';
+export const APP_VERSION = '1.7.38';
 export const MIN_PAYMENT_HOURS = 80;
 export const PREMIUM_PACE = 2.8;
 export const PREMIUM_PERCENT = 5;
@@ -204,6 +204,9 @@ function percentage(amount, percent) {
   return Number(cents) / 100;
 }
 function requiredOrderCount(hundredths, pace) { return Number((BigInt(hundredths) * BigInt(Math.round(pace*1000)) + 99999n) / 100000n); }
+export function slotOrdersAtPace(hours, pace) {
+  return requiredOrderCount(Math.round(hours * 100), pace);
+}
 function reachesPace(hundredths, orders, pace) { return BigInt(orders)*100000n >= BigInt(hundredths)*BigInt(Math.round(pace*1000)); }
 export function emptyState() { return { schemaVersion: SCHEMA_VERSION, entries: [], closures: {}, settings: normalizeSettings(), forecast:emptyForecast() }; }
 function normalizeCycleOpening(raw, anchor) {
