@@ -76,6 +76,14 @@ final class LiveOrderCards {
         return changed;
     }
 
+    String readyOrderNumber(YandexScreenParser.Candidate detail, String date) throws JSONException {
+        if (detail==null) return null;
+        String number=toCard(detail).optString("orderNumber");
+        if (number.isEmpty()) return null;
+        JSONObject current=cards.get("id:"+number);
+        return current!=null && complete(current,date)?number:null;
+    }
+
     static boolean complete(JSONObject card, String date) {
         if (card.optBoolean("conflict") || card.optBoolean("uncertainNumber") || !"COMPLETED".equals(card.optString("status"))
                 || (!card.has("orderNumber") && !card.has("totalKopecks"))) return false;

@@ -47,6 +47,7 @@ public final class LiveCaptureService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final LiveFrameGate gate = new LiveFrameGate();
     private final LiveOrderCards cards = new LiveOrderCards();
+    private final LiveCaptureAck savedCards = new LiveCaptureAck();
     private HandlerThread thread;
     private Handler worker;
     private MediaProjection projection;
@@ -61,6 +62,7 @@ public final class LiveCaptureService extends Service {
     private long started;
     private Image pendingImage;
     private boolean reviewAfterStop, screenReceiverRegistered;
+    private boolean journalDirty;
     private final Runnable recognize = () -> recognizePending(false);
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -206,6 +208,7 @@ public final class LiveCaptureService extends Service {
                 return;
             }
             if (!gate.newScene(signature)) return;
+            main.post(() -> { if (overlay!=null) overlay.clearSaved(); });
             recyclePending();
             pendingImage=image;
             image=null;
@@ -234,10 +237,21 @@ public final class LiveCaptureService extends Service {
             status="Распознаём карточку";
             YandexScreenParser.Candidate detail=ocr.recognizeLiveOrder(frame,date);
             if (destroyed) return;
-            if (cards.add(detail)) LiveCaptureJournal.write(this,snapshot());
+            journalDirty=cards.add(detail) || journalDirty;
+            boolean confirmation=false;
+            if (journalDirty) {
+                String ready=cards.readyOrderNumber(detail,date);
+                boolean verify=!draining && savedCards.pending(ready);
+                LiveCaptureJournal.write(this,snapshot(),verify);
+                journalDirty=false;
+                confirmation=savedCards.confirm(ready,verify);
+            }
             complete=cards.complete(date);
             partial=cards.size()-complete;
             status=detail==null?"Покажите открытую карточку заказа.":"Покажите следующую карточку или недостающие поля.";
+            if (confirmation) main.post(() -> {
+                if (!stopping && !paused && !destroyed && overlay!=null) overlay.showSaved();
+            });
             if (cards.size()>=LiveOrderCards.LIMIT) main.post(() -> stopCapture("Достигнут предел карточек сеанса."));
         } catch (Exception failure) {
             status="Ошибка чтения или записи. Уже сохранённые карточки можно восстановить.";
@@ -297,6 +311,7 @@ public final class LiveCaptureService extends Service {
     private void togglePause() {
         if (stopping || worker==null) return;
         paused=!paused;
+        if (paused && overlay!=null) overlay.clearSaved();
         status=paused?"Пауза":"Откройте карточку заказа в Яндекс Про.";
         worker.post(() -> {
             try {

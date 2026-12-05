@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 final class LiveCaptureJournal {
     private LiveCaptureJournal() { }
@@ -24,16 +25,26 @@ final class LiveCaptureJournal {
         } catch (java.io.FileNotFoundException missing) { return null; }
     }
 
-    static synchronized void write(Context context, JSONObject snapshot) throws IOException {
+    static void write(Context context, JSONObject snapshot) throws IOException {
+        write(context,snapshot,false);
+    }
+
+    static synchronized void write(Context context, JSONObject snapshot, boolean verify) throws IOException {
         AtomicFile file = file(context);
+        byte[] expected=snapshot.toString().getBytes(StandardCharsets.UTF_8);
         FileOutputStream stream = file.startWrite();
         try {
-            stream.write(snapshot.toString().getBytes(StandardCharsets.UTF_8));
+            stream.write(expected);
+            if (verify) stream.getFD().sync();
             file.finishWrite(stream);
         } catch (IOException failure) {
             file.failWrite(stream);
             throw failure;
         }
+        // AtomicFile.finishWrite does not report every rename/sync failure.
+        // Confirm this snapshot before showing the success indicator.
+        if (verify && !Arrays.equals(expected,file.readFully()))
+            throw new IOException("Capture journal did not persist the verified snapshot");
     }
 
     static synchronized boolean clear(Context context, String id) throws Exception {

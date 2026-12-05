@@ -93,4 +93,16 @@ public class LiveCaptureTest {
                 "completed_at","2026-10-29T12:20","time_pair_confidence","94");
         assertSame(differentTime,LiveOrderReading.prefer(differentTime,strongFocus(),"2026-10-29"));
     }
+
+    @Test public void showsConfirmationOnceAndOnlyAfterVerifiedSave() {
+        LiveCaptureAck ack=new LiveCaptureAck();
+        assertFalse(ack.confirm(null,true));       // incomplete card
+        assertFalse(ack.confirm("",true));
+        assertFalse(ack.confirm("one",false));    // unsuccessful or unverified write
+        assertTrue(ack.pending("one"));
+        assertTrue(ack.confirm("one",true));
+        assertFalse(ack.pending("one"));
+        assertFalse(ack.confirm("one",true));     // duplicate frame
+        assertTrue(ack.confirm("two",true));      // next saved card
+    }
 }
