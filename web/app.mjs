@@ -319,19 +319,7 @@ function summary() {
   const gap = s.pace == null ? null : s.requiredOrders - s.orders;
   app.innerHTML=summaryMarkup(s,payout,cycle,gap,selectedPeriod);
   bottomNav('summary'); drawPaceGauge(s.pace, s.terms.basePace,s.paymentConditions.paceMet);
-  const slotSlider = $('#paceSlotHours');
-  if (slotSlider) {
-    const updateSlotEstimate = () => {
-      paceSlotHours = slotSlider.valueAsNumber;
-      const duration = hoursText(paceSlotHours) + ' ч';
-      const orders = slotOrdersAtPace(paceSlotHours, SLOT_PACE);
-      $('#paceSlotDuration').textContent = duration;
-      slotSlider.setAttribute('aria-valuetext', duration);
-      $('#paceSlotResult').value = `${orders} ${orderWord(orders)}`;
-    };
-    slotSlider.addEventListener('input', updateSlotEstimate);
-    updateSlotEstimate();
-  }
+  bindPaceSlot();
   $('#homeEmptyAdd')?.addEventListener('click',()=>form());
   $('#choosePeriod').addEventListener('click', history);
   $('#export').addEventListener('click', openExportDialog); resetScroll();
@@ -353,6 +341,51 @@ function summary() {
     });
     dialog.showModal();
   });refreshWeather();
+}
+
+function bindPaceSlot() {
+  const slider = $('#paceSlotHours');
+  if (!slider) return;
+
+  const less = $('#paceSlotLess'), more = $('#paceSlotMore');
+  const durationLabel = $('#paceSlotDuration'), result = $('#paceSlotResult');
+  const minimum = Number(slider.min), maximum = Number(slider.max), step = Number(slider.step);
+  const update = () => {
+    paceSlotHours = slider.valueAsNumber;
+    const duration = hoursText(paceSlotHours) + ' ч';
+    const orders = slotOrdersAtPace(paceSlotHours, SLOT_PACE);
+    durationLabel.textContent = duration;
+    slider.setAttribute('aria-valuetext', duration);
+    result.value = `${orders} ${orderWord(orders)}`;
+    less.disabled = paceSlotHours === minimum;
+    more.disabled = paceSlotHours === maximum;
+  };
+  slider.addEventListener('input', update);
+  less.addEventListener('click', () => { slider.stepDown(); update(); });
+  more.addEventListener('click', () => { slider.stepUp(); update(); });
+
+  // A touch starts at the current value, even when the finger lands off the thumb.
+  // Twelve CSS pixels of horizontal movement changes the value by one step.
+  const track = slider.parentElement;
+  let touchDrag = null;
+  track.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch' || !event.isPrimary) return;
+    event.preventDefault();
+    touchDrag = { id: event.pointerId, x: event.clientX, hours: paceSlotHours };
+    track.setPointerCapture(event.pointerId);
+  });
+  track.addEventListener('pointermove', event => {
+    if (event.pointerId !== touchDrag?.id) return;
+    const steps = Math.trunc((event.clientX - touchDrag.x) / 12);
+    const hours = Math.max(minimum, Math.min(maximum, touchDrag.hours + steps * step));
+    if (hours === slider.valueAsNumber) return;
+    slider.valueAsNumber = hours;
+    update();
+  });
+  track.addEventListener('lostpointercapture', event => {
+    if (event.pointerId === touchDrag?.id) touchDrag = null;
+  });
+  update();
 }
 
 function summaryMarkup(s,payout,cycle,gap,selectedPeriod) {
@@ -378,8 +411,12 @@ function homeFilledMarkup(s,payout,cycle,gap) {
   return `<section class="home-focus" aria-label="Темп периода"><section class="rhythm" aria-labelledby="paceTitle"><div class="pace-hero"><div><h2 id="paceTitle" tabindex="-1">Темп периода</h2><p id="summaryPace" class="hero-pace" tabindex="-1"><strong class="${paceText(s.pace).length > 7 ? 'wide' : paceText(s.pace).length > 5 ? 'compact' : ''}">${paceText(s.pace)}</strong> заказа/ч</p></div><div class="gauge"><canvas id="paceGauge" role="img" aria-label="${s.pace == null ? 'Пока нет данных о темпе' : `Выполнение нормы: ${Math.round(s.pace / s.terms.basePace * 100)}%`}"></canvas><div class="gauge-label" data-state="${s.paymentConditions.paceMet === false ? 'below' : 'other'}"><strong>${s.pace == null ? '—' : Math.round(s.pace / s.terms.basePace * 100) + '%'}</strong><span>Цель ${goalText(s.terms.basePace)}<br>заказа/ч</span></div></div></div>
     <div class="meters" aria-label="Сумма часов и заказов за период"><div class="meter">${icon.clock}<div><p class="meter-value${meterSize(hoursText(s.hours))}" id="summaryHours" tabindex="-1">${hoursText(s.hours)}<span class="unit"> ч</span></p><p class="meter-label">отработано</p></div></div><div class="meter">${icon.package}<div><p class="meter-value${meterSize(s.orders)}" tabindex="-1"><span id="summaryOrders">${s.orders ?? '—'}</span><span class="orders-unit"> ${s.orders == null ? 'заказов' : orderWord(s.orders)}</span></p><p class="meter-label">выполнено</p></div></div></div>
     <div class="pace-block"><div class="norm-row">${icon.target}<span>${gap < 0 ? 'Сверх нормы' : 'До нормы'}</span><div><strong>${gap < 0 ? '+' : ''}${difference ?? '—'}${difference == null ? '' : ' ' + orderWord(difference)}</strong></div></div>${s.reserve != null && s.reserve > 0 ? '<p class="reserve-line" id="summaryReserve">Запас времени без заказов: ' + reserveText(s.reserve) + '</p>' : ''}${s.pace != null && !s.matchedCounters ? '<p class="hint" id="paceNote">Неполные данные · темп по введённым итогам</p>' : ''}<div class="pace-slot">
-      <div class="pace-slot-row"><label for="paceSlotHours">Длительность слота</label><strong id="paceSlotDuration"></strong></div>
-      <input id="paceSlotHours" type="range" min="0.5" max="24" step="0.25" value="${paceSlotHours}" aria-describedby="paceSlotTarget">
+      <div class="pace-slot-row"><label for="paceSlotHours">Длительность слота</label><div class="pace-slot-adjust">
+        <button id="paceSlotLess" type="button" aria-label="Уменьшить на 30 минут">−</button>
+        <strong id="paceSlotDuration"></strong>
+        <button id="paceSlotMore" type="button" aria-label="Увеличить на 30 минут">+</button>
+      </div></div>
+      <div class="pace-slot-track"><input id="paceSlotHours" type="range" min="0.5" max="24" step="0.5" value="${paceSlotHours}" aria-describedby="paceSlotTarget"></div>
       <div class="pace-slot-row"><span id="paceSlotTarget">Для темпа ${goalText(SLOT_PACE)}</span><output id="paceSlotResult" for="paceSlotHours"></output></div>
     </div></div></section></section>${paymentStatus(s)}
     <section class="income-hero" aria-labelledby="incomeTitle"><h2 id="incomeTitle">Общий доход</h2><div id="summaryGross">${amount(s.grossUserIncome, true)}</div><div class="income-parts"><div><span>За часы</span><strong>${esc(money(s.hourlyBase))}</strong></div><div><span>Чаевые</span><strong>${esc(money(s.tips))}</strong></div><div><span>Бонусы отдельно</span><strong>${esc(money(s.separateBonus))}</strong></div><div><span>Удержания</span><strong>${esc(money(s.deductions))}</strong></div></div><section class="payouts" aria-label="Выплаты"><div id="summaryPaid"><h2>Выплачено</h2>${amount(s.paidReward)}</div><div class="payout-owed"><div class="payout-owed-heading"><h2>Осталось выплатить</h2><div id="summaryOwed">${amount(payout.amount)}</div></div>${payout.premiumTotal > 0 && payout.amount != null ? `<div class="payout-premium-breakdown" id="summaryOwedPremium"><div><span>В том числе расчётные премии</span><strong>${esc(money(payout.premiumTotal))}</strong></div><small>За темп: ${esc(money(payout.pacePremium))}</small><small>За 12 недель: ${esc(money(payout.cyclePremium))}</small></div>` : ''}</div></section></section>

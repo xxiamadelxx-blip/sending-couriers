@@ -36,7 +36,7 @@ test('Home keeps one accessible dashboard with identical empty and filled presen
       for (const entries of [[], richSample]) {
         const captures = [];
         for (const side of Object.keys(roots)) {
-          const context = await browser.newContext({ viewport: { width, height: 844 }, timezoneId: 'Europe/Moscow', locale: 'ru-RU' });
+          const context = await browser.newContext({ viewport: { width, height: 844 }, timezoneId: 'Europe/Moscow', locale: 'ru-RU', hasTouch: true });
           try {
             const origin = `http://127.0.0.1:${server.address().port}/${side}/`;
             const page = await context.newPage();
@@ -67,6 +67,35 @@ test('Home keeps one accessible dashboard with identical empty and filled presen
             }
             assert.deepEqual(errors, []);
             if (roots.reference) captures.push(await page.screenshot({ fullPage: true }));
+            if (side === 'current' && entries.length && width === 360 && theme === 'dark') {
+              const slider = deck.getByRole('slider', { name: 'Длительность слота' });
+              const result = deck.locator('#paceSlotResult');
+              assert.equal(await slider.inputValue(), '4');
+              const box = await slider.boundingBox();
+              assert.ok(box.height >= 44);
+              const x = Math.round(box.x + box.width / 2);
+              const y = Math.round(box.y + box.height / 2);
+              const client = await context.newCDPSession(page);
+              const touch = (type, position) => client.send('Input.dispatchTouchEvent', {
+                type, touchPoints: position == null ? [] : [{ x: position, y, radiusX: 15, radiusY: 15 }],
+              });
+
+              await touch('touchStart', x);
+              await touch('touchEnd', null);
+              assert.equal(await slider.inputValue(), '4', 'tapping off the thumb must not jump');
+              await touch('touchStart', x);
+              await touch('touchMove', x + 7);
+              assert.equal(await slider.inputValue(), '4', 'small movement must stay on the same step');
+              await touch('touchMove', x + 13);
+              await touch('touchEnd', null);
+              assert.equal(await slider.inputValue(), '4.5');
+              assert.equal(await result.innerText(), '10 заказов');
+              assert.equal(await slider.evaluate(input => getComputedStyle(input).outlineStyle), 'none');
+              await slider.press('ArrowRight');
+              assert.equal(await slider.inputValue(), '5');
+              await deck.getByRole('button', { name: 'Уменьшить на 30 минут' }).tap();
+              assert.equal(await slider.inputValue(), '4.5');
+            }
             if (!entries.length) {
               await deck.getByRole('button', { name: 'Добавить первый слот' }).click();
               assert.equal(await page.getByRole('heading', { name: 'Добавить слот' }).count(), 1);
