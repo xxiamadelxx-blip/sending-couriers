@@ -21,4 +21,6 @@
 ## Live capture checkpoint
 - Working branch `feature/live-order-capture` builds on `fix/home-pace-slot-1.7.38`. The user-visible entry point is in saved slots. Existing video import remains available.
 - [GitHub run 47571021602](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47571021602) passed JavaScript and Python regressions, Android unit tests and the unsigned transfer build on `26117be`. It did not launch Android or use installation credentials.
-- No real Yandex Pro files or signed-in test device were available in the active environment. The original signer and authentic predecessor were unavailable. See [live capture milestones](../MILESTONES.md) for the open device and signing gates.
+- No real Yandex Pro files or signed-in test device were available in the active environment. The original signer is accessible via the signing runbook; the previously delivered 1.7.38 is the comparison baseline, not a confirmed installation on the owner’s phone. See [live capture milestones](../MILESTONES.md) for the open device and signing gates.
+
+- In 1.7.39 the floating timer opens compact pause/stop controls, not an expandable results panel. Manual stop opens in-app review; system stop keeps recoverable results without opening a window.

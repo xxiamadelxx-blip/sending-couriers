@@ -72,8 +72,7 @@ public final class LiveCaptureService extends Service {
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (overlay != null) overlay.update((SystemClock.elapsedRealtime()-started)/1000,
-                    complete,partial,paused,status);
+            if (overlay != null) overlay.update((SystemClock.elapsedRealtime()-started)/1000,complete,partial,paused,status);
             if (!finished && !destroyed) main.postDelayed(this,1000);
         }
     };
@@ -113,8 +112,7 @@ public final class LiveCaptureService extends Service {
             if (projection == null) throw new IllegalStateException("No capture consent");
             projection.registerCallback(projectionEvents,main);
             LiveCaptureJournal.write(this,snapshot());
-            overlay=new LiveCaptureOverlay(this,() -> stopCapture("Захват остановлен."),
-                    this::togglePause,this::cancel,this::openReview);
+            overlay=new LiveCaptureOverlay(this,this::stopAndReview,this::togglePause);
             overlay.show();
             IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_OFF);
             if (Build.VERSION.SDK_INT>=33) registerReceiver(screenOff,filter,Context.RECEIVER_NOT_EXPORTED);
@@ -323,6 +321,7 @@ public final class LiveCaptureService extends Service {
     private void stopCapture(String reason) {
         if (stopping) return;
         stopping=true;
+        if (overlay != null) overlay.finishing();
         main.removeCallbacks(expire);
         endReason=reason;
         if (worker == null) { finishCapture(); return; }
@@ -355,20 +354,14 @@ public final class LiveCaptureService extends Service {
         try { LiveCaptureJournal.write(this,snapshot()); }
         catch (Exception failure) { status="Не удалось завершить запись. Откройте сохранённые карточки."; }
         stopForeground(STOP_FOREGROUND_REMOVE);
-        if (reviewAfterStop) { openReview(); return; }
-        if (overlay == null) { stopSelf(); return; }
-        overlay.finish();
-        main.removeCallbacks(tick);
-        main.post(tick);
-        main.postDelayed(this::stopSelf,120_000L);
+        if (reviewAfterStop && getSystemService(android.os.PowerManager.class).isInteractive()) { openReview(); return; }
+        stopSelf(); // System stop/expiry keeps the saved review without interrupting the foreground app.
     }
 
-    private void cancel() {
-        if (finished) openReview();
-        else {
-            reviewAfterStop=true;
-            stopCapture("Сеанс остановлен. Удаление подтверждается в предпросмотре.");
-        }
+    private void stopAndReview() {
+        if (stopping) return;
+        reviewAfterStop=true;
+        stopCapture("Захват остановлен.");
     }
 
     private void openReview() {

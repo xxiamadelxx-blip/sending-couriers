@@ -2,175 +2,196 @@ package ru.courier.finance;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Insets;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.util.DisplayMetrics;
+import android.util.TypedValue;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.WindowInsets;
 import android.view.WindowManager;
-import android.widget.Button;
+import android.view.WindowMetrics;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.Locale;
 
+/** A draggable, touch-bounded recorder control. Review and import belong in Shift Control. */
 final class LiveCaptureOverlay {
-    private static final int PANEL = 0xff161e24, INK = 0xffffeedd, ACCENT = 0xffff7a57;
+    private static final int PANEL = 0xff28221e, INK = 0xffffeedd, ACCENT = 0xffff944d, DARK = 0xff251709;
+    private static final int HEIGHT = 48, BUBBLE_WIDTH = 78, PAUSE_WIDTH = 48, STOP_WIDTH = 64;
     private final Context context;
     private final WindowManager manager;
     private final WindowManager.LayoutParams position;
-    private final LinearLayout panel, details, finishActions;
-    private final TextView summary, status;
-    private final Button toggle, stop, pause;
-    private boolean expanded, attached, ended;
+    private final LinearLayout row;
+    private final TextView bubble, stop, pause;
+    private boolean expanded, attached, stopping, paused;
+    private long seconds;
+    private int complete, partial;
+    private String status = "Подготовка";
 
-    LiveCaptureOverlay(Context context, Runnable stopAction, Runnable pauseAction,
-                       Runnable cancelAction, Runnable reviewAction) {
-        this.context = context;
-        manager = context.getSystemService(WindowManager.class);
-        position = new WindowManager.LayoutParams(-2,-2,
+    LiveCaptureOverlay(Context context, Runnable stopAction, Runnable pauseAction) {
+        if (Build.VERSION.SDK_INT>=30) {
+            Display display=context.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
+            this.context=context.createDisplayContext(display)
+                    .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,null);
+        } else {
+            this.context=context;
+        }
+        manager = this.context.getSystemService(WindowManager.class);
+        position = new WindowManager.LayoutParams(dp(BUBBLE_WIDTH),dp(HEIGHT),
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT);
-        position.gravity = Gravity.TOP | Gravity.START;
+        position.gravity = Gravity.TOP | Gravity.RIGHT;
         position.x = dp(12);
         position.y = dp(96);
-        panel = new LinearLayout(context);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(6),dp(4),dp(6),dp(4));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(PANEL);
-        background.setCornerRadius(dp(14));
-        panel.setBackground(background);
-        LinearLayout row = row();
-        summary = text();
-        summary.setPadding(dp(8),0,dp(8),0);
-        summary.setMinHeight(dp(44));
-        summary.setGravity(Gravity.CENTER_VERTICAL);
-        summary.setTextColor(ACCENT);
-        row.addView(summary);
-        stop = button(row,"Стоп",stopAction);
-        toggle = button(row,"⌄",() -> { expanded = !expanded; applyExpansion(); });
-        toggle.setContentDescription("Развернуть или свернуть виджет");
-        panel.addView(row);
-
-        details = new LinearLayout(context);
-        details.setOrientation(LinearLayout.VERTICAL);
-        status = text();
-        status.setMaxWidth(dp(246));
-        status.setPadding(dp(8),0,dp(8),0);
-        details.addView(status);
-        LinearLayout actions = row();
-        pause = button(actions,"Пауза",pauseAction);
-        button(actions,"Отменить",cancelAction);
-        details.addView(actions);
-        panel.addView(details);
-        finishActions = row();
-        button(finishActions,"Отменить",cancelAction);
-        button(finishActions,"Импортировать",reviewAction);
-        panel.addView(finishActions);
-        finishActions.setVisibility(View.GONE);
-        panel.setElevation(dp(6));
-        applyExpansion();
-
-        summary.setOnTouchListener(new View.OnTouchListener() {
+        row = new LinearLayout(this.context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        row.setBackground(background(PANEL));
+        stop = action("Стоп", INK, STOP_WIDTH, stopAction);
+        pause = action("Ⅱ", INK, PAUSE_WIDTH, pauseAction);
+        bubble = action("", DARK, BUBBLE_WIDTH, () -> {
+            if (stopping) return;
+            expanded = !expanded;
+            applyExpansion();
+        });
+        bubble.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        bubble.setBackground(background(ACCENT));
+        bubble.setOnTouchListener(new View.OnTouchListener() {
+            private final int slop = ViewConfiguration.get(context).getScaledTouchSlop();
             private float downX, downY;
             private int startX, startY;
+            private boolean dragging, multiTouch;
+
             @Override public boolean onTouch(View view, MotionEvent event) {
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         downX=event.getRawX(); downY=event.getRawY();
                         startX=position.x; startY=position.y;
+                        dragging=false; multiTouch=false;
+                        return true;
+                    case MotionEvent.ACTION_POINTER_DOWN:
+                        multiTouch=true;
                         return true;
                     case MotionEvent.ACTION_MOVE:
-                        position.x=startX+Math.round(event.getRawX()-downX);
-                        position.y=startY+Math.round(event.getRawY()-downY);
+                        if (multiTouch) return true;
+                        float dx=event.getRawX()-downX, dy=event.getRawY()-downY;
+                        if (!dragging && Math.max(Math.abs(dx),Math.abs(dy)) <= slop) return true;
+                        dragging=true;
+                        position.x=startX-Math.round(dx); // RIGHT gravity anchors the timer during expansion.
+                        position.y=startY+Math.round(dy);
                         constrain();
                         return true;
                     case MotionEvent.ACTION_UP:
-                        view.performClick();
+                        if (!dragging && !multiTouch) view.performClick();
                         return true;
-                    default: return true;
+                    default:
+                        return true;
                 }
             }
         });
+        applyExpansion();
     }
 
-    private TextView text() {
-        TextView view=new TextView(context);
-        view.setTextColor(INK);
-        view.setTextSize(13);
+    private GradientDrawable background(int color) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(HEIGHT / 2));
+        return bg;
+    }
+
+    private TextView action(String label, int color, int width, Runnable action) {
+        TextView view = new TextView(context);
+        view.setText(label);
+        view.setTextColor(color);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        view.setGravity(Gravity.CENTER);
+        view.setSingleLine(true);
+        view.setIncludeFontPadding(false);
+        view.setFocusable(true);
+        view.setForeground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),null,background(0xffffffff)));
+        view.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View v, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(v,info);
+                info.setClassName(android.widget.Button.class.getName());
+            }
+        });
+        view.setOnClickListener(v -> action.run());
+        row.addView(view,new LinearLayout.LayoutParams(dp(width),dp(HEIGHT)));
         return view;
-    }
-
-    private LinearLayout row() {
-        LinearLayout row=new LinearLayout(context);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        return row;
-    }
-
-    private Button button(LinearLayout parent, String label, Runnable action) {
-        Button button=new Button(context);
-        button.setText(label);
-        button.setAllCaps(false);
-        button.setTextSize(13);
-        button.setTextColor(INK);
-        button.setMinimumWidth(dp(44));
-        button.setMinWidth(dp(44));
-        button.setMinimumHeight(dp(44));
-        button.setMinHeight(dp(44));
-        button.setPadding(dp(8),0,dp(8),0);
-        button.setBackgroundTintList(ColorStateList.valueOf(0xff30393d));
-        button.setOnClickListener(v -> action.run());
-        parent.addView(button);
-        return button;
     }
 
     private int dp(int value) { return Math.round(value*context.getResources().getDisplayMetrics().density); }
 
     void show() {
-        manager.addView(panel,position);
+        manager.addView(row,position);
         attached=true;
+        constrain();
     }
 
-    void update(long seconds, int complete, int partial, boolean paused, String message) {
-        summary.setText(String.format(Locale.ROOT,"%s %02d:%02d · %d",ended?"✓":paused?"Ⅱ":"●",seconds/60,seconds%60,complete));
-        summary.setContentDescription((ended?"Захват завершён":paused?"Захват на паузе":"Захват активен")
-                +", распознано заказов: "+complete);
-        status.setText("Неполные карточки: "+partial+"\n"+message);
-        pause.setText(paused?"Продолжить":"Пауза");
+    void update(long seconds, int complete, int partial, boolean paused, String status) {
+        if (stopping) return;
+        this.seconds=seconds;
+        this.paused=paused;
+        this.complete=complete; this.partial=partial; this.status=status;
+        bubble.setText(String.format(Locale.ROOT,"%s %02d:%02d",paused?"Ⅱ":"●",seconds/60,seconds%60));
+        bubble.setContentDescription((paused?"Захват на паузе":"Захват активен")
+                +", "+seconds/60+" мин "+seconds%60+" сек. "+(expanded?"Свернуть":"Управление записью")
+                +". Заказов: "+complete+", неполных карточек: "+partial+". "+status);
+        pause.setText(paused?"▶":"Ⅱ");
+        pause.setContentDescription(paused?"Продолжить захват":"Пауза");
     }
 
-    void finish() {
-        ended=true;
-        stop.setVisibility(View.GONE);
-        pause.setVisibility(View.GONE);
-        finishActions.setVisibility(View.VISIBLE);
-        expanded=true;
+    void finishing() {
+        stopping=true;
+        expanded=false;
+        bubble.setText("…");
+        bubble.setContentDescription("Завершение захвата");
         applyExpansion();
     }
 
     private void applyExpansion() {
-        details.setVisibility(expanded?View.VISIBLE:View.GONE);
-        if (ended) finishActions.setVisibility(View.VISIBLE);
-        toggle.setText(expanded?"⌃":"⌄");
-        if(attached) panel.post(this::constrain);
+        stop.setVisibility(expanded?View.VISIBLE:View.GONE);
+        pause.setVisibility(expanded?View.VISIBLE:View.GONE);
+        position.width=dp(BUBBLE_WIDTH+(expanded?STOP_WIDTH+PAUSE_WIDTH:0));
+        if (attached) constrain();
+        update(seconds,complete,partial,paused,status);
     }
 
-    void layoutChanged() { if (attached) panel.post(this::constrain); }
+    void layoutChanged() { if (attached) row.post(this::constrain); }
 
     private void constrain() {
         if (!attached) return;
-        DisplayMetrics bounds = new DisplayMetrics();
-        manager.getDefaultDisplay().getMetrics(bounds);
-        position.x=Math.max(0,Math.min(position.x,bounds.widthPixels-panel.getWidth()));
-        position.y=Math.max(0,Math.min(position.y,bounds.heightPixels-panel.getHeight()));
-        manager.updateViewLayout(panel,position);
+        int width,height;
+        if (Build.VERSION.SDK_INT>=30) {
+            WindowMetrics metrics=manager.getCurrentWindowMetrics();
+            Rect bounds=metrics.getBounds();
+            Insets bars=metrics.getWindowInsets().getInsetsIgnoringVisibility(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            width=bounds.width()-bars.left-bars.right;
+            height=bounds.height()-bars.top-bars.bottom;
+        } else {
+            DisplayMetrics metrics=new DisplayMetrics();
+            manager.getDefaultDisplay().getMetrics(metrics);
+            width=metrics.widthPixels; height=metrics.heightPixels;
+        }
+        position.x=Math.max(0,Math.min(position.x,width-position.width));
+        position.y=Math.max(0,Math.min(position.y,height-position.height));
+        manager.updateViewLayout(row,position);
     }
 
     void close() {
         if (!attached) return;
         attached=false;
-        manager.removeViewImmediate(panel);
+        manager.removeViewImmediate(row);
     }
 }
