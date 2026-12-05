@@ -30,4 +30,15 @@ public class LiveCaptureTest {
         assertFalse(values.containsKey("started_at"));
         assertEquals("2026-10-29T12:20", values.get("completed_at"));
     }
+    @Test public void liveStatusIsExplicitAndCanCarryDisplayedPayments() {
+        String card = "Номер заказа: 123456-10001\nНачало: 29.10.2026 12:00\nЗавершение: 29.10.2026 12:20"
+                + "\nИтого: 250 ₽\nЧаевые: 25 ₽\nДоплата: 50 ₽";
+        Map<String,String> waiting = LiveOrderCards.readFields(YandexScreenParser.liveOrderDetail(card+"\nСтатус: Не завершён", ""));
+        assertNull(waiting.get("status"));
+        Map<String,String> completed = LiveOrderCards.readFields(YandexScreenParser.liveOrderDetail(card+"\nСтатус: Завершён", ""));
+        assertEquals("COMPLETED", completed.get("status"));
+        assertEquals("25000", completed.get("total_kopecks"));
+        assertEquals("2500", completed.get("tips_kopecks"));
+        assertEquals("5000", completed.get("bonus_kopecks"));
+    }
 }

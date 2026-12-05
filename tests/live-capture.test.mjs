@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,upsertEntry} from '../web/core.mjs';
 import {importLiveCapture} from '../web/live-capture.mjs';
+import {importDays} from '../web/forecast.mjs';
 
 const date = '2026-10-24';
 const slotId = 'slot-test';
@@ -38,4 +39,26 @@ test('incomplete, conflicting, outside-date and ambiguous cards stay out of conf
   assert.equal(result.review.length,4);
   assert.equal(result.next.entries[0].dailyOrders,28);
   assert.throws(()=>importLiveCapture(state(),{...session([]),slotId:'missing'}),/слот/i);
+});
+test('enriches a previously imported order without increasing the selected slot count',()=>{
+  let original=state(28);
+  original={...original,forecast:importDays(original.forecast,[{
+    date,orders:28,ordersConfirmed:true,orderEvidence:[{id:'xls-row',orderNumber:'1234560000',visibleMin:745}]
+  }],'sheets_import')};
+  const result=importLiveCapture(original,session([card('1234560000')]));
+  assert.equal(result.imported,0);
+  assert.equal(result.enriched,1);
+  assert.equal(result.next.entries[0].dailyOrders,28);
+  assert.equal(result.next.forecast.days[date].orderEvidence[0].id,'xls-row');
+  assert.equal(result.next.forecast.days[date].orderEvidence[0].acceptedMin,725);
+  assert.equal(importLiveCapture(result.next,session([card('1234560000')])).duplicates,1);
+});
+test('keeps the original start date and exact next-day completion',()=>{
+  const result=importLiveCapture(state(),session([
+    card('1234560000',{startedAt:date+'T23:50',completedAt:'2026-10-25T00:10',tipsKopecks:3000})
+  ]));
+  const order=result.next.forecast.days[date].orderEvidence[0];
+  assert.equal(order.deliveredMin,1450);
+  assert.equal(order.capture.completedAt,'2026-10-25T00:10');
+  assert.equal(order.capture.tipsKopecks,3000);
 });

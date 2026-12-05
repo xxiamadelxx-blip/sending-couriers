@@ -139,7 +139,7 @@ window.reviewLiveCapture = () => {
     const cards = (snapshot.cards ?? []).map(card => {
       const values = [['totalKopecks','Итого'],['tipsKopecks','Чаевые'],['bonusKopecks','Доплата']];
       const amount = values.filter(([key])=>card[key]!=null).map(([key,label])=>' · '+label+' '+money(card[key]/100)).join('');
-      return '<li>'+esc(card.orderNumber || 'Номер не виден')+' · '+esc(card.startedAt?.replace('T',' ') ?? 'Начало не видно')
+      return '<li>'+esc(card.orderNumber || (card.uncertainNumber ? 'Номер не читается' : 'Номер не виден'))+' · '+esc(card.startedAt?.replace('T',' ') ?? (card.uncertainTimes ? 'Время не читается' : 'Начало не видно'))
         +' — '+esc(card.completedAt?.replace('T',' ') ?? 'Завершение не видно')+esc(amount)
         +(incomplete.has(card)?' <strong>Требует проверки</strong>':'')+'</li>';
     }).join('');
@@ -149,11 +149,11 @@ window.reviewLiveCapture = () => {
     dialog.setAttribute('aria-labelledby','liveCaptureTitle');
     dialog.innerHTML = `<h2 id="liveCaptureTitle">Заказы из захвата</h2><p>Слот за ${esc(formatDate(snapshot.date))}</p>
       <p>${esc(snapshot.finished ? snapshot.status : 'Сеанс прерван. Показаны сохранённые карточки.')}</p>
-      <p>${failure ? esc(failure) : `К импорту: ${result.imported} · Повторы: ${result.duplicates} · Требуют проверки: ${result.review.length}`}</p>
+      <p>${failure ? esc(failure) : `К импорту: ${result.imported} · Уточнено: ${result.enriched} · Повторы: ${result.duplicates} · Требуют проверки: ${result.review.length}`}</p>
       <ol>${cards}</ol><p id="liveCaptureError" role="alert"></p>
       <div class="actions"><button type="button" class="button outline" id="liveCaptureClose">Закрыть</button>
       <button type="button" class="button outline" id="liveCaptureDiscard">Удалить сеанс</button>
-      <button type="button" class="button primary" id="liveCaptureApply"${result?.imported ? '' : ' disabled'}>Импортировать</button></div>`;
+      <button type="button" class="button primary" id="liveCaptureApply"${result?.imported || result?.enriched ? '' : ' disabled'}>Импортировать</button></div>`;
     document.body.append(dialog);
     dialog.addEventListener('close', () => dialog.remove(), {once:true});
     $('#liveCaptureClose').addEventListener('click', () => dialog.close());
@@ -165,7 +165,7 @@ window.reviewLiveCapture = () => {
     $('#liveCaptureApply').addEventListener('click', () => {
       try {
         const current = importLiveCapture(state,snapshot);
-        if (current.imported) persist(current.next);
+        if (current.imported || current.enriched) persist(current.next);
         const cleared = Native.clearLiveCapture(snapshot.id);
         dialog.close();
         if (view === 'form' && editingId === snapshot.slotId) {
@@ -175,7 +175,7 @@ window.reviewLiveCapture = () => {
         else if (view === 'period') periodDetails();
         else if (view === 'history') history();
         else if (view === 'forecast') forecastScreen?.refresh?.();
-        notify(cleared ? `Импортировано: ${current.imported} ${orderWord(current.imported)}.`
+        notify(cleared ? `Новых: ${current.imported}. Уточнено: ${current.enriched}.`
           : 'Заказы сохранены. Сеанс остался в списке, повторный импорт безопасен.');
       } catch (error) { $('#liveCaptureError').textContent = error.message; }
     });

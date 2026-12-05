@@ -54,7 +54,7 @@ public final class LiveCaptureService extends Service {
     private ImageReader reader;
     private TesseractOcrEngine ocr;
     private LiveCaptureOverlay overlay;
-    private String id, slotId, date;
+    private String id, slotId, date, endReason;
     private volatile boolean stopping, paused, destroyed, finished;
     private volatile int complete, partial;
     private volatile String status = "Подготовка локального распознавания";
@@ -62,7 +62,7 @@ public final class LiveCaptureService extends Service {
     private Image pendingImage;
     private Bitmap pendingFrame;
     private boolean retry, reviewAfterStop, screenReceiverRegistered;
-    private final Runnable recognize = this::recognizePending;
+    private final Runnable recognize = () -> recognizePending(false);
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             stopCapture("Экран заблокирован. Сохранённые карточки доступны для просмотра.");
@@ -93,7 +93,8 @@ public final class LiveCaptureService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) { stopSelf(); return START_NOT_STICKY; }
         if (ACTION_STOP.equals(intent.getAction())) {
-            stopCapture("Захват остановлен.");
+            if (id==null) stopSelf();
+            else stopCapture("Захват остановлен.");
             return START_NOT_STICKY;
         }
         if (id != null) return START_NOT_STICKY;
@@ -196,7 +197,7 @@ public final class LiveCaptureService extends Service {
         Image image=null;
         try {
             image=origin.acquireLatestImage();
-            if (image==null || stopping || paused || ocr==null) return;
+            if (image==null || stopping || paused || ocr==null || SystemClock.elapsedRealtime()-started>=SESSION_MS) return;
             Image.Plane plane=image.getPlanes()[0];
             ByteBuffer pixels=plane.getBuffer();
             int[] signature=sample(image,plane,pixels);
@@ -220,8 +221,8 @@ public final class LiveCaptureService extends Service {
         }
     }
 
-    private void recognizePending() {
-        if (stopping || paused) { recyclePending(); return; }
+    private void recognizePending(boolean draining) {
+        if ((!draining && stopping) || paused || destroyed || ocr==null) { recyclePending(); return; }
         boolean retain=false;
         try {
             if (pendingImage!=null) {
@@ -241,7 +242,7 @@ public final class LiveCaptureService extends Service {
             partial=cards.size()-complete;
             status=detail==null?"Покажите открытую карточку заказа.":"Покажите следующую карточку или недостающие поля.";
             if (cards.size()>=LiveOrderCards.LIMIT) main.post(() -> stopCapture("Достигнут предел карточек сеанса."));
-            if (detail!=null && !retry && !cards.complete(detail,date)) {
+            if (!draining && detail!=null && !retry && !cards.complete(detail,date)) {
                 retry=true;
                 retain=worker.postDelayed(recognize,LiveFrameGate.RETRY_MS);
                 return;
@@ -315,11 +316,14 @@ public final class LiveCaptureService extends Service {
         if (stopping) return;
         stopping=true;
         main.removeCallbacks(expire);
-        status=reason;
+        endReason=reason;
         if (worker == null) { finishCapture(); return; }
         worker.post(() -> {
-            releaseCapture();
-            main.post(this::finishCapture);
+            try { recognizePending(true); }
+            finally {
+                releaseCapture();
+                main.post(this::finishCapture);
+            }
         });
     }
 
@@ -339,6 +343,7 @@ public final class LiveCaptureService extends Service {
         if (destroyed) return;
         if (worker == null) releaseCapture();
         finished=true;
+        status=endReason;
         try { LiveCaptureJournal.write(this,snapshot()); }
         catch (Exception failure) { status="Не удалось завершить запись. Откройте сохранённые карточки."; }
         stopForeground(STOP_FOREGROUND_REMOVE);

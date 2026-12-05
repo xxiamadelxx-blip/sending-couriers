@@ -435,7 +435,10 @@ public final class YandexScreenParser {
         // mistake the "Завершение" timestamp label for a completed status.
         if(status==null) for(String line:lines) {
             String value=normalize(line);
-            if(value.contains("завершён")||value.contains("завершен")) { status="Завершён";break; }
+            boolean completed=recoverStart
+                    ? value.contains("завершён")||value.contains("завершен")
+                    : "COMPLETED".equals(liveOrderStatus(value));
+            if(completed) { status="Завершён";break; }
         }
         String coefficient=valueAfter(lines,"коэффициент\\s+спроса|коэф(?:ф)?\\.?(?:\\s+спроса)?");
         String started=valueAfter(lines,"начало|время\\s+начала");
@@ -462,7 +465,7 @@ public final class YandexScreenParser {
         Integer orderNumberConfidence=hocrOrderNumberConfidence(hocr,extractedOrderNumber);
         if(orderNumberConfidence!=null)
             candidate.add("order_number_confidence","integer",String.valueOf(orderNumberConfidence));
-        addText(candidate,"status",normalizeStatus(status));
+        addText(candidate,"status",recoverStart?normalizeStatus(status):liveOrderStatus(status));
         Long totalKopecks=parseLabeledMoney(total);
         if(totalKopecks==null) totalKopecks=hocrOrderDetailTotal(hocr);
         addMoney(candidate,"total_kopecks",totalKopecks);
@@ -478,6 +481,19 @@ public final class YandexScreenParser {
         if(startConfidence!=null&&endConfidence!=null)
             candidate.add("time_pair_confidence","integer",String.valueOf(Math.min(startConfidence,endConfidence)));
         addIfPresent(out,candidate);
+    }
+
+    private static String liveOrderStatus(String value) {
+        if(value==null) return null;
+        switch(normalize(value)) {
+            case "завершен": case "завершено": case "заказ завершен":
+            case "выполнен": case "выполнено": case "заказ выполнен": case "completed":
+                return "COMPLETED";
+            case "отменен": case "отменено": case "заказ отменен": case "cancelled":
+                return "CANCELLED";
+            default:
+                return null;
+        }
     }
 
     /** Confidence of the date/time digits beside a recognized hOCR label. */
