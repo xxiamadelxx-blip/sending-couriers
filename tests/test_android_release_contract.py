@@ -53,6 +53,7 @@ class AndroidReleaseContractTest(unittest.TestCase):
             "ready": ("void", ()),
             "startLiveCapture": ("void", ("String", "String")),
             "pendingLiveCapture": ("String", ()),
+            "correctLiveCapture": ("boolean", ("String", "int", "String", "String", "String")),
             "clearLiveCapture": ("boolean", ("String",)),
             "importVideo": ("void", ()),
             "importData": ("void", ()),

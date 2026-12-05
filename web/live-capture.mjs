@@ -1,7 +1,8 @@
 import {dateMillis, upsertEntry} from './core.mjs';
-import {importDays, syncSlots} from './forecast.mjs';
+import {addDays, importDays, syncSlots} from './forecast.mjs';
 
 const MAX_CARDS = 500;
+const ORDER_NUMBER = /^\d{1,40}(?:-\d{4,40})?$/;
 function clockValue(stamp) {
   const match = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.exec(stamp ?? '');
   if (!match) return null;
@@ -9,18 +10,42 @@ function clockValue(stamp) {
   catch { return null; }
 }
 
+export function prepareLiveCaptureCorrection(session, index, input) {
+  const cards = session?.cards;
+  if (!Array.isArray(cards) || !Number.isInteger(index) || index < -1 ||
+      (index === -1 ? cards.length >= MAX_CARDS : index >= cards.length))
+    throw new Error('Карточка недоступна для редактирования.');
+  const card = index === -1 ? {} : cards[index] ?? {};
+  if (card.status === 'CANCELLED') throw new Error('Отменённый заказ нельзя добавить как завершённый.');
+  const knownStart = clockValue(card.startedAt);
+  if (knownStart && knownStart.date !== session.date) throw new Error('Дата заказа не совпадает с датой слота.');
+  const orderNumber = String(input.orderNumber ?? '').trim();
+  if (!ORDER_NUMBER.test(orderNumber)) throw new Error('Укажите номер заказа.');
+  if (input.confirmedCompleted !== true && (card.status !== 'COMPLETED' || card.conflict))
+    throw new Error('Подтвердите, что заказ завершён.');
+  const startedAt = session.date + 'T' + String(input.startTime ?? '');
+  const completedAt = (input.endsNextDay === true ? addDays(session.date,1) : session.date)
+    + 'T' + String(input.endTime ?? '');
+  const start = clockValue(startedAt), end = clockValue(completedAt);
+  if (!start || !end) throw new Error('Укажите время принятия и завершения.');
+  const minutes = (end.day - start.day)/60000 + end.minute - start.minute;
+  if (minutes < 0 || minutes > 720) throw new Error('Проверьте время завершения и отметку «на следующий день».');
+  return {orderNumber,startedAt,completedAt};
+}
+
 const observedMoney = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
 
 function observedOrder(card, date, slotId) {
   const start = clockValue(card?.startedAt), end = clockValue(card?.completedAt);
-  const number = /^\d{1,40}(?:-\d{4,40})?$/.test(card?.orderNumber ?? '') ? card.orderNumber : null;
+  const number = ORDER_NUMBER.test(card?.orderNumber ?? '') ? card.orderNumber : null;
   const total = observedMoney(card?.totalKopecks);
   if (!number || card?.conflict || card?.uncertainNumber || card?.status !== 'COMPLETED' || !start || !end || start.date !== date) return null;
   const deliveredMin = end.minute + (end.day - start.day) / 60000;
   if (deliveredMin < start.minute || deliveredMin - start.minute > 720) return null;
   const id = 'live-order:' + number;
   return {id, orderNumber:number, acceptedMin:start.minute, deliveredMin, visibleMin:null,
-    source:'live_capture', confidence:'ORDER_DETAIL_OBSERVED', confirmed:true,
+    source:card.manual === true ? 'live_capture_manual' : 'live_capture',
+    confidence:card.manual === true ? 'ORDER_DETAIL_MANUAL' : 'ORDER_DETAIL_OBSERVED', confirmed:true,
     capture:{slotId, startedAt:card.startedAt, completedAt:card.completedAt, totalKopecks:total,
       tipsKopecks:observedMoney(card.tipsKopecks), bonusKopecks:observedMoney(card.bonusKopecks)}};
 }
@@ -39,7 +64,7 @@ function indexOrder(order, date, ids, numbers) {
 function enrichOrder(earlier, observed) {
   const sources={...earlier.fieldSources};
   for (const field of ['acceptedMin','deliveredMin']) {
-    sources[field]={status:'CONFIRMED',source:'live_capture'};
+    sources[field]={status:'CONFIRMED',source:observed.source};
   }
   return {...earlier,acceptedMin:observed.acceptedMin,deliveredMin:observed.deliveredMin,confirmed:true,fieldSources:sources};
 }

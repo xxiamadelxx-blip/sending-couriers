@@ -351,6 +351,11 @@ public final class MainActivity extends Activity {
                 return snapshot.toString();
             } catch (Exception failure) { return "{\"error\":\"Не удалось прочитать сохранённый сеанс.\"}"; }
         }
+        @JavascriptInterface public boolean correctLiveCapture(String id,int index,String number,String start,String end) {
+            if (id==null || id.length()>120) return false;
+            try { return LiveCaptureJournal.correct(MainActivity.this,id,index,number,start,end); }
+            catch (Exception failure) { return false; }
+        }
         @JavascriptInterface public boolean clearLiveCapture(String id) {
             if (id == null) return false;
             try {

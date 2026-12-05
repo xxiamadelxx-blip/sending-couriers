@@ -27,3 +27,11 @@ Confirmed live orders require their own ID, completed status and times, not paym
 Two further original screenshots were reported as missed in a live session. Locally, one consistently failed the narrow inverted OCR at 1280/1608/2048 px because the completion row was too near the crop edge; at 1608 px it also lost the order number. A wider inverted retry on the same frame returned the exact number and both times at all three scales and passed the normal confidence, status, date and conflict checks. The new retry runs only when the narrow pass fails. Two other original dark cards still passed the narrow path unchanged at all three scales, including the other reported screenshot.
 
 The previous whole-frame fallback also read the two new static screenshots locally. This explains a fast-path failure, not either counter miss in a real Android session. Desktop OCR medians (five runs, pinned models, original screenshot at 1608 px): 0.284 s narrow, 0.337 s wider, 0.720 s whole frame. These are OCR measurements only; none is a handset latency measurement. Keep the two original screenshots private.
+
+## Manual review after Stop (unreleased)
+
+An incomplete, editable row offers **Дополнить**. Existing number and times are prefilled. If no row was captured, **Добавить заказ вручную** opens the same form. A new order requires explicit completed-status confirmation. The end may be on the next day only when selected. Wrong slot dates and cancelled captures cannot be converted into completed orders through correction.
+
+Saving verifies the updated local journal, not the forecast database. The separate **Импортировать** action preserves normal ID matching and duplicate rules; when some rows still require review, the journal remains open for later corrections. The editor does not ask for payment data, and a disputed or mismatched payment is not inherited. Manually entered timing is labeled with manual provenance. No source frames or other captured data are transmitted.
+
+Regression commands: `npm test`, `python3 -m unittest discover -s tests -v`, `node --test tests/live-capture-review-ui.test.mjs` (mobile Chromium with an isolated bridge double). The browser run does not establish Android storage or native capture behavior.

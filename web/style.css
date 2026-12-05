@@ -2895,3 +2895,14 @@ html,body {
 .live-capture-review ol { max-height: 36vh; overflow-y: auto; padding-inline-start: 24px; }
 .live-capture-review li { padding-block: 4px; overflow-wrap: anywhere; }
 .live-capture-review .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.live-capture-review .live-capture-edit { margin-block: 4px; }
+.live-capture-editor {
+  display: grid;
+  gap: 12px;
+  margin-block: 12px;
+}
+.live-capture-editor h3 { margin: 0; }
+.live-capture-editor label:not(.live-capture-check) { display: grid; gap: 4px; min-width: 0; }
+.live-capture-times { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.live-capture-editor input:not([type=checkbox]) { min-width: 0; width: 100%; }
+.live-capture-check { display: flex; gap: 8px; align-items: center; }

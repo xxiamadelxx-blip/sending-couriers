@@ -16,7 +16,7 @@ import { weatherCache, weatherParts, weatherSymbol, weatherDescription, weatherL
 import { intervalField, bindIntervals, intervalValue } from './interval-control.mjs';
 import { withSlotWorkingTime } from './slot-work.mjs';
 import { trackSlotTextSelection } from './slot-resume.mjs';
-import {importLiveCapture} from './live-capture.mjs';
+import {importLiveCapture, prepareLiveCaptureCorrection} from './live-capture.mjs';
 
 const $ = selector => document.querySelector(selector);
 const app = $('#app');
@@ -126,47 +126,83 @@ function pendingLiveCapture() {
   return snapshot;
 }
 
+function liveCaptureEditor(card, index, date) {
+  const confirmNeeded = card?.status !== 'COMPLETED' || card.conflict;
+  const knownEnd = card?.completedAt?.slice(0,10);
+  return `<form class="live-capture-editor" data-card-index="${index}">
+    <h3>${index === -1 ? 'Добавить завершённый заказ' : 'Дополнить карточку'}</h3>
+    <label>Номер заказа<input name="orderNumber" required maxlength="81" autocomplete="off" value="${esc(card?.orderNumber ?? '')}"></label>
+    <div class="live-capture-times">
+      <label>Принятие<input name="startTime" type="time" required value="${esc(card?.startedAt?.slice(11,16) ?? '')}"></label>
+      <label>Завершение<input name="endTime" type="time" required value="${esc(card?.completedAt?.slice(11,16) ?? '')}"></label>
+    </div>
+    <label class="live-capture-check"><input name="endsNextDay" type="checkbox"${knownEnd && knownEnd !== date ? ' checked' : ''}>Завершён на следующий день</label>
+    ${confirmNeeded ? '<label class="live-capture-check"><input name="confirmedCompleted" type="checkbox" required>Подтверждаю, что заказ завершён</label>' : ''}
+    <div class="actions"><button type="submit" class="button primary">Сохранить карточку</button>
+    <button type="button" class="button outline" data-capture-cancel>Отмена</button></div>
+  </form>`;
+}
+
 window.reviewLiveCapture = () => {
   try {
-    const snapshot = pendingLiveCapture();
+    let snapshot = pendingLiveCapture();
     if (!snapshot) { notify('Нет сохранённых карточек захвата.'); return; }
     if (snapshot.active) { notify('Остановите захват в плавающем виджете.'); return; }
     if ($('#liveCaptureReview')) return;
-    let result, failure;
-    try { result = importLiveCapture(state,snapshot); }
-    catch (error) { failure = error.message; }
-    const incomplete = new Set(result?.review ?? snapshot.cards ?? []);
-    const cards = (snapshot.cards ?? []).map(card => {
-      const values = [['totalKopecks','Итого'],['tipsKopecks','Чаевые'],['bonusKopecks','Доплата']];
-      const amount = values.filter(([key])=>card[key]!=null).map(([key,label])=>' · '+label+' '+money(card[key]/100)).join('');
-      return '<li>'+esc(card.orderNumber || (card.uncertainNumber ? 'Номер не читается' : 'Номер не виден'))+' · '+esc(card.startedAt?.replace('T',' ') ?? (card.uncertainTimes ? 'Время не читается' : 'Начало не видно'))
-        +' — '+esc(card.completedAt?.replace('T',' ') ?? 'Завершение не видно')+esc(amount)
-        +(incomplete.has(card)?' <strong>Требует проверки</strong>':'')+'</li>';
-    }).join('');
     const dialog = document.createElement('dialog');
     dialog.id = 'liveCaptureReview';
     dialog.className = 'live-capture-review';
     dialog.setAttribute('aria-labelledby','liveCaptureTitle');
-    dialog.innerHTML = `<h2 id="liveCaptureTitle">Заказы из захвата</h2><p>Слот за ${esc(formatDate(snapshot.date))}</p>
-      <p>${esc(snapshot.finished ? snapshot.status : 'Сеанс прерван. Показаны сохранённые карточки.')}</p>
-      <p>${failure ? esc(failure) : `К импорту: ${result.imported} · Уточнено: ${result.enriched} · Повторы: ${result.duplicates} · Требуют проверки: ${result.review.length}`}</p>
-      <ol>${cards}</ol><p id="liveCaptureError" role="alert"></p>
-      <div class="actions"><button type="button" class="button outline" id="liveCaptureClose">Закрыть</button>
-      <button type="button" class="button outline" id="liveCaptureDiscard">Удалить сеанс</button>
-      <button type="button" class="button primary" id="liveCaptureApply"${result?.imported || result?.enriched ? '' : ' disabled'}>Импортировать</button></div>`;
-    document.body.append(dialog);
-    dialog.addEventListener('close', () => dialog.remove(), {once:true});
-    $('#liveCaptureClose').addEventListener('click', () => dialog.close());
-    $('#liveCaptureDiscard').addEventListener('click', () => {
-      if (!window.confirm('Удалить сохранённые карточки этого сеанса?')) return;
-      if (Native.clearLiveCapture(snapshot.id)) dialog.close();
-      else $('#liveCaptureError').textContent = 'Не удалось удалить сеанс.';
-    });
-    $('#liveCaptureApply').addEventListener('click', () => {
-      try {
+    const editable = typeof Native?.correctLiveCapture === 'function';
+    function render(message = '') {
+      let result, failure;
+      try { result = importLiveCapture(state,snapshot); }
+      catch (error) { failure = error.message; }
+      const incomplete = new Set(result?.review ?? []);
+      const cards = (snapshot.cards ?? []).map((card,index) => {
+        const values = [['totalKopecks','Итого'],['tipsKopecks','Чаевые'],['bonusKopecks','Доплата']];
+        const amount = values.filter(([key])=>card[key]!=null).map(([key,label])=>' · '+label+' '+money(card[key]/100)).join('');
+        const review = incomplete.has(card);
+        const canCorrect = editable && review && card.status !== 'CANCELLED'
+          && (!card.startedAt || card.startedAt.slice(0,10) === snapshot.date);
+        return '<li>'+esc(card.orderNumber || (card.uncertainNumber ? 'Номер не читается' : 'Номер не виден'))+' · '+esc(card.startedAt?.replace('T',' ') ?? (card.uncertainTimes ? 'Время не читается' : 'Начало не видно'))
+          +' — '+esc(card.completedAt?.replace('T',' ') ?? 'Завершение не видно')+esc(amount)
+          +(card.manual ? ' · Внесено вручную' : '')+(review ? ' <strong>Требует проверки</strong>' : '')
+          +(canCorrect ? ` <button type="button" class="button outline live-capture-edit" data-capture-edit="${index}">Дополнить</button>` : '')+'</li>';
+      }).join('');
+      dialog.innerHTML = `<h2 id="liveCaptureTitle">Заказы из захвата</h2><p>Слот за ${esc(formatDate(snapshot.date))}</p>
+        <p>${esc(snapshot.finished ? snapshot.status : 'Сеанс прерван. Показаны сохранённые карточки.')}</p>
+        <p>${failure ? esc(failure) : `К импорту: ${result.imported} · Уточнено: ${result.enriched} · Повторы: ${result.duplicates} · Требуют проверки: ${result.review.length}`}</p>
+        <ol>${cards}</ol><div data-capture-editor></div>
+        <p id="liveCaptureError" role="alert">${esc(message)}</p>
+        <div class="actions">${editable && !failure ? '<button type="button" class="button outline" data-capture-edit="-1">Добавить заказ вручную</button>' : ''}
+        <button type="button" class="button outline" id="liveCaptureClose">Закрыть</button>
+        <button type="button" class="button outline" id="liveCaptureDiscard">Удалить сеанс</button>
+        <button type="button" class="button primary" id="liveCaptureApply"${result?.imported || result?.enriched ? '' : ' disabled'}>Импортировать</button></div>`;
+    }
+    const showError = error => { dialog.querySelector('#liveCaptureError').textContent = error.message; };
+    dialog.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const index = Number(button.dataset.captureEdit);
+      if (editable && Number.isInteger(index)) {
+        const editor = dialog.querySelector('[data-capture-editor]');
+        editor.innerHTML = liveCaptureEditor(snapshot.cards[index],index,snapshot.date);
+        (editor.querySelector('input:invalid') ?? editor.querySelector('input')).focus();
+        return;
+      }
+      if (button.hasAttribute('data-capture-cancel')) dialog.querySelector('[data-capture-editor]').replaceChildren();
+      if (button.id === 'liveCaptureClose') dialog.close();
+      if (button.id === 'liveCaptureDiscard' && window.confirm('Удалить сохранённые карточки этого сеанса?')) {
+        if (Native.clearLiveCapture(snapshot.id)) dialog.close();
+        else showError(new Error('Не удалось удалить сеанс.'));
+      }
+      if (button.id === 'liveCaptureApply') try {
         const current = importLiveCapture(state,snapshot);
-        if (current.imported || current.enriched) persist(current.next);
-        const cleared = Native.clearLiveCapture(snapshot.id);
+        if (!current.imported && !current.enriched) return;
+        persist(current.next);
+        const kept = current.review.length > 0;
+        const cleared = !kept && Native.clearLiveCapture(snapshot.id);
         dialog.close();
         if (view === 'form' && editingId === snapshot.slotId) {
           $('#dailyOrders').value = String(state.entries.find(entry=>entry.id===snapshot.slotId)?.dailyOrders ?? '');
@@ -175,10 +211,33 @@ window.reviewLiveCapture = () => {
         else if (view === 'period') periodDetails();
         else if (view === 'history') history();
         else if (view === 'forecast') forecastScreen?.refresh?.();
-        notify(cleared ? `Новых: ${current.imported}. Уточнено: ${current.enriched}.`
+        notify(kept ? `Новых: ${current.imported}. Остальные карточки оставлены на проверку.`
+          : cleared ? `Новых: ${current.imported}. Уточнено: ${current.enriched}.`
           : 'Заказы сохранены. Сеанс остался в списке, повторный импорт безопасен.');
-      } catch (error) { $('#liveCaptureError').textContent = error.message; }
+      } catch (error) { showError(error); }
     });
+    dialog.addEventListener('submit', event => {
+      const form = event.target;
+      if (!form.matches('[data-card-index]')) return;
+      event.preventDefault();
+      try {
+        const fields = new FormData(form), index = Number(form.dataset.cardIndex);
+        const correction = prepareLiveCaptureCorrection(snapshot,index,{
+          orderNumber:fields.get('orderNumber'),startTime:fields.get('startTime'),endTime:fields.get('endTime'),
+          endsNextDay:fields.has('endsNextDay'),confirmedCompleted:fields.has('confirmedCompleted')
+        });
+        if (!Native.correctLiveCapture(snapshot.id,index,correction.orderNumber,correction.startedAt,correction.completedAt))
+          throw new Error('Не удалось сохранить карточку. Остальные данные не изменились.');
+        const updated = pendingLiveCapture();
+        if (updated?.id !== snapshot.id || updated.active) throw new Error('Не удалось перечитать сохранённый сеанс.');
+        snapshot = updated;
+        render('Карточка сохранена. Проверьте список перед импортом.');
+        dialog.querySelector('#liveCaptureApply:not(:disabled)')?.focus();
+      } catch (error) { showError(error); }
+    });
+    render();
+    document.body.append(dialog);
+    dialog.addEventListener('close', () => dialog.remove(), {once:true});
     dialog.showModal();
   } catch (error) { notify(error.message); }
 };

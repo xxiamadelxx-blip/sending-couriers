@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,upsertEntry} from '../web/core.mjs';
-import {importLiveCapture} from '../web/live-capture.mjs';
+import * as captureApi from '../web/live-capture.mjs';
+const {importLiveCapture,prepareLiveCaptureCorrection}=captureApi;
 import {importDays} from '../web/forecast.mjs';
 
 const date = '2026-10-24';
@@ -92,4 +93,35 @@ test('payout alone cannot identify an otherwise unnumbered capture',()=>{
   const result=importLiveCapture(state(),session([card(null,{totalKopecks:12900})]));
   assert.equal(result.imported,0);
   assert.equal(result.review.length,1);
+});
+
+test('manual completion imports a formerly incomplete order without counting it twice',()=>{
+  const snapshot=session([card(null,{completedAt:null,uncertainNumber:true,status:null})]);
+  const fields={orderNumber:' 261024-1234567 ',startTime:'12:05',endTime:'12:25',confirmedCompleted:true};
+  const corrected=prepareLiveCaptureCorrection(snapshot,0,fields);
+  assert.equal(corrected.orderNumber,'261024-1234567');
+  assert.equal(corrected.startedAt,date+'T12:05');
+  assert.equal(corrected.completedAt,date+'T12:25');
+  const nativeSaved={...snapshot,cards:[{...corrected,status:'COMPLETED',manual:true}]};
+  const result=importLiveCapture(state(),nativeSaved);
+  assert.equal(result.imported,1);
+  assert.equal(result.next.forecast.days[date].orderEvidence[0].source,'live_capture_manual');
+  assert.equal(importLiveCapture(result.next,nativeSaved).duplicates,1);
+  assert.equal(snapshot.cards[0].completedAt,null);
+});
+
+test('manual correction requires fields and completion; next-day end is explicit',()=>{
+  const fields={orderNumber:'261024-1234567',startTime:'23:55',endTime:'00:08',confirmedCompleted:true};
+  assert.throws(()=>prepareLiveCaptureCorrection(session([]),-1,fields),/завершен|дата|время/i);
+  assert.throws(()=>prepareLiveCaptureCorrection(session([]),-1,{...fields,orderNumber:''}),/номер/i);
+  assert.throws(()=>prepareLiveCaptureCorrection(session([]),-1,{...fields,confirmedCompleted:false}),/подтверд/i);
+  assert.throws(()=>prepareLiveCaptureCorrection(session([card('261024-1234567',{status:'CANCELLED'})]),0,fields),/отмен/i);
+  assert.equal(prepareLiveCaptureCorrection(session([]),-1,{...fields,endsNextDay:true}).completedAt,'2026-10-25T00:08');
+});
+
+test('manual correction cannot transfer an order from another slot date',()=>{
+  const snapshot=session([card('261025-1234567',{startedAt:'2026-10-25T12:05',completedAt:null})]);
+  assert.throws(()=>prepareLiveCaptureCorrection(snapshot,0,{
+    orderNumber:'261025-1234567',startTime:'12:05',endTime:'12:25',confirmedCompleted:true
+  }),/дата/i);
 });

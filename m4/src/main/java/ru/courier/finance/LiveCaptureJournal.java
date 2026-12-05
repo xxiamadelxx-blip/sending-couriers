@@ -2,6 +2,7 @@ package ru.courier.finance;
 
 import android.content.Context;
 import android.util.AtomicFile;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -45,6 +46,44 @@ final class LiveCaptureJournal {
         // Confirm this snapshot before showing the success indicator.
         if (verify && !Arrays.equals(expected,file.readFully()))
             throw new IOException("Capture journal did not persist the verified snapshot");
+    }
+
+    static synchronized boolean correct(Context context,String id,int index,String number,String start,String end)
+            throws Exception {
+        JSONObject snapshot=read(context);
+        if (snapshot==null || !id.equals(snapshot.optString("id")) ||
+                (LiveCaptureService.busy && !snapshot.optBoolean("finished"))) return false;
+        if (!correctSnapshot(snapshot,index,number,start,end)) return false;
+        write(context,snapshot,true);
+        return true;
+    }
+
+    static boolean correctSnapshot(JSONObject snapshot,int index,String number,String start,String end) throws Exception {
+        JSONArray cards=snapshot.optJSONArray("cards");
+        if (cards==null || index<-1 || (index==-1?cards.length()>=LiveOrderCards.LIMIT:index>=cards.length())
+                || number==null || !number.matches("[0-9]{1,40}(?:-[0-9]{4,40})?")
+                || !clockString(start) || !clockString(end)) return false;
+        String date=snapshot.optString("date");
+        if (!LiveOrderCards.validTimePair(start,end,date)) return false;
+        JSONObject previous=index==-1?new JSONObject():cards.optJSONObject(index);
+        if (previous==null || "CANCELLED".equals(previous.optString("status"))) return false;
+        String priorStart=previous.optString("startedAt");
+        if (clockString(priorStart) && !priorStart.startsWith(date+"T")) return false;
+
+        JSONObject corrected=new JSONObject(previous.toString());
+        if (!number.equals(previous.optString("orderNumber")) || previous.optBoolean("conflict")) {
+            for (String amount : new String[]{"totalKopecks","tipsKopecks","bonusKopecks"}) corrected.remove(amount);
+        }
+        corrected.put("orderNumber",number).put("startedAt",start).put("completedAt",end)
+                .put("status","COMPLETED").put("manual",true);
+        for (String flag : new String[]{"conflict","uncertainNumber","uncertainTimes"}) corrected.remove(flag);
+        if (index==-1) cards.put(corrected);
+        else cards.put(index,corrected);
+        return true;
+    }
+
+    private static boolean clockString(String value) {
+        return value!=null && value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}");
     }
 
     static synchronized boolean clear(Context context, String id) throws Exception {
