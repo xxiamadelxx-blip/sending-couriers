@@ -11,6 +11,7 @@ import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 import android.util.DisplayMetrics;
@@ -30,18 +31,16 @@ import java.util.Locale;
 /** A draggable, touch-bounded recorder control. Review and import belong in Shift Control. */
 final class LiveCaptureOverlay {
     private static final int PANEL = 0xff28221e, INK = 0xffffeedd, ACCENT = 0xffff944d, DARK = 0xff251709;
-    private static final int SAVED_GREEN = 0xff064826;
-    private static final long SAVED_MS = 1700;
-    private static final int HEIGHT = 48, BUBBLE_WIDTH = 78, PAUSE_WIDTH = 48, STOP_WIDTH = 64;
+    private static final int SAVED_GREEN = 0xff14532d;
+    private static final int HEIGHT = 48, BUBBLE_WIDTH = 118, PAUSE_WIDTH = 48, STOP_WIDTH = 64;
     private final Context context;
     private final WindowManager manager;
     private final WindowManager.LayoutParams position;
     private final LinearLayout row;
     private final TextView bubble, stop, pause;
-    private boolean expanded, attached, stopping, paused, saved;
-    private final Runnable expireSaved = this::clearSaved;
+    private boolean expanded, attached, stopping, paused;
     private long seconds;
-    private int complete, partial;
+    private int complete, partial, savedCount;
     private String status = "Подготовка";
 
     LiveCaptureOverlay(Context context, Runnable stopAction, Runnable pauseAction) {
@@ -145,46 +144,35 @@ final class LiveCaptureOverlay {
         constrain();
     }
 
-    void update(long seconds, int complete, int partial, boolean paused, String status) {
+    void update(long seconds, int complete, int partial, boolean paused, String status, int savedCount) {
         if (stopping) return;
         this.seconds=seconds;
         this.paused=paused;
         this.complete=complete; this.partial=partial; this.status=status;
-        boolean check=saved && !paused;
-        String time=String.format(Locale.ROOT,"%s %02d:%02d",check?"✓":paused?"Ⅱ":"●",seconds/60,seconds%60);
-        if (check) {
-            SpannableString confirmation=new SpannableString(time);
-            confirmation.setSpan(new ForegroundColorSpan(SAVED_GREEN),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            confirmation.setSpan(new StyleSpan(android.graphics.Typeface.BOLD),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            bubble.setText(confirmation);
-        } else bubble.setText(time);
-        bubble.setContentDescription((check?"Карточка считана и сохранена. ": "")
-                +(paused?"Захват на паузе":"Захват активен")
+        this.savedCount=savedCount;
+        String timer=String.format(Locale.ROOT,"%s %02d:%02d ",paused?"Ⅱ":"●",seconds/60,seconds%60);
+        if (savedCount>0) {
+            SpannableString display=new SpannableString(timer+" ✓ "+savedCount+" ");
+            display.setSpan(new BackgroundColorSpan(SAVED_GREEN),timer.length(),display.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            display.setSpan(new ForegroundColorSpan(0xffffffff),timer.length(),display.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            display.setSpan(new StyleSpan(android.graphics.Typeface.BOLD),timer.length(),display.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            bubble.setText(display);
+        } else bubble.setText(timer+" 0");
+        bubble.setContentDescription((paused?"Захват на паузе":"Захват активен")
                 +", "+seconds/60+" мин "+seconds%60+" сек. "+(expanded?"Свернуть":"Управление записью")
-                +". Заказов: "+complete+", неполных карточек: "+partial+". "+status);
+                +". Сохранено полных карточек: "+savedCount+". Распознано: "+complete
+                +", неполных карточек: "+partial+". "+status);
         pause.setText(paused?"▶":"Ⅱ");
         pause.setContentDescription(paused?"Продолжить захват":"Пауза");
     }
 
-    void showSaved() {
-        if (!attached || stopping || paused) return;
-        saved=true;
-        update(seconds,complete,partial,paused,status);
-        bubble.removeCallbacks(expireSaved);
-        bubble.postDelayed(expireSaved,SAVED_MS);
-        bubble.announceForAccessibility("Карточка считана и сохранена");
-    }
-
-    void clearSaved() {
-        bubble.removeCallbacks(expireSaved);
-        if (!saved) return;
-        saved=false;
-        if (attached) update(seconds,complete,partial,paused,status);
+    void announceSaved() {
+        if (attached && !stopping && !paused)
+            bubble.announceForAccessibility("Карточка считана и сохранена. Всего: "+savedCount);
     }
 
     void finishing() {
         stopping=true;
-        clearSaved();
         expanded=false;
         bubble.setText("…");
         bubble.setContentDescription("Завершение захвата");
@@ -196,7 +184,7 @@ final class LiveCaptureOverlay {
         pause.setVisibility(expanded?View.VISIBLE:View.GONE);
         position.width=dp(BUBBLE_WIDTH+(expanded?STOP_WIDTH+PAUSE_WIDTH:0));
         if (attached) constrain();
-        update(seconds,complete,partial,paused,status);
+        update(seconds,complete,partial,paused,status,savedCount);
     }
 
     void layoutChanged() { if (attached) row.post(this::constrain); }
@@ -224,7 +212,6 @@ final class LiveCaptureOverlay {
     void close() {
         if (!attached) return;
         attached=false;
-        clearSaved();
         manager.removeViewImmediate(row);
     }
 }

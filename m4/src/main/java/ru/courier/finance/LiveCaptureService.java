@@ -73,7 +73,7 @@ public final class LiveCaptureService extends Service {
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (overlay != null) overlay.update((SystemClock.elapsedRealtime()-started)/1000,complete,partial,paused,status);
+            if (overlay != null) overlay.update((SystemClock.elapsedRealtime()-started)/1000,complete,partial,paused,status,savedCards.savedCount());
             if (!finished && !destroyed) main.postDelayed(this,1000);
         }
     };
@@ -208,7 +208,6 @@ public final class LiveCaptureService extends Service {
                 return;
             }
             if (!gate.newScene(signature)) return;
-            main.post(() -> { if (overlay!=null) overlay.clearSaved(); });
             recyclePending();
             pendingImage=image;
             image=null;
@@ -240,8 +239,8 @@ public final class LiveCaptureService extends Service {
             journalDirty=cards.add(detail) || journalDirty;
             boolean confirmation=false;
             if (journalDirty) {
-                String ready=cards.readyOrderNumber(detail,date);
-                boolean verify=!draining && savedCards.pending(ready);
+                int ready=cards.readyIdentified(date);
+                boolean verify=!draining && savedCards.needsVerification(ready);
                 LiveCaptureJournal.write(this,snapshot(),verify);
                 journalDirty=false;
                 confirmation=savedCards.confirm(ready,verify);
@@ -250,7 +249,11 @@ public final class LiveCaptureService extends Service {
             partial=cards.size()-complete;
             status=detail==null?"Покажите открытую карточку заказа.":"Покажите следующую карточку или недостающие поля.";
             if (confirmation) main.post(() -> {
-                if (!stopping && !paused && !destroyed && overlay!=null) overlay.showSaved();
+                if (!stopping && !paused && !destroyed && overlay!=null) {
+                    int saved=savedCards.savedCount();
+                    overlay.update((SystemClock.elapsedRealtime()-started)/1000,complete,partial,paused,status,saved);
+                    if (saved>0) overlay.announceSaved();
+                }
             });
             if (cards.size()>=LiveOrderCards.LIMIT) main.post(() -> stopCapture("Достигнут предел карточек сеанса."));
         } catch (Exception failure) {
@@ -311,7 +314,6 @@ public final class LiveCaptureService extends Service {
     private void togglePause() {
         if (stopping || worker==null) return;
         paused=!paused;
-        if (paused && overlay!=null) overlay.clearSaved();
         status=paused?"Пауза":"Откройте карточку заказа в Яндекс Про.";
         worker.post(() -> {
             try {

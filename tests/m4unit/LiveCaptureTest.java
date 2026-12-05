@@ -94,15 +94,19 @@ public class LiveCaptureTest {
         assertSame(differentTime,LiveOrderReading.prefer(differentTime,strongFocus(),"2026-10-29"));
     }
 
-    @Test public void showsConfirmationOnceAndOnlyAfterVerifiedSave() {
+    @Test public void persistentBadgeMovesOnlyAfterVerifyingSavedCards() {
         LiveCaptureAck ack=new LiveCaptureAck();
-        assertFalse(ack.confirm(null,true));       // incomplete card
-        assertFalse(ack.confirm("",true));
-        assertFalse(ack.confirm("one",false));    // unsuccessful or unverified write
-        assertTrue(ack.pending("one"));
-        assertTrue(ack.confirm("one",true));
-        assertFalse(ack.pending("one"));
-        assertFalse(ack.confirm("one",true));     // duplicate frame
-        assertTrue(ack.confirm("two",true));      // next saved card
+        assertEquals(0,ack.savedCount());
+        assertFalse(ack.needsVerification(0)); // incomplete result
+        assertTrue(ack.needsVerification(1));
+        assertFalse(ack.confirm(1,false)); // failed write or readback
+        assertEquals(0,ack.savedCount());
+        assertTrue(ack.confirm(1,true));
+        assertFalse(ack.confirm(1,true)); // duplicate frame
+        assertEquals(1,ack.savedCount());  // still visible through changes of screen and ticks
+        assertTrue(ack.confirm(2,true));
+        assertEquals(2,ack.savedCount());
+        assertFalse(ack.confirm(1,true)); // verified conflict invalidated a previously complete card
+        assertEquals(1,ack.savedCount());
     }
 }

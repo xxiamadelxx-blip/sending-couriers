@@ -1,17 +1,17 @@
 package ru.courier.finance;
 
-import java.util.HashSet;
-import java.util.Set;
-
-/** Worker-thread state: one confirmation for each complete, durably saved order. */
+/** The visible count reflects the last verified journal write, not OCR frame changes. */
 final class LiveCaptureAck {
-    private final Set<String> acknowledged = new HashSet<>();
+    private volatile int savedCount;
 
-    boolean pending(String order) {
-        return order != null && !order.isEmpty() && !acknowledged.contains(order);
-    }
+    int savedCount() { return savedCount; }
 
-    boolean confirm(String order, boolean verifiedWrite) {
-        return verifiedWrite && pending(order) && acknowledged.add(order);
+    boolean needsVerification(int readyCount) { return readyCount != savedCount; }
+
+    boolean confirm(int readyCount, boolean verifiedWrite) {
+        if (!verifiedWrite || readyCount<0) return false;
+        int previous=savedCount;
+        savedCount=readyCount;
+        return readyCount>previous;
     }
 }

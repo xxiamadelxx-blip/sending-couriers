@@ -76,12 +76,12 @@ final class LiveOrderCards {
         return changed;
     }
 
-    String readyOrderNumber(YandexScreenParser.Candidate detail, String date) throws JSONException {
-        if (detail==null) return null;
-        String number=toCard(detail).optString("orderNumber");
-        if (number.isEmpty()) return null;
-        JSONObject current=cards.get("id:"+number);
-        return current!=null && complete(current,date)?number:null;
+    int readyIdentified(String date) {
+        int count=0;
+        for (JSONObject card : cards.values()) {
+            if (card.has("orderNumber") && complete(card,date)) count++;
+        }
+        return count;
     }
 
     static boolean complete(JSONObject card, String date) {
