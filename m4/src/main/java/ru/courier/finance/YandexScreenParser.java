@@ -266,7 +266,7 @@ public final class YandexScreenParser {
 
         List<Candidate> candidates=new ArrayList<>();
         if(screen==ScreenType.ORDERS) {
-            addOrderDetail(lines,hocrText,candidates,true);
+            addOrderDetail(lines,hocrText,candidates,true,false);
             String slotId=addSlotDetail(lines,hocrText,candidates);
             int before=candidates.size();
             addOrderRowsFromHocr(hocrText,slotId,candidates);
@@ -420,15 +420,22 @@ public final class YandexScreenParser {
 
     /** The live path accepts only labelled timestamps, including partial card fragments. */
     static Candidate liveOrderDetail(String text,String hocr) {
+        return liveOrderDetail(text,hocr,false);
+    }
+
+    static Candidate sparseLiveOrderDetail(String text,String hocr) {
+        return liveOrderDetail(text,hocr,true);
+    }
+
+    private static Candidate liveOrderDetail(String text,String hocr,boolean sparse) {
         List<Candidate> candidates=new ArrayList<>(1);
-        addOrderDetail(lines(text),hocr,candidates,false);
+        addOrderDetail(lines(text),hocr,candidates,false,sparse);
         return candidates.isEmpty()?null:candidates.get(0);
     }
 
-    private static void addOrderDetail(String[] lines,String hocr,List<Candidate> out,boolean recoverStart) {
+    private static void addOrderDetail(String[] lines,String hocr,List<Candidate> out,boolean recoverStart,boolean sparse) {
         if(!containsLine(lines,"номер заказа")&&!containsLine(lines,"коэффициент спроса")) return;
         String orderNumber=valueAfter(lines,"номер\\s+заказа");
-        String total=valueAfter(lines,"итого");
         String status=valueAfter(lines,"статус");
         // A full order card can lose the left-hand "Статус" label while the
         // completed value remains clear in the right-hand column. Do not
@@ -466,8 +473,8 @@ public final class YandexScreenParser {
         if(orderNumberConfidence!=null)
             candidate.add("order_number_confidence","integer",String.valueOf(orderNumberConfidence));
         addText(candidate,"status",recoverStart?normalizeStatus(status):liveOrderStatus(status));
-        Long totalKopecks=parseLabeledMoney(total);
-        if(totalKopecks==null) totalKopecks=hocrOrderDetailTotal(hocr);
+        Long totalKopecks=sparse? sparseOrderTotal(hocr) : parseLabeledMoney(valueAfter(lines,"итого"));
+        if(!sparse&&totalKopecks==null) totalKopecks=hocrOrderDetailTotal(hocr);
         addMoney(candidate,"total_kopecks",totalKopecks);
         if(!recoverStart) {
             addMoney(candidate,"tips_kopecks",parseLabeledMoney(valueAfter(lines,"чаевые")));
@@ -620,6 +627,42 @@ public final class YandexScreenParser {
             if(distance<bestDistance) { best=word;bestAmount=amount;bestDistance=distance; }
         }
         return best==null?null:bestAmount;
+    }
+
+    /** Sparse OCR can emit the right column later in its text; use the actual row in the crop. */
+    private static Long sparseOrderTotal(String hocr) {
+        HocrPage page=parseHocrPage(hocr);
+        if(page==null||page.width()<=0) return null;
+        List<HocrWord> words=parseHocrWords(hocr), row=new ArrayList<>();
+        HocrWord label=null;
+        for(HocrWord word:words) if(normalize(word.text).equals("итого")) {
+            if(label!=null) return null;
+            label=word;
+        }
+        if(label==null) return null;
+        for(HocrWord word:words) {
+            if(word.left<=label.right||word.centerX()-page.left<page.width()*.5) continue;
+            if(Math.abs(word.centerY()-label.centerY())>Math.max(1,label.height()/2)) continue;
+            if(word.text.matches(".*[0-9].*")) row.add(word);
+        }
+        row.sort((a,b)->Integer.compare(a.left,b.left));
+        StringBuilder text=new StringBuilder();
+        Long result=null;
+        for(int i=0;i<row.size();i++) {
+            HocrWord word=row.get(i);
+            if(result!=null) {
+                // A separately read ruble glyph can look like one trailing digit.
+                if(i!=row.size()-1||!word.text.matches("[0-9]")) return null;
+                continue;
+            }
+            if(text.length()>0) text.append(' ');
+            text.append(word.text);
+            if(parseHocrMoneyToken(word.text)!=null) {
+                result=parseLabeledMoney(text.toString());
+                if(result==null) return null;
+            }
+        }
+        return result;
     }
 
     /** On an order-detail screen the payout is the first right-column money value below the address block. */

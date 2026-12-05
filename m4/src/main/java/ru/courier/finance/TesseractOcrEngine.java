@@ -117,7 +117,7 @@ public final class TesseractOcrEngine implements AutoCloseable {
             engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT);
             try {
                 Recognition read=recognize(crop);
-                return LiveOrderReading.fastDarkCard(YandexScreenParser.liveOrderDetail(read.text,read.hocrText),date);
+                return LiveOrderReading.fastDarkCard(YandexScreenParser.sparseLiveOrderDetail(read.text,read.hocrText),date);
             } finally { engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO); }
         } finally { crop.recycle(); }
     }

@@ -645,6 +645,30 @@ public final class YandexScreenParserTest {
         assertNull("a list row is not a labeled slot subtotal",field(slot,"slot_order_total_kopecks"));
     }
 
+    @Test public void sparseLiveTotalUsesVisualRowNearTopOfCrop() {
+        String text="Итого\nм\n245,50 2\nДетали\nСтатус Завершён\nНомер заказа 261017-1234567";
+        String page="<div class='ocr_page' title='bbox 0 0 900 1060'>";
+        String label=hocrWord("Итого",30,98,110,120);
+        String glyph=hocrWord("2",779,98,795,120);
+        assertEquals("24550",field(YandexScreenParser.sparseLiveOrderDetail(text,
+                page+label+glyph+hocrWord("245,50",670,98,775,123)+"</div>"),"total_kopecks"));
+        assertNull(field(YandexScreenParser.sparseLiveOrderDetail(text,
+                page+label+hocrWord("245,50",670,133,775,158)+"</div>"),"total_kopecks"));
+        assertNull(field(YandexScreenParser.sparseLiveOrderDetail(text,
+                page+hocrWord("245,50",670,98,775,123)+"</div>"),"total_kopecks"));
+    }
+
+    @Test public void sparseLiveTotalPreservesSplitThousandsAndRejectsConflictingAmounts() {
+        String text="Детали\nСтатус Завершён\nНомер заказа 261017-1234567";
+        String page="<div class='ocr_page' title='bbox 0 0 900 1060'>";
+        String label=hocrWord("Итого",30,98,110,120);
+        String fraction=hocrWord("245,50",670,98,775,123);
+        assertEquals("124550",field(YandexScreenParser.sparseLiveOrderDetail(text,
+                page+label+hocrWord("1",636,98,659,123)+fraction+"</div>"),"total_kopecks"));
+        assertNull(field(YandexScreenParser.sparseLiveOrderDetail(text,
+                page+label+hocrWord("19,00",560,98,660,123)+fraction+"</div>"),"total_kopecks"));
+    }
+
     @Test public void extractsOrderDetailAmountWhenOcrAddsCurrencyDigitAndLabelNoise() {
         String text="Заказ\nИтого 100,002 м\nДетали\nСтатус Завершён\nКоэффициент спроса 1.0\n"
             +"Номер заказа 261017-1234567\nНачало 2026.10.17 11:12\nЗавершение 2026.10.17 11:20";
