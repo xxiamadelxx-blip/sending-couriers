@@ -4,7 +4,7 @@ import {
   upsertEntry, mergeImport, parseCycleIncomeReport, parseMoney, parseHours, markdownReport, deductionChecks,
   TAX_PERCENT_MIN, TAX_PERCENT_MAX, PARK_COMMISSION_PERCENT,
   calculatePremiumCycle, updateSettings, setPaymentTerms, paymentTermsFor, paymentSettingsDraft, applyPaymentTermsFromDate,
-  goalText, percentText, APP_VERSION
+  goalText, percentText, APP_VERSION, slotOrdersAtPace
 } from './core.mjs';
 import { icon } from './icons.mjs';
 import {periodDayMarkup} from './period-day-view.mjs';
@@ -32,6 +32,8 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button, summary');
   if (button && !button.disabled && button.type !== 'submit' && !button.matches('#themeToggle,#feedbackTest,#confirmImport,#deleteDay,#reopenPeriod')) feedback('tap');
 }, true);
+const SLOT_PACE = 2.1;
+let paceSlotHours = 4;
 let state, selectedPeriod = periodFor(today()).id, view = 'summary', editingId = null, pendingImport = null;
 let toastTimer, forecastScreen, weatherAttempt = 0, requestedModel = null;
 const icons = { back: icon['arrow-left'], plus: icon.plus, share: icon['file-export'], chevron: icon['chevron-right'], down: icon['chevron-down'] };
@@ -314,9 +316,22 @@ function summary() {
   if(!leaveForecast())return;
   app.className = 'overview'; view = 'summary'; editingId = null;
   const s = calculate(state, selectedPeriod), payout = calculatePeriodPayout(state, selectedPeriod), cycle = calculatePremiumCycle(state, cycleDate());
-  const gap = s.pace == null ? null : Math.max(0, s.requiredOrders - s.orders);
+  const gap = s.pace == null ? null : s.requiredOrders - s.orders;
   app.innerHTML=summaryMarkup(s,payout,cycle,gap,selectedPeriod);
   bottomNav('summary'); drawPaceGauge(s.pace, s.terms.basePace,s.paymentConditions.paceMet);
+  const slotSlider = $('#paceSlotHours');
+  if (slotSlider) {
+    const updateSlotEstimate = () => {
+      paceSlotHours = slotSlider.valueAsNumber;
+      const duration = hoursText(paceSlotHours) + ' ч';
+      const orders = slotOrdersAtPace(paceSlotHours, SLOT_PACE);
+      $('#paceSlotDuration').textContent = duration;
+      slotSlider.setAttribute('aria-valuetext', duration);
+      $('#paceSlotResult').value = `${orders} ${orderWord(orders)}`;
+    };
+    slotSlider.addEventListener('input', updateSlotEstimate);
+    updateSlotEstimate();
+  }
   $('#homeEmptyAdd')?.addEventListener('click',()=>form());
   $('#choosePeriod').addEventListener('click', history);
   $('#export').addEventListener('click', openExportDialog); resetScroll();
@@ -357,11 +372,16 @@ function homeEmptyMarkup() {
 }
 
 function homeFilledMarkup(s,payout,cycle,gap) {
+  const difference = gap == null ? null : Math.abs(gap);
   // WebView 124 prunes passive readouts without tabindex. Keep them accessible
   // without adding stops to keyboard navigation.
   return `<section class="home-focus" aria-label="Темп периода"><section class="rhythm" aria-labelledby="paceTitle"><div class="pace-hero"><div><h2 id="paceTitle" tabindex="-1">Темп периода</h2><p id="summaryPace" class="hero-pace" tabindex="-1"><strong class="${paceText(s.pace).length > 7 ? 'wide' : paceText(s.pace).length > 5 ? 'compact' : ''}">${paceText(s.pace)}</strong> заказа/ч</p></div><div class="gauge"><canvas id="paceGauge" role="img" aria-label="${s.pace == null ? 'Пока нет данных о темпе' : `Выполнение нормы: ${Math.round(s.pace / s.terms.basePace * 100)}%`}"></canvas><div class="gauge-label" data-state="${s.paymentConditions.paceMet === false ? 'below' : 'other'}"><strong>${s.pace == null ? '—' : Math.round(s.pace / s.terms.basePace * 100) + '%'}</strong><span>Цель ${goalText(s.terms.basePace)}<br>заказа/ч</span></div></div></div>
     <div class="meters" aria-label="Сумма часов и заказов за период"><div class="meter">${icon.clock}<div><p class="meter-value${meterSize(hoursText(s.hours))}" id="summaryHours" tabindex="-1">${hoursText(s.hours)}<span class="unit"> ч</span></p><p class="meter-label">отработано</p></div></div><div class="meter">${icon.package}<div><p class="meter-value${meterSize(s.orders)}" tabindex="-1"><span id="summaryOrders">${s.orders ?? '—'}</span><span class="orders-unit"> ${s.orders == null ? 'заказов' : orderWord(s.orders)}</span></p><p class="meter-label">выполнено</p></div></div></div>
-    <div class="pace-block"><div class="norm-row">${icon.target}<span>До нормы</span><div><strong>${gap ?? '—'}${gap == null ? '' : ' ' + orderWord(gap)}</strong></div></div>${s.reserve != null && s.reserve > 0 ? '<p class="reserve-line" id="summaryReserve">Запас времени без заказов: ' + reserveText(s.reserve) + '</p>' : ''}${s.pace != null && !s.matchedCounters ? '<p class="hint" id="paceNote">Неполные данные · темп по введённым итогам</p>' : ''}</div></section></section>${paymentStatus(s)}
+    <div class="pace-block"><div class="norm-row">${icon.target}<span>${gap < 0 ? 'Сверх нормы' : 'До нормы'}</span><div><strong>${gap < 0 ? '+' : ''}${difference ?? '—'}${difference == null ? '' : ' ' + orderWord(difference)}</strong></div></div>${s.reserve != null && s.reserve > 0 ? '<p class="reserve-line" id="summaryReserve">Запас времени без заказов: ' + reserveText(s.reserve) + '</p>' : ''}${s.pace != null && !s.matchedCounters ? '<p class="hint" id="paceNote">Неполные данные · темп по введённым итогам</p>' : ''}<div class="pace-slot">
+      <div class="pace-slot-row"><label for="paceSlotHours">Длительность слота</label><strong id="paceSlotDuration"></strong></div>
+      <input id="paceSlotHours" type="range" min="0.5" max="24" step="0.25" value="${paceSlotHours}" aria-describedby="paceSlotTarget">
+      <div class="pace-slot-row"><span id="paceSlotTarget">Для темпа ${goalText(SLOT_PACE)}</span><output id="paceSlotResult" for="paceSlotHours"></output></div>
+    </div></div></section></section>${paymentStatus(s)}
     <section class="income-hero" aria-labelledby="incomeTitle"><h2 id="incomeTitle">Общий доход</h2><div id="summaryGross">${amount(s.grossUserIncome, true)}</div><div class="income-parts"><div><span>За часы</span><strong>${esc(money(s.hourlyBase))}</strong></div><div><span>Чаевые</span><strong>${esc(money(s.tips))}</strong></div><div><span>Бонусы отдельно</span><strong>${esc(money(s.separateBonus))}</strong></div><div><span>Удержания</span><strong>${esc(money(s.deductions))}</strong></div></div><section class="payouts" aria-label="Выплаты"><div id="summaryPaid"><h2>Выплачено</h2>${amount(s.paidReward)}</div><div class="payout-owed"><div class="payout-owed-heading"><h2>Осталось выплатить</h2><div id="summaryOwed">${amount(payout.amount)}</div></div>${payout.premiumTotal > 0 && payout.amount != null ? `<div class="payout-premium-breakdown" id="summaryOwedPremium"><div><span>В том числе расчётные премии</span><strong>${esc(money(payout.premiumTotal))}</strong></div><small>За темп: ${esc(money(payout.pacePremium))}</small><small>За 12 недель: ${esc(money(payout.cyclePremium))}</small></div>` : ''}</div></section></section>
     <section class="home-premiums detail-card"><div class="premiums-card"><span class="card-heading" role="heading" aria-level="2" tabindex="-1">Расчётные премии</span><span class="premium-teasers"><span>${icon['chart-bar']}<span>За темп · ${percentText(s.terms.paceBonusPercent)}%<strong id="summaryPacePremium" tabindex="-1">${esc(money(s.pacePremium))}</strong>${s.pace != null && s.pace < s.terms.premiumPace ? '<small class="premium-reason">Темп ниже цели ' + goalText(s.terms.premiumPace) + ' заказа/ч</small>' : ''}</span></span><span>${icon.gift}<span>${esc(cycleBonusLabel(cycle, s.terms))}<strong id="summaryCyclePremium" tabindex="-1">${esc(money(cycle.premium))}</strong></span></span></span></div>${cycle.boundaryNote ? `<details class="calculation boundary-note"><summary>Есть старые интервалы</summary><p>${esc(cycle.boundaryNote)}</p></details>` : ''}</section>
     <details class="calculation"><summary>Расчёт дохода</summary><p class="hint" id="financeHint">${esc(financeHint(s,payout))}</p></details>`;
