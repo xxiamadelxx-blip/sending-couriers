@@ -10,7 +10,8 @@ import emulator_smoke as device
 parser = argparse.ArgumentParser()
 parser.add_argument('--old', type=Path, required=True)
 parser.add_argument('--new', type=Path, required=True)
-parser.add_argument('--release-pair', choices=('1.7.36-to-1.7.37', '1.7.37-to-1.7.38'),
+parser.add_argument('--release-pair', choices=('1.7.36-to-1.7.37', '1.7.37-to-1.7.38',
+                             '1.7.37-to-1.7.39', '1.7.38-to-1.7.39'),
                     default='1.7.36-to-1.7.37',
                     help='Select the exact authentic releases to check before installation.')
 parser.add_argument('--release-build-tools', type=Path,
@@ -32,6 +33,8 @@ if args.release_build_tools:
     versions = {
         '1.7.36-to-1.7.37': (('1.7.36', 50), ('1.7.37', 51)),
         '1.7.37-to-1.7.38': (('1.7.37', 51), ('1.7.38', 52)),
+        '1.7.37-to-1.7.39': (('1.7.37', 51), ('1.7.39', 53)),
+        '1.7.38-to-1.7.39': (('1.7.38', 52), ('1.7.39', 53)),
     }
     for apk, (version, code) in zip((args.old, args.new), versions[args.release_pair]):
         apk = apk.resolve()
