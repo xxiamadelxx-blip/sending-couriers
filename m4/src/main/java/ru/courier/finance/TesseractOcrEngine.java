@@ -63,6 +63,40 @@ public final class TesseractOcrEngine implements AutoCloseable {
         finally { engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO); }
     }
 
+    /** Retry only a plausible detail card and keep every pass on its original frame. */
+    synchronized YandexScreenParser.Candidate recognizeLiveOrder(Bitmap frame, String date) {
+        Recognition entire=recognize(frame);
+        YandexScreenParser.Candidate primary=YandexScreenParser.liveOrderDetail(entire.text,entire.hocrText);
+        if (!LiveOrderReading.shouldFocus(entire.text,primary,date)) return primary;
+
+        // First pass removes the address, navigation and sticky footer. An
+        // upper-card variant covers details moved by scrolling. Each retry
+        // is capped by pixel count; no frame is retained for a delayed job.
+        YandexScreenParser.Candidate chosen=focusedLiveOrder(frame,date,primary,.32f,.82f,2f);
+        if (chosen!=primary) return chosen;
+        return focusedLiveOrder(frame,date,primary,.08f,.87f,1.5f);
+    }
+
+    private YandexScreenParser.Candidate focusedLiveOrder(Bitmap frame, String date,
+            YandexScreenParser.Candidate primary, float from, float to, float scale) {
+        int y=Math.round(frame.getHeight()*from), bottom=Math.round(frame.getHeight()*to);
+        if (bottom<=y) return primary;
+        Bitmap region=Bitmap.createBitmap(frame,0,y,frame.getWidth(),bottom-y);
+        Bitmap scaled=region;
+        try {
+            float bounded=Math.min(scale,(float)Math.sqrt(2_400_000d/((double)region.getWidth()*region.getHeight())));
+            int width=Math.max(1,Math.round(region.getWidth()*bounded));
+            int height=Math.max(1,Math.round(region.getHeight()*bounded));
+            if (width!=region.getWidth() || height!=region.getHeight())
+                scaled=Bitmap.createScaledBitmap(region,width,height,true);
+            Recognition focus=recognizeFocused(scaled);
+            return LiveOrderReading.prefer(primary,YandexScreenParser.liveOrderDetail(focus.text,focus.hocrText),date);
+        } finally {
+            if (scaled!=region) scaled.recycle();
+            if (region!=frame) region.recycle();
+        }
+    }
+
     @Override public void close() { engine.recycle(); }
 
     public static final class Recognition {

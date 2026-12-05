@@ -11,3 +11,8 @@
 | Compact overlay regressions | Passed | 308 JS, 123 Python and 63 Android JVM tests passed on `28b262c`. New collapsed timer stays outside in-app review; end-to-end live cards remain pending. |
 
 Screens with only a continuation and no repeated order identity cannot be safely joined to an earlier card. They must be shown again with the same visible order number or remain in review. Actual overlay behavior, capture availability in Yandex Pro, OCR accuracy, a 60-minute run, and resource measurements require a device and real fixtures. Browser results do not cover those gates.
+
+
+## Focused OCR regression
+- On four visually checked original order frames from two private Yandex Pro recordings, desktop Tesseract 5.5 with the pinned Russian/English models plus the production Java decision logic recovered exact order ID, start and completion in 4/4 cases (0/4 with the former full-frame auto/block passes). The samples were selected for missing fields, not for estimating whole-session accuracy. This is not a real-time capture or import acceptance run.
+- Cropped retries keep the production confidence threshold and require a matching date. The last pending frame also uses the focused pass on Stop. The original videos, order IDs and addresses remain private.

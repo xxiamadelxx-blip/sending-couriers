@@ -38,7 +38,7 @@ final class LiveOrderCards {
         return card;
     }
 
-    private static boolean readable(String score) {
+    static boolean readable(String score) {
         return score==null || Integer.parseInt(score)>=80;
     }
 
@@ -76,18 +76,17 @@ final class LiveOrderCards {
         return changed;
     }
 
-    boolean complete(YandexScreenParser.Candidate candidate, String date) throws JSONException {
-        JSONObject card=toCard(candidate);
-        String number=card.optString("orderNumber");
-        return complete(number.isEmpty()?card:cards.getOrDefault("id:"+number,card),date);
-    }
-
     static boolean complete(JSONObject card, String date) {
         if (card.optBoolean("conflict") || card.optBoolean("uncertainNumber") || !"COMPLETED".equals(card.optString("status"))
                 || (!card.has("orderNumber") && !card.has("totalKopecks"))) return false;
+        return validTimePair(card.optString("startedAt"),card.optString("completedAt"),date);
+    }
+
+    static boolean validTimePair(String started, String completed, String date) {
+        if (started==null || completed==null || date==null) return false;
         try {
-            LocalDateTime start = LocalDateTime.parse(card.optString("startedAt"));
-            LocalDateTime end = LocalDateTime.parse(card.optString("completedAt"));
+            LocalDateTime start = LocalDateTime.parse(started);
+            LocalDateTime end = LocalDateTime.parse(completed);
             Duration duration = Duration.between(start, end);
             return date.equals(start.toLocalDate().toString()) && !duration.isNegative()
                     && duration.compareTo(Duration.ofHours(12)) <= 0;

@@ -2,7 +2,7 @@ package ru.courier.finance;
 
 /** One OCR job at a time; the latest screen must settle before being recognized. */
 final class LiveFrameGate {
-    static final long SETTLE_MS = 400, RETRY_MS = 1800;
+    static final long SETTLE_MS = 400;
     private int[] scene;
 
     boolean newScene(int[] sample) {

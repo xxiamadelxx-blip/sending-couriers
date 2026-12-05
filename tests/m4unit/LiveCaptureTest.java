@@ -41,4 +41,56 @@ public class LiveCaptureTest {
         assertEquals("2500", completed.get("tips_kopecks"));
         assertEquals("5000", completed.get("bonus_kopecks"));
     }
+
+    private static YandexScreenParser.Candidate fields(String... pairs) {
+        java.util.List<YandexScreenParser.Field> values = new java.util.ArrayList<>();
+        for (int i=0;i<pairs.length;i+=2)
+            values.add(new YandexScreenParser.Field(pairs[i],"text",pairs[i+1]));
+        return new YandexScreenParser.Candidate("ORDER_DETAIL",.92f,values);
+    }
+
+    private static YandexScreenParser.Candidate strongFocus() {
+        return fields("order_number","123456-10001","order_number_confidence","91",
+                "status","COMPLETED","started_at","2026-10-29T12:00",
+                "completed_at","2026-10-29T12:20","time_pair_confidence","87");
+    }
+
+    @Test public void rereadTargetsOneCardEvenIfFullScreenMissesItsFields() {
+        assertTrue(LiveOrderReading.shouldFocus("Заказ\nИтого 100 ₽",null,"2026-10-29"));
+        assertFalse(LiveOrderReading.shouldFocus("Заказы\nИтого 100 ₽",null,"2026-10-29"));
+        assertFalse(LiveOrderReading.shouldFocus("Заказ",strongFocus(),"2026-10-29"));
+        YandexScreenParser.Candidate missingId=fields("total_kopecks","10000",
+                "status","COMPLETED","started_at","2026-10-29T12:00",
+                "completed_at","2026-10-29T12:20","time_pair_confidence","91");
+        assertTrue(LiveOrderReading.shouldFocus("Заказ",missingId,"2026-10-29"));
+        YandexScreenParser.Candidate focused=strongFocus();
+        assertSame(focused,LiveOrderReading.prefer(null,focused,"2026-10-29"));
+    }
+
+    @Test public void targetedPassRecoversSameCardAndCarriesOnlyItsPayments() {
+        YandexScreenParser.Candidate primary=fields("order_number","123456-10001",
+                "order_number_confidence","90","total_kopecks","10000");
+        YandexScreenParser.Candidate ready=LiveOrderReading.prefer(primary,strongFocus(),"2026-10-29");
+        assertNotSame(primary,ready);
+        Map<String,String> evidence=LiveOrderCards.readFields(ready);
+        assertEquals("10000",evidence.get("total_kopecks"));
+        assertEquals("2026-10-29T12:20",evidence.get("completed_at"));
+        YandexScreenParser.Candidate anotherId=fields("order_number","123456-10002",
+                "order_number_confidence","90","total_kopecks","10000");
+        assertSame(anotherId,LiveOrderReading.prefer(anotherId,strongFocus(),"2026-10-29"));
+    }
+
+    @Test public void focusedReadingDoesNotInventTimesOrBypassThresholdAndDate() {
+        YandexScreenParser.Candidate primary=fields("total_kopecks","10000");
+        YandexScreenParser.Candidate uncertain=fields("order_number","123456-10001",
+                "order_number_confidence","91","status","COMPLETED","started_at","2026-10-29T12:00",
+                "completed_at","2026-10-29T12:20","time_pair_confidence","79");
+        assertSame(primary,LiveOrderReading.prefer(primary,uncertain,"2026-10-29"));
+        assertSame(primary,LiveOrderReading.prefer(primary,strongFocus(),"2026-10-30"));
+        YandexScreenParser.Candidate cancelled=fields("status","CANCELLED");
+        assertSame(cancelled,LiveOrderReading.prefer(cancelled,strongFocus(),"2026-10-29"));
+        YandexScreenParser.Candidate differentTime=fields("started_at","2026-10-29T11:00",
+                "completed_at","2026-10-29T12:20","time_pair_confidence","94");
+        assertSame(differentTime,LiveOrderReading.prefer(differentTime,strongFocus(),"2026-10-29"));
+    }
 }

@@ -60,8 +60,7 @@ public final class LiveCaptureService extends Service {
     private volatile String status = "Подготовка локального распознавания";
     private long started;
     private Image pendingImage;
-    private Bitmap pendingFrame;
-    private boolean retry, reviewAfterStop, screenReceiverRegistered;
+    private boolean reviewAfterStop, screenReceiverRegistered;
     private final Runnable recognize = () -> recognizePending(false);
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -210,7 +209,6 @@ public final class LiveCaptureService extends Service {
             recyclePending();
             pendingImage=image;
             image=null;
-            retry=false;
             worker.postDelayed(recognize,LiveFrameGate.SETTLE_MS);
         } catch (RuntimeException failure) {
             status="Не удалось прочитать кадр.";
@@ -221,41 +219,36 @@ public final class LiveCaptureService extends Service {
 
     private void recognizePending(boolean draining) {
         if ((!draining && stopping) || paused || destroyed || ocr==null) { recyclePending(); return; }
-        boolean retain=false;
+        Image pending=pendingImage;
+        if (pending==null) return;
+        pendingImage=null;
+        Bitmap frame;
+        try (Image image=pending) {
+            Image.Plane plane=image.getPlanes()[0];
+            frame=bitmap(image,plane,plane.getBuffer());
+        } catch (RuntimeException failure) {
+            status="Не удалось прочитать кадр.";
+            return;
+        }
         try {
-            if (pendingImage!=null) {
-                try (Image image=pendingImage) {
-                    pendingImage=null;
-                    Image.Plane plane=image.getPlanes()[0];
-                    pendingFrame=bitmap(image,plane,plane.getBuffer());
-                }
-            }
-            if (pendingFrame==null) return;
             status="Распознаём карточку";
-            TesseractOcrEngine.Recognition reading=retry?ocr.recognizeFocused(pendingFrame):ocr.recognize(pendingFrame);
-            YandexScreenParser.Candidate detail=YandexScreenParser.liveOrderDetail(reading.text,reading.hocrText);
+            YandexScreenParser.Candidate detail=ocr.recognizeLiveOrder(frame,date);
             if (destroyed) return;
             if (cards.add(detail)) LiveCaptureJournal.write(this,snapshot());
             complete=cards.complete(date);
             partial=cards.size()-complete;
             status=detail==null?"Покажите открытую карточку заказа.":"Покажите следующую карточку или недостающие поля.";
             if (cards.size()>=LiveOrderCards.LIMIT) main.post(() -> stopCapture("Достигнут предел карточек сеанса."));
-            if (!draining && detail!=null && !retry && !cards.complete(detail,date)) {
-                retry=true;
-                retain=worker.postDelayed(recognize,LiveFrameGate.RETRY_MS);
-                return;
-            }
         } catch (Exception failure) {
             status="Ошибка чтения или записи. Уже сохранённые карточки можно восстановить.";
         } finally {
-            if (!retain) recyclePending();
+            frame.recycle();
         }
     }
 
     private void recyclePending() {
         worker.removeCallbacks(recognize);
         if (pendingImage!=null) { pendingImage.close(); pendingImage=null; }
-        if (pendingFrame!=null) { pendingFrame.recycle(); pendingFrame=null; }
     }
 
     private void discardFrame() {
