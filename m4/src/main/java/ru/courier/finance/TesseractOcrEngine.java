@@ -71,9 +71,16 @@ public final class TesseractOcrEngine implements AutoCloseable {
     synchronized YandexScreenParser.Candidate recognizeLiveOrder(Bitmap frame, String date) {
         boolean dark=hasDarkDetails(frame);
         if (dark) {
-            YandexScreenParser.Candidate fast=LiveOrderReading.fastDarkCard(
-                    recognizeSparseCrop(frame,.27f,.79f,1f,true),date);
+            YandexScreenParser.Candidate narrow=recognizeSparseCrop(frame,.27f,.79f,1f,true);
+            YandexScreenParser.Candidate fast=LiveOrderReading.fastDarkCard(narrow,date);
             if (fast!=null) return fast;
+
+            // Extra address and paid-delivery rows can push the date pair
+            // against the lower edge of the narrow crop. Keep the dark-text
+            // preprocessing and give the rest of the same frame one retry.
+            YandexScreenParser.Candidate wide=recognizeSparseCrop(frame,.18f,.88f,1.35f,true);
+            YandexScreenParser.Candidate checked=LiveOrderReading.prefer(narrow,wide,date);
+            if (checked!=narrow) return checked;
         }
         Recognition entire=recognize(frame);
         YandexScreenParser.Candidate primary=YandexScreenParser.liveOrderDetail(entire.text,entire.hocrText);

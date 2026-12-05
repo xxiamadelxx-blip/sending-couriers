@@ -21,3 +21,9 @@ Before publishing one update, verify on actual Android with a real multi-order Y
 ## Forecast-input contract (1.7.44)
 
 Confirmed live orders require their own ID, completed status and times, not payment. Repeated observations of one ID count once. Distinct order IDs with identical timestamps remain separate; busy minutes are the union of the accepted-to-completed intervals. Missing or conflicting payment remains unknown. Observed orders are not proof of total online time, idle time, or unavailability outside the observed intervals. No migration of old payments, slots, or forecast records.
+
+## Dark cards with displaced details (unreleased follow-up)
+
+Two further original screenshots were reported as missed in a live session. Locally, one consistently failed the narrow inverted OCR at 1280/1608/2048 px because the completion row was too near the crop edge; at 1608 px it also lost the order number. A wider inverted retry on the same frame returned the exact number and both times at all three scales and passed the normal confidence, status, date and conflict checks. The new retry runs only when the narrow pass fails. Two other original dark cards still passed the narrow path unchanged at all three scales, including the other reported screenshot.
+
+The previous whole-frame fallback also read the two new static screenshots locally. This explains a fast-path failure, not either counter miss in a real Android session. Desktop OCR medians (five runs, pinned models, original screenshot at 1608 px): 0.284 s narrow, 0.337 s wider, 0.720 s whole frame. These are OCR measurements only; none is a handset latency measurement. Keep the two original screenshots private.
