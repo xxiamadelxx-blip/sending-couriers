@@ -14,6 +14,10 @@
 - For Android changes, use the existing `.github/workflows/ui-audit.yml` emulator path and report the exact commit, run and artifact. A local build, old CI result, screenshot, XML check or synthetic signer does not prove other gates.
 - Keep `main` unchanged until accepted. Record PASS, FAIL, BLOCKED or NOT RUN; do not infer a result for a check that did not execute.
 
+## Design exploration
+
+- For a TryJuice design preview, use [`docs/TRYJUICE_WORKFLOW.md`](docs/TRYJUICE_WORKFLOW.md). The API key is the GitHub Repository Secret `JUICE_API_KEY`; do not search for it in files or print it.
+
 ## Product and release safeguards
 
 - Keep financial calculations local; do not add an AI dependency, paid API or server to the calculation path. Preserve unknown values as unknown and keep money, hours, active work and slot duration semantically distinct.
