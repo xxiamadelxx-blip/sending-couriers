@@ -116,8 +116,11 @@ public class LiveCaptureTest {
         assertFalse(LiveOrderReading.darkBackground());
     }
 
-    @Test public void darkFastPassRequiresExactDateAndLabelledTotal() {
-        assertNull(LiveOrderReading.fastDarkCard(strongFocus(),"2026-10-29"));
+    @Test public void darkFastPassNeedsIdentityAndTimesButNotAPayment() {
+        YandexScreenParser.Candidate noPayment=strongFocus();
+        assertSame(noPayment,LiveOrderReading.fastDarkCard(noPayment,"2026-10-29"));
+        assertNull(LiveOrderReading.fastDarkCard(noPayment,"2026-10-30"));
+        assertNull(LiveOrderReading.fastDarkCard(fields("total_kopecks","12500"),"2026-10-29"));
         YandexScreenParser.Candidate complete=fields("order_number","123456-10001",
                 "order_number_confidence","91","status","COMPLETED","started_at","2026-10-29T12:00",
                 "completed_at","2026-10-29T12:20","time_pair_confidence","87","total_kopecks","12500");

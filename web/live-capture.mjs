@@ -15,10 +15,10 @@ function observedOrder(card, date, slotId) {
   const start = clockValue(card?.startedAt), end = clockValue(card?.completedAt);
   const number = /^\d{1,40}(?:-\d{4,40})?$/.test(card?.orderNumber ?? '') ? card.orderNumber : null;
   const total = observedMoney(card?.totalKopecks);
-  if (card?.conflict || card?.uncertainNumber || card?.status !== 'COMPLETED' || !start || !end || start.date !== date) return null;
+  if (!number || card?.conflict || card?.uncertainNumber || card?.status !== 'COMPLETED' || !start || !end || start.date !== date) return null;
   const deliveredMin = end.minute + (end.day - start.day) / 60000;
-  if (deliveredMin < start.minute || deliveredMin - start.minute > 720 || (!number && total == null)) return null;
-  const id = number ? 'live-order:' + number : `live-fact:${date}:${start.minute}:${deliveredMin}:${total}`;
+  if (deliveredMin < start.minute || deliveredMin - start.minute > 720) return null;
+  const id = 'live-order:' + number;
   return {id, orderNumber:number, acceptedMin:start.minute, deliveredMin, visibleMin:null,
     source:'live_capture', confidence:'ORDER_DETAIL_OBSERVED', confirmed:true,
     capture:{slotId, startedAt:card.startedAt, completedAt:card.completedAt, totalKopecks:total,
@@ -31,15 +31,9 @@ function compatibleTimes(earlier, observed) {
   return ['acceptedMin','deliveredMin'].every(field => earlier[field] == null || earlier[field] === observed[field]);
 }
 
-function indexOrder(order, date, ids, numbers, times, slotDate) {
+function indexOrder(order, date, ids, numbers) {
   if (!ids.has(order.id)) ids.set(order.id,{order,date});
   if (order.orderNumber && !numbers.has(String(order.orderNumber))) numbers.set(String(order.orderNumber),{order,date});
-  if (date === slotDate) {
-    const key=pair(order);
-    const group=times.get(key) ?? [];
-    group.push(order);
-    times.set(key,group);
-  }
 }
 
 function enrichOrder(earlier, observed) {
@@ -55,35 +49,35 @@ export function importLiveCapture(state, session) {
   if (!slot) throw new Error('Исходный слот удалён или его дата изменена.');
   if (!Array.isArray(session.cards) || session.cards.length > MAX_CARDS) throw new Error('Не удалось прочитать карточки захвата.');
   const dayRows = state.forecast.days[slot.date]?.orderEvidence ?? [];
-  const ids=new Map(), numbers=new Map(), times=new Map(), updates=new Map();
+  const ids=new Map(), numbers=new Map(), updates=new Map(), legacyAnonymousTimes=new Set();
   for (const [date,day] of Object.entries(state.forecast.days)) {
-    for (const order of day.orderEvidence ?? []) indexOrder(order,date,ids,numbers,times,slot.date);
+    for (const order of day.orderEvidence ?? []) {
+      indexOrder(order,date,ids,numbers);
+      if (date === slot.date && !order.orderNumber && order.acceptedMin != null && order.deliveredMin != null)
+        legacyAnonymousTimes.add(pair(order));
+    }
   }
   const rows = [], review = [];
   let duplicates = 0;
-  // Process identified cards first so an anonymous reading cannot mask a distinct purchase.
-  const cards = session.cards.slice().sort((a,b) => Number(Boolean(b?.orderNumber)) - Number(Boolean(a?.orderNumber)));
-  for (const card of cards) {
+  for (const card of session.cards) {
     const order = observedOrder(card, slot.date, slot.id);
     if (!order) { review.push(card); continue; }
-    const match = order.orderNumber ? numbers.get(order.orderNumber) ?? ids.get(order.id) : ids.get(order.id);
+    const match = numbers.get(order.orderNumber) ?? ids.get(order.id);
     if (match) {
       const earlier=updates.get(match.order.id) ?? match.order;
       if (match.date!==slot.date || !compatibleTimes(earlier,order)) review.push(card);
       else if (!earlier.confirmed || earlier.acceptedMin==null || earlier.deliveredMin==null) {
         const updated=enrichOrder(earlier,order);
         updates.set(earlier.id,updated);
-        indexOrder(updated,slot.date,ids,numbers,times,slot.date);
+        indexOrder(updated,slot.date,ids,numbers);
       } else duplicates++;
       continue;
     }
-    const ambiguous = (times.get(pair(order)) ?? []).some(row =>
-      (!order.orderNumber || !row.orderNumber) &&
-      (row.capture?.totalKopecks == null || order.capture.totalKopecks == null ||
-       row.capture.totalKopecks === order.capture.totalKopecks));
-    if (ambiguous) { review.push(card); continue; }
+    // A legacy anonymous row might already represent this exact interval.
+    // Keep it for review; a payout never establishes identity.
+    if (legacyAnonymousTimes.has(pair(order))) { review.push(card); continue; }
     rows.push(order);
-    indexOrder(order,slot.date,ids,numbers,times,slot.date);
+    indexOrder(order,slot.date,ids,numbers);
   }
   if (!rows.length && !updates.size) return {next:state, imported:0, enriched:0, duplicates, review};
 

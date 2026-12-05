@@ -5,13 +5,13 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 final class LiveOrderCards {
     static final int LIMIT = 500;
+    private static final String[] ESSENTIAL = {"startedAt","completedAt","status"};
+    private static final String[] OPTIONAL_MONEY = {"totalKopecks","tipsKopecks","bonusKopecks"};
     private final Map<String,JSONObject> cards = new LinkedHashMap<>();
 
     static Map<String,String> readFields(YandexScreenParser.Candidate candidate) {
@@ -54,18 +54,17 @@ final class LiveOrderCards {
         if (card.length() == 0) return false;
 
         String number = card.optString("orderNumber");
-        String key;
-        if (!number.isEmpty()) key="id:"+number;
-        else if (card.has("startedAt") && card.has("completedAt") && card.has("totalKopecks"))
-            key="details:"+timePair(card)+":"+card.optLong("totalKopecks");
-        else key="facts:"+card;
+        String key = !number.isEmpty() ? "id:"+number
+                : "partial:"+card.optString("startedAt")+"|"+card.optString("completedAt")+"|"
+                    +card.optString("status")+"|"+card.optBoolean("uncertainNumber")+"|"+card.optBoolean("uncertainTimes");
         JSONObject previous = cards.get(key);
         if (previous == null) {
-            if (cards.size() < LIMIT) cards.put(key, card);
+            if (cards.size() >= LIMIT) return false;
+            cards.put(key,card);
             return true;
         }
         boolean changed = false;
-        for (String field : new String[]{"startedAt", "completedAt", "status", "totalKopecks", "tipsKopecks", "bonusKopecks"}) {
+        for (String field : ESSENTIAL) {
             if (!card.has(field)) continue;
             if (!previous.has(field)) { previous.put(field, card.get(field)); changed = true; }
             else if (!previous.get(field).equals(card.get(field)) && !previous.optBoolean("conflict")) {
@@ -73,20 +72,22 @@ final class LiveOrderCards {
                 changed = true;
             }
         }
-        return changed;
-    }
-
-    int readyIdentified(String date) {
-        int count=0;
-        for (JSONObject card : cards.values()) {
-            if (card.has("orderNumber") && complete(card,date)) count++;
+        for (String field : OPTIONAL_MONEY) {
+            String dispute=field+"Disputed";
+            if (!card.has(field) || previous.optBoolean(dispute)) continue;
+            if (!previous.has(field)) { previous.put(field,card.get(field)); changed=true; }
+            else if (!previous.get(field).equals(card.get(field))) {
+                previous.remove(field);
+                previous.put(dispute,true);
+                changed=true;
+            }
         }
-        return count;
+        return changed;
     }
 
     static boolean complete(JSONObject card, String date) {
         if (card.optBoolean("conflict") || card.optBoolean("uncertainNumber") || !"COMPLETED".equals(card.optString("status"))
-                || (!card.has("orderNumber") && !card.has("totalKopecks"))) return false;
+                || card.optString("orderNumber").isEmpty()) return false;
         return validTimePair(card.optString("startedAt"),card.optString("completedAt"),date);
     }
 
@@ -101,24 +102,9 @@ final class LiveOrderCards {
         } catch (java.time.DateTimeException unknown) { return false; }
     }
 
-    private static String timePair(JSONObject card) {
-        return card.optString("startedAt")+"|"+card.optString("completedAt");
-    }
-
     int complete(String date) {
         int count=0;
-        Map<String,List<Long>> identified=new LinkedHashMap<>();
-        for (JSONObject card : cards.values()) {
-            if (!card.has("orderNumber") || !complete(card,date)) continue;
-            count++;
-            identified.computeIfAbsent(timePair(card),unused -> new ArrayList<>())
-                    .add(card.has("totalKopecks")?card.optLong("totalKopecks"):null);
-        }
-        for (JSONObject card : cards.values()) {
-            if (card.has("orderNumber") || !complete(card,date)) continue;
-            List<Long> totals=identified.get(timePair(card));
-            if (totals==null || (!totals.contains(null) && !totals.contains(card.optLong("totalKopecks")))) count++;
-        }
+        for (JSONObject card : cards.values()) if (complete(card,date)) count++;
         return count;
     }
 

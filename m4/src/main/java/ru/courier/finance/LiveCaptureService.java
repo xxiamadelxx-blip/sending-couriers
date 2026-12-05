@@ -294,13 +294,13 @@ public final class LiveCaptureService extends Service {
 
     private void persistCards() throws Exception {
         if (!journalDirty) return;
-        int ready=cards.readyIdentified(date);
+        int ready=cards.complete(date);
         boolean verify=savedCards.needsVerification(ready);
         LiveCaptureJournal.write(this,snapshot(),verify);
         journalDirty=false;
         ocrWorker.removeCallbacks(retryJournal);
         boolean confirmation=savedCards.confirm(ready,verify);
-        complete=cards.complete(date);
+        complete=ready;
         partial=cards.size()-complete;
         if (confirmation) main.post(() -> {
             if (!stopping && !paused && !destroyed && overlay!=null) {

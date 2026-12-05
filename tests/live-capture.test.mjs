@@ -62,3 +62,34 @@ test('keeps the original start date and exact next-day completion',()=>{
   assert.equal(order.capture.completedAt,'2026-10-25T00:10');
   assert.equal(order.capture.tipsKopecks,3000);
 });
+
+test('multi-orders with no payouts stay separate by ID and share overlapping minutes',()=>{
+  const capture=session([
+    card('1234560000',{startedAt:date+'T10:00',completedAt:date+'T10:20',totalKopecks:null}),
+    card('1234560001',{startedAt:date+'T10:01',completedAt:date+'T10:21',totalKopecks:null}),
+    card('1234560000',{startedAt:date+'T10:00',completedAt:date+'T10:20',totalKopecks:18000}),
+  ]);
+  const result=importLiveCapture(state(),capture);
+  assert.equal(result.imported,2);
+  assert.equal(result.duplicates,1);
+  assert.equal(result.next.entries[0].dailyOrders,2);
+  const day=result.next.forecast.days[date];
+  assert.equal(day.onOrderMin,21);
+  assert.equal(day.availableNoOrderMin,null,'partial capture does not prove idle time');
+  assert.equal(importLiveCapture(result.next,capture).imported,0);
+
+  const withConfirmedWindows=importDays(result.next.forecast,[{
+    date,orders:2,ordersConfirmed:true,evidenceComplete:true,workConfirmed:true,precision:'intervals',
+    intervals:[{start:600,end:630,state:'WORK'},{start:630,end:650,state:'UNAVAILABLE'}],
+    orderEvidence:day.orderEvidence
+  }],'manual');
+  assert.equal(withConfirmedWindows.days[date].onOrderMin,21);
+  assert.equal(withConfirmedWindows.days[date].availableNoOrderMin,9);
+  assert.equal(withConfirmedWindows.days[date].unavailableMin,20);
+});
+
+test('payout alone cannot identify an otherwise unnumbered capture',()=>{
+  const result=importLiveCapture(state(),session([card(null,{totalKopecks:12900})]));
+  assert.equal(result.imported,0);
+  assert.equal(result.review.length,1);
+});

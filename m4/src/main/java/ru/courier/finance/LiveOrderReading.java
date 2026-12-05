@@ -15,9 +15,8 @@ final class LiveOrderReading {
         return dark*4>=samples.length*3;
     }
 
-    /** Early return only for a complete, explicitly labelled card with a visible total. */
+    /** Only confirmed identity, status and times govern the fast path. */
     static YandexScreenParser.Candidate fastDarkCard(YandexScreenParser.Candidate candidate,String date) {
-        if (!LiveOrderCards.readFields(candidate).containsKey("total_kopecks")) return null;
         return prefer(null,candidate,date);
     }
 
