@@ -71,7 +71,8 @@ public final class TesseractOcrEngine implements AutoCloseable {
     synchronized YandexScreenParser.Candidate recognizeLiveOrder(Bitmap frame, String date) {
         boolean dark=hasDarkDetails(frame);
         if (dark) {
-            YandexScreenParser.Candidate fast=recognizeDarkCrop(frame,date);
+            YandexScreenParser.Candidate fast=LiveOrderReading.fastDarkCard(
+                    recognizeSparseCrop(frame,.27f,.79f,1f,true),date);
             if (fast!=null) return fast;
         }
         Recognition entire=recognize(frame);
@@ -83,7 +84,10 @@ public final class TesseractOcrEngine implements AutoCloseable {
         // is capped by pixel count; no frame is retained for a delayed job.
         YandexScreenParser.Candidate chosen=focusedLiveOrder(frame,date,primary,.32f,.82f,2f);
         if (chosen!=primary) return chosen;
-        return focusedLiveOrder(frame,date,primary,.08f,.87f,1.5f);
+        chosen=focusedLiveOrder(frame,date,primary,.08f,.87f,1.5f);
+        if (chosen!=primary || dark) return chosen;
+        // A wide two-column light card can lose a timestamp in both block passes.
+        return LiveOrderReading.prefer(primary,recognizeSparseCrop(frame,.18f,.88f,1.35f,false),date);
     }
 
     private static boolean hasDarkDetails(Bitmap frame) {
@@ -100,13 +104,16 @@ public final class TesseractOcrEngine implements AutoCloseable {
         return LiveOrderReading.darkBackground(samples);
     }
 
-    private YandexScreenParser.Candidate recognizeDarkCrop(Bitmap frame,String date) {
-        int top=Math.round(frame.getHeight()*.27f), bottom=Math.round(frame.getHeight()*.79f);
+    private YandexScreenParser.Candidate recognizeSparseCrop(Bitmap frame,float from,float to,float scale,boolean invert) {
+        int top=Math.round(frame.getHeight()*from), bottom=Math.round(frame.getHeight()*to);
         if (bottom<=top) return null;
-        Bitmap crop=Bitmap.createBitmap(frame.getWidth(),bottom-top,Bitmap.Config.ARGB_8888);
+        int height=bottom-top,width=frame.getWidth();
+        float bounded=Math.min(scale,(float)Math.sqrt(2_400_000d/((double)width*height)));
+        Bitmap crop=Bitmap.createBitmap(Math.max(1,Math.round(width*bounded)),
+                Math.max(1,Math.round(height*bounded)),Bitmap.Config.ARGB_8888);
         try {
-            Paint paint=new Paint();
-            paint.setColorFilter(new ColorMatrixColorFilter(new float[]{
+            Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);
+            if (invert) paint.setColorFilter(new ColorMatrixColorFilter(new float[]{
                 -.299f,-.587f,-.114f,0f,255f,
                 -.299f,-.587f,-.114f,0f,255f,
                 -.299f,-.587f,-.114f,0f,255f,
@@ -117,7 +124,7 @@ public final class TesseractOcrEngine implements AutoCloseable {
             engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT);
             try {
                 Recognition read=recognize(crop);
-                return LiveOrderReading.fastDarkCard(YandexScreenParser.sparseLiveOrderDetail(read.text,read.hocrText),date);
+                return YandexScreenParser.liveOrderDetail(read.text,read.hocrText);
             } finally { engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO); }
         } finally { crop.recycle(); }
     }

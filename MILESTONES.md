@@ -25,3 +25,7 @@ Screens with only a continuation and no repeated order identity cannot be safely
 ### Sparse OCR total on dark cards
 - On a second original dark screenshot, Tesseract emitted the left label, OCR noise, and the correct right-column amount in separate text lines. The original amount heuristic also excluded the row because it sat near the top of the crop. The sparse branch now matches the visible «Итого» row by OCR coordinates; the exact amount, order number and both timestamps were recovered on that screenshot. No private image or raw OCR is committed.
 - This is a desktop OCR and production parser reproduction. The prior full-frame fallback recovered the number and times on this screenshot, so it does not establish why Android did not increment the live counter. Same-date and confidence gates, full-frame fallback and video import are unchanged.
+
+### Live capture reliability batch (unreleased)
+- Separate captured-frame ingestion and OCR with a three-frame waiting queue, acknowledge only verified writes, and drain before final review. Added a strictly row-anchored live amount and a last sparse retry for plausible light cards with incomplete detail. The video importer is unchanged.
+- See [release scenarios and evidence](docs/LIVE_CAPTURE_ACCEPTANCE.md). Native live capture and in-place update are still open; do not treat a sample replay or unsigned build as acceptance.

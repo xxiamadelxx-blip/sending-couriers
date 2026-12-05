@@ -48,8 +48,9 @@ public final class LiveCaptureService extends Service {
     private final LiveFrameGate gate = new LiveFrameGate();
     private final LiveOrderCards cards = new LiveOrderCards();
     private final LiveCaptureAck savedCards = new LiveCaptureAck();
-    private HandlerThread thread;
-    private Handler worker;
+    private final LiveFrameQueue<Bitmap> frames = new LiveFrameQueue<>(3);
+    private HandlerThread thread, ocrThread;
+    private Handler worker, ocrWorker;
     private MediaProjection projection;
     private VirtualDisplay display;
     private ImageReader reader;
@@ -63,7 +64,16 @@ public final class LiveCaptureService extends Service {
     private Image pendingImage;
     private boolean reviewAfterStop, screenReceiverRegistered;
     private boolean journalDirty;
-    private final Runnable recognize = () -> recognizePending(false);
+    private int skippedFrames;
+    private final Runnable settle = () -> queuePending(false);
+    private final Runnable retryJournal = () -> {
+        if (!destroyed && !stopping) {
+            try {
+                persistCards();
+                if (!paused) status="Покажите следующую карточку или недостающие поля.";
+            } catch (Exception failure) { status="Не удалось сохранить карточки. Сеанс остаётся открытым."; }
+        }
+    };
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             stopCapture("Экран заблокирован. Сохранённые карточки доступны для просмотра.");
@@ -123,7 +133,11 @@ public final class LiveCaptureService extends Service {
             DisplayMetrics metrics=new DisplayMetrics();
             getSystemService(WindowManager.class).getDefaultDisplay().getRealMetrics(metrics);
             density=metrics.densityDpi;
-            thread=new HandlerThread("courier-live-ocr");
+            ocrThread=new HandlerThread("courier-live-ocr");
+            ocrThread.start();
+            ocrWorker=new Handler(ocrThread.getLooper());
+            ocrWorker.post(this::initializeOcr);
+            thread=new HandlerThread("courier-live-frames");
             thread.start();
             worker=new Handler(thread.getLooper());
             worker.post(() -> initialize(metrics.widthPixels,metrics.heightPixels));
@@ -157,10 +171,18 @@ public final class LiveCaptureService extends Service {
         try {
             if (stopping) return;
             resize(width,height);
+        } catch (RuntimeException failure) {
+            main.post(() -> stopCapture("Поток кадров недоступен."));
+        }
+    }
+
+    private void initializeOcr() {
+        if (destroyed) return;
+        try {
             ocr=new TesseractOcrEngine(getApplicationContext());
-            status="Откройте карточку заказа в Яндекс Про.";
+            if (!paused && !stopping) status="Откройте карточку заказа в Яндекс Про.";
         } catch (Exception failure) {
-            main.post(() -> stopCapture("Поток кадров или локальный OCR недоступен."));
+            main.post(() -> stopCapture("Локальное распознавание недоступно."));
         }
     }
 
@@ -196,7 +218,7 @@ public final class LiveCaptureService extends Service {
         Image image=null;
         try {
             image=origin.acquireLatestImage();
-            if (image==null || stopping || paused || ocr==null || SystemClock.elapsedRealtime()-started>=SESSION_MS) return;
+            if (image==null || stopping || paused || SystemClock.elapsedRealtime()-started>=SESSION_MS) return;
             Image.Plane plane=image.getPlanes()[0];
             ByteBuffer pixels=plane.getBuffer();
             int[] signature=sample(image,plane,pixels);
@@ -211,7 +233,7 @@ public final class LiveCaptureService extends Service {
             recyclePending();
             pendingImage=image;
             image=null;
-            worker.postDelayed(recognize,LiveFrameGate.SETTLE_MS);
+            worker.postDelayed(settle,LiveFrameGate.SETTLE_MS);
         } catch (RuntimeException failure) {
             status="Не удалось прочитать кадр.";
         } finally {
@@ -219,8 +241,8 @@ public final class LiveCaptureService extends Service {
         }
     }
 
-    private void recognizePending(boolean draining) {
-        if ((!draining && stopping) || paused || destroyed || ocr==null) { recyclePending(); return; }
+    private void queuePending(boolean draining) {
+        if ((!draining && stopping) || paused || destroyed) { recyclePending(); return; }
         Image pending=pendingImage;
         if (pending==null) return;
         pendingImage=null;
@@ -232,39 +254,65 @@ public final class LiveCaptureService extends Service {
             status="Не удалось прочитать кадр.";
             return;
         }
-        try {
-            status="Распознаём карточку";
-            YandexScreenParser.Candidate detail=ocr.recognizeLiveOrder(frame,date);
-            if (destroyed) return;
-            journalDirty=cards.add(detail) || journalDirty;
-            boolean confirmation=false;
-            if (journalDirty) {
-                int ready=cards.readyIdentified(date);
-                boolean verify=!draining && savedCards.needsVerification(ready);
-                LiveCaptureJournal.write(this,snapshot(),verify);
-                journalDirty=false;
-                confirmation=savedCards.confirm(ready,verify);
-            }
-            complete=cards.complete(date);
-            partial=cards.size()-complete;
-            status=detail==null?"Покажите открытую карточку заказа.":"Покажите следующую карточку или недостающие поля.";
-            if (confirmation) main.post(() -> {
-                if (!stopping && !paused && !destroyed && overlay!=null) {
-                    int saved=savedCards.savedCount();
-                    overlay.update((SystemClock.elapsedRealtime()-started)/1000,complete,partial,paused,status,saved);
-                    if (saved>0) overlay.announceSaved();
-                }
-            });
-            if (cards.size()>=LiveOrderCards.LIMIT) main.post(() -> stopCapture("Достигнут предел карточек сеанса."));
-        } catch (Exception failure) {
-            status="Ошибка чтения или записи. Уже сохранённые карточки можно восстановить.";
-        } finally {
-            frame.recycle();
+        LiveFrameQueue.Offer<Bitmap> offered=frames.offer(frame);
+        if (offered.dropped!=null) {
+            offered.dropped.recycle();
+            skippedFrames++;
+        }
+        if (offered.start) ocrWorker.post(this::readQueuedFrames);
+    }
+
+    private void readQueuedFrames() {
+        Bitmap frame;
+        while ((frame=frames.take())!=null) {
+            try {
+                if (!destroyed && ocr!=null) readFrame(frame);
+            } finally { frame.recycle(); }
         }
     }
 
+    private void readFrame(Bitmap frame) {
+        try {
+            if (!paused && !stopping) status="Распознаём карточку";
+            YandexScreenParser.Candidate detail=ocr.recognizeLiveOrder(frame,date);
+            if (destroyed) return;
+            journalDirty=cards.add(detail) || journalDirty;
+            try { persistCards(); }
+            catch (Exception failure) {
+                status="Не удалось сохранить карточки. Повторяем запись.";
+                ocrWorker.removeCallbacks(retryJournal);
+                ocrWorker.postDelayed(retryJournal,350);
+                return;
+            }
+            if (!paused && !stopping)
+                status=detail==null?"Покажите открытую карточку заказа.":"Покажите следующую карточку или недостающие поля.";
+            if (cards.size()>=LiveOrderCards.LIMIT) main.post(() -> stopCapture("Достигнут предел карточек сеанса."));
+        } catch (Exception failure) {
+            status="Ошибка чтения карточки. Сохранённые карточки доступны для просмотра.";
+        }
+    }
+
+    private void persistCards() throws Exception {
+        if (!journalDirty) return;
+        int ready=cards.readyIdentified(date);
+        boolean verify=savedCards.needsVerification(ready);
+        LiveCaptureJournal.write(this,snapshot(),verify);
+        journalDirty=false;
+        ocrWorker.removeCallbacks(retryJournal);
+        boolean confirmation=savedCards.confirm(ready,verify);
+        complete=cards.complete(date);
+        partial=cards.size()-complete;
+        if (confirmation) main.post(() -> {
+            if (!stopping && !paused && !destroyed && overlay!=null) {
+                int saved=savedCards.savedCount();
+                overlay.update((SystemClock.elapsedRealtime()-started)/1000,complete,partial,paused,status,saved);
+                if (saved>0) overlay.announceSaved();
+            }
+        });
+    }
+
     private void recyclePending() {
-        worker.removeCallbacks(recognize);
+        worker.removeCallbacks(settle);
         if (pendingImage!=null) { pendingImage.close(); pendingImage=null; }
     }
 
@@ -334,12 +382,27 @@ public final class LiveCaptureService extends Service {
         if (overlay != null) overlay.finishing();
         main.removeCallbacks(expire);
         endReason=reason;
-        if (worker == null) { finishCapture(); return; }
+        if (worker == null) {
+            releaseCapture();
+            writeFinalJournal(0);
+            finishCapture();
+            return;
+        }
         worker.post(() -> {
-            try { recognizePending(true); }
+            try { queuePending(true); }
             finally {
                 try { releaseCapture(); }
-                finally { main.post(this::finishCapture); }
+                finally {
+                    int skipped=skippedFrames;
+                    ocrWorker.post(() -> {
+                        ocrWorker.removeCallbacks(retryJournal);
+                        try { if (!destroyed) writeFinalJournal(skipped); }
+                        finally {
+                            try { closeOcr(); }
+                            finally { main.post(this::finishCapture); }
+                        }
+                    });
+                }
             }
         });
     }
@@ -353,16 +416,23 @@ public final class LiveCaptureService extends Service {
             projection.stop();
             projection=null;
         }
-        if (ocr != null) { ocr.close(); ocr=null; }
+    }
+
+    private void closeOcr() {
+        TesseractOcrEngine active=ocr;
+        ocr=null;
+        if (active!=null) active.close();
+    }
+
+    private void writeFinalJournal(int skipped) {
+        finished=true;
+        status=skipped==0?endReason:endReason+" Не все кадры успели обработаться.";
+        try { LiveCaptureJournal.write(this,snapshot(),true); }
+        catch (Exception failure) { status="Не удалось завершить запись. Откройте сохранённые карточки."; }
     }
 
     private void finishCapture() {
         if (destroyed) return;
-        if (worker == null) releaseCapture();
-        finished=true;
-        status=endReason;
-        try { LiveCaptureJournal.write(this,snapshot()); }
-        catch (Exception failure) { status="Не удалось завершить запись. Откройте сохранённые карточки."; }
         stopForeground(STOP_FOREGROUND_REMOVE);
         if (reviewAfterStop && getSystemService(android.os.PowerManager.class).isInteractive()) { openReview(); return; }
         stopSelf(); // System stop/expiry keeps the saved review without interrupting the foreground app.
@@ -393,6 +463,18 @@ public final class LiveCaptureService extends Service {
         }
     }
 
+    private void shutdownOcr() {
+        if (ocrWorker==null) { busy=false; return; }
+        ocrWorker.post(() -> {
+            ocrWorker.removeCallbacks(retryJournal);
+            try { closeOcr(); }
+            finally {
+                ocrThread.quitSafely();
+                busy=false;
+            }
+        });
+    }
+
     @Override public void onDestroy() {
         destroyed=true;
         stopping=true;
@@ -404,12 +486,12 @@ public final class LiveCaptureService extends Service {
                 try { releaseCapture(); }
                 finally {
                     if (thread != null) thread.quitSafely();
-                    busy=false;
+                    shutdownOcr();
                 }
             });
         } else {
             releaseCapture();
-            busy=false;
+            shutdownOcr();
         }
         super.onDestroy();
     }

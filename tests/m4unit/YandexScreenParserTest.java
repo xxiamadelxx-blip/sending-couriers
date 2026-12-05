@@ -645,16 +645,27 @@ public final class YandexScreenParserTest {
         assertNull("a list row is not a labeled slot subtotal",field(slot,"slot_order_total_kopecks"));
     }
 
+    @Test public void liveTotalDoesNotBorrowPaidDeliveryAsOrderTotal() {
+        String text="Платная доставка 29,00 ₽\nИтого м\nДетали\nСтатус Завершён\nНомер заказа 261017-1234567";
+        String page="<div class='ocr_page' title='bbox 0 0 900 1060'>";
+        String delivery=hocrWord("29,00",670,226,775,251);
+        String label=hocrWord("Итого",30,335,110,360);
+        assertEquals("10000",field(YandexScreenParser.liveOrderDetail(text,
+                page+delivery+label+hocrWord("100,00?",670,335,775,360)+"</div>"),"total_kopecks"));
+        assertNull(field(YandexScreenParser.liveOrderDetail(text,
+                page+delivery+label+"</div>"),"total_kopecks"));
+    }
+
     @Test public void sparseLiveTotalUsesVisualRowNearTopOfCrop() {
         String text="Итого\nм\n245,50 2\nДетали\nСтатус Завершён\nНомер заказа 261017-1234567";
         String page="<div class='ocr_page' title='bbox 0 0 900 1060'>";
         String label=hocrWord("Итого",30,98,110,120);
         String glyph=hocrWord("2",779,98,795,120);
-        assertEquals("24550",field(YandexScreenParser.sparseLiveOrderDetail(text,
+        assertEquals("24550",field(YandexScreenParser.liveOrderDetail(text,
                 page+label+glyph+hocrWord("245,50",670,98,775,123)+"</div>"),"total_kopecks"));
-        assertNull(field(YandexScreenParser.sparseLiveOrderDetail(text,
+        assertNull(field(YandexScreenParser.liveOrderDetail(text,
                 page+label+hocrWord("245,50",670,133,775,158)+"</div>"),"total_kopecks"));
-        assertNull(field(YandexScreenParser.sparseLiveOrderDetail(text,
+        assertNull(field(YandexScreenParser.liveOrderDetail(text,
                 page+hocrWord("245,50",670,98,775,123)+"</div>"),"total_kopecks"));
     }
 
@@ -663,9 +674,9 @@ public final class YandexScreenParserTest {
         String page="<div class='ocr_page' title='bbox 0 0 900 1060'>";
         String label=hocrWord("Итого",30,98,110,120);
         String fraction=hocrWord("245,50",670,98,775,123);
-        assertEquals("124550",field(YandexScreenParser.sparseLiveOrderDetail(text,
+        assertEquals("124550",field(YandexScreenParser.liveOrderDetail(text,
                 page+label+hocrWord("1",636,98,659,123)+fraction+"</div>"),"total_kopecks"));
-        assertNull(field(YandexScreenParser.sparseLiveOrderDetail(text,
+        assertNull(field(YandexScreenParser.liveOrderDetail(text,
                 page+label+hocrWord("19,00",560,98,660,123)+fraction+"</div>"),"total_kopecks"));
     }
 
