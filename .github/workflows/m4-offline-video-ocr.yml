@@ -216,12 +216,12 @@ jobs:
           BT="$ANDROID_HOME/build-tools/35.0.0"
           OUT="$RUNNER_TEMP/courier-transfer-release"
           test -s "$APK"
-          "$BT/aapt" dump badging "$APK" | grep "package: name='ru.courier.finance.transfer' versionCode='61' versionName='1.7.47'"
+          "$BT/aapt" dump badging "$APK" | grep "package: name='ru.courier.finance.transfer' versionCode='62' versionName='1.7.48'"
           python3 qa/check_apk_fixture.py "$APK"
           mkdir -p "$OUT"
-          "$BT/zipalign" -f -p 4 "$APK" "$OUT/Courier-Finance-Transfer-1.7.47-unsigned.apk"
+          "$BT/zipalign" -f -p 4 "$APK" "$OUT/Courier-Finance-Transfer-1.7.48-unsigned.apk"
           cp "$BT/lib/apksigner.jar" "$OUT/apksigner.jar"
-          sha256sum "$OUT/Courier-Finance-Transfer-1.7.47-unsigned.apk"
+          sha256sum "$OUT/Courier-Finance-Transfer-1.7.48-unsigned.apk"
       - name: Publish APK and Android signer for local owner signing
         if: github.ref_name != 'qa/offline-forecast-android'
         uses: actions/upload-artifact@v4

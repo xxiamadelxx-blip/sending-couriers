@@ -1,4 +1,4 @@
-"""Pin public source contracts to released 1.7.36 (9e8e9e6)."""
+"""Pin Android source contracts and release-candidate metadata."""
 import pathlib
 import re
 import unittest
@@ -84,3 +84,9 @@ class AndroidReleaseContractTest(unittest.TestCase):
     def test_native_probe_initializes_executor_after_bypassing_activity_constructor(self):
         probe = (ROOT / "tests/NativeStateProbe.java").read_text(encoding="utf-8")
         self.assertRegex(probe, r"executor\.set\(activity,\s*directExecutor\(\)\)")
+
+    def test_m4_workflow_checks_the_current_transfer_candidate(self):
+        workflow = (ROOT / ".github/workflows/m4-offline-video-ocr.yml").read_text(encoding="utf-8")
+        self.assertIn("name='ru.courier.finance.transfer' versionCode='62' versionName='1.7.48'", workflow)
+        self.assertIn("Courier-Finance-Transfer-1.7.48-unsigned.apk", workflow)
+        self.assertNotIn("versionCode='61' versionName='1.7.47'", workflow)
