@@ -18,7 +18,10 @@ def wait_for(label, check, seconds=45):
     while time.monotonic() < end:
         try:
             result = check()
-            if result:
+            # ElementTree treats a leaf node as false when it has no children.
+            # Android Settings exposes permission rows as leaf nodes, so only
+            # explicit None/False should mean that the predicate is pending.
+            if result is not None and result is not False:
                 return result
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired,
                 ElementTree.ParseError, json.JSONDecodeError):

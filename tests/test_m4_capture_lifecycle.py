@@ -9,10 +9,17 @@ from qa.live_capture_lifecycle import (
     overlay_permission_allowed,
     overlay_setting,
     settings_target,
+    wait_for,
 )
 
 
 class CaptureLifecycleSettingsTest(unittest.TestCase):
+    def test_wait_for_accepts_android_settings_leaf_node(self):
+        leaf = ElementTree.fromstring(
+            '<node package="com.android.settings" text="Allow display over other apps" />')
+
+        self.assertIs(wait_for("leaf node was discarded", lambda: leaf, seconds=0.01), leaf)
+
     def test_only_waits_for_the_system_launcher_anr(self):
         dialog = [
             ElementTree.fromstring(
