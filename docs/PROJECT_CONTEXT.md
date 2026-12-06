@@ -1,22 +1,15 @@
 # Project context
 
-## Working branch and release status
-- Working branch: `refactor/deep-cleanup-20261104-recovered`; [draft PR #19](https://github.com/xxiamadelxx-blip/sending-couriers/pull/19). Do not merge or deliver an APK before full acceptance.
-- Installed release: **1.7.36** (source `9e8e9e6`, code 50). Candidate: **1.7.37** (code 51), not released. Both use `ru.courier.finance.transfer` and the established signing certificate.
-- [Architecture](ARCHITECTURE.md), [repo rules](../AGENTS.md), [audit and test evidence](REFACTOR_REMAINING_AUDIT.md). Historical context: [November](archive/REFACTOR_CHECKPOINTS_2026-11.md), [December checkpoint](archive/REFACTOR_CHECKPOINTS_2026-12-02.md).
+## Current work: 1.7.48 candidate
+- Active branch: `feature/offline-adaptive-forecast-1.7.48`, based on `origin/qa/offline-forecast-android` at `b7c0ba0`. The production source descends from exact signed 1.7.47 commit `12027d1fdd59d32cff29ede4190443e61889cfef`; production files have no changes from that release base before this version bump. The build does not use 1.7.44 as its source.
+- Version candidate: `1.7.48`, code `62`; release applicationId remains `ru.courier.finance.transfer`.
+- Forecast audit and existing production path: [`OFFLINE_ADAPTIVE_FORECAST.md`](OFFLINE_ADAPTIVE_FORECAST.md). Production already routes forecast UI through the offline count engine and stores forecast snapshots/evaluations; guarded calibration and diagnostics are also present. The strict real-history evaluation has no eligible folds; corroborated retrospective coverage is only two folds. These results do not establish the requested accuracy target. No synthetic data is presented as accuracy evidence.
+- The 1.7.46 slot-duration preference and capture screen-lock logic are retained from the exact base history (`0192706`). The slot preference survives app reload. A latest Android 15 lifecycle job failed before user consent because Settings exposed overlay access as a text row, which the prior helper could not find. The current patch recognizes that row and reads app-ops state without bypassing system UI; a rerun is still needed.
+- User-requested secondary-screen redesign is not included in this release branch. The local visual/model draft is preserved on `wip/preserve-local-draft-20261206`; unapproved visual changes remain separate.
+- This branch has not produced a signed APK. The configured workspace contains neither the original signing archive nor a local authentic 1.7.47 APK; `python3 build.py --check-signing` refuses to continue when signing files are absent. The workspace has Android 35 build-tools and platform stubs, but no Gradle executable, adb/platform-tools, sdkmanager, or Android emulator. No successful installation over 1.7.47, app-data preservation, no-network launch or screen-lock acceptance is claimed. See [`../MILESTONES.md`](../MILESTONES.md).
 
-## Current evidence
-- The owner accepted the revised secondary screens (Period, Forecast and Add Slot) on 2026-12-03. Home was kept visually unchanged. [Android 35 UI audit](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47052138415) on `cc18ea3` also verified that switching apps retains the focused tax field, its selection and the keyboard.
-- The [original-signer in-place test](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47084324753) verified the built `cc18ea3` candidate over the authentic released 1.7.36. A synthetic slot (4 h, 8 orders, 1,200 ₽), light theme and native JSON export survived. This proof refers to that binary, not a future build.
-- The newer Home refactor in `30e765f` removes the cloned/intermediate DOM. Eight Chromium before/after screenshots (empty and populated, dark/light, 360/390 px) were byte-identical; 303 JS and 118 Python tests passed. [Native UI audit for this block](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47089744903) was started. Follow its conclusion, not the earlier binary.
-- The [audit](REFACTOR_REMAINING_AUDIT.md#legacy-browser-scenario-triage) records ten historical browser files that also failed on 1.7.36. The dashboard/tariff/slot journey in `carousel-ui.test.mjs` now passes all four current width/theme combinations, including legacy history edit and pause preservation. This is coverage of the approved current UI, not a claim that the old layout on 1.7.36 matches the new one.
-
-## Signing checkpoint
-- The original private Library backup was fetched into a clean workspace and used to sign the existing unsigned 1.7.37 transfer APK. Android build-tools confirmed the same certificate and package as authentic 1.7.36, with versionCode 50 → 51. The unsigned APK was rejected. This is signature and package verification, not a new app build or emulator upgrade run.
-- Use the [signing runbook](../signing/README.md) for private recovery and the `--previous-apk` gate before delivering another APK.
-
-## Next pending item
-- Recover remaining browser scenarios using current approved interactions and unchanged financial contracts; then finish the residual code audit and repeat package acceptance for the final exact candidate. Keep the approved visuals, main branch and release unchanged.
+## Historical project notes
+The following checkpoints document earlier development and test runs. Their version and acceptance statements apply only to the exact historical SHAs and binaries named there; they are not current release status.
 
 ## Live capture checkpoint
 - Working branch `feature/live-order-capture` builds on `fix/home-pace-slot-1.7.38`. The user-visible entry point is in saved slots. Existing video import remains available.

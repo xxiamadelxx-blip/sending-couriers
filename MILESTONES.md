@@ -1,3 +1,21 @@
+# 1.7.48 candidate and delivery status
+
+| Gate | Status | Evidence / limitation |
+| --- | --- | --- |
+| Exact production base | Complete | Source is the descendant QA branch rooted at signed 1.7.47/code 61 commit `12027d1`; production files match that source. This does not start from remote 1.7.44. |
+| Offline forecast, journal, calibration and diagnostics | Present in base | The 1.7.47 production WebView path contains the forecast engine, saved initial estimates and evaluations, bounded calibration and quality diagnostics. See [`docs/OFFLINE_ADAPTIVE_FORECAST.md`](docs/OFFLINE_ADAPTIVE_FORECAST.md). Available historical evidence is insufficient to certify target accuracy; no synthetic fixtures are used as accuracy evidence. |
+| Slider persistence and capture lock behavior | Present in base; native acceptance pending | Fixes were introduced in `0192706`. Latest Android 15 screen-off run stopped before consent because the QA helper did not recognize the Settings text row. The helper is fixed in the current branch; this correction still needs an Android run. |
+| Version / package | Prepared | 1.7.48 / code 62, production applicationId `ru.courier.finance.transfer`. |
+| Source regressions | Pass | `npm test` (330 JS tests), `python3 -m unittest discover -s tests -v` (126 Python tests), Python compile check, and `git diff --check` all pass after the 1.7.48 version and QA helper edits. These do not substitute for signed device acceptance. |
+| Original signer check and APK build | Blocked | `build.py --check-signing` reports the original production signing material is missing. Authorized Drive search returned no matching archive; it was not read from source, checkout, or GitHub secrets. |
+| Authentic previous APK | Blocked | No local 1.7.47 APK or signed 1.7.47 Actions artifact is available in this workspace. |
+| Android 35 in-place install and data checks | Blocked | The workspace has Android 35 build-tools and platform stubs, but no Gradle executable, adb/platform-tools, sdkmanager, or Android emulator. No update, database/settings preservation, offline launch, or real screen-lock run can honestly be claimed. |
+| Unapproved screen redesign | Kept separate | Preserved on a non-release WIP branch and excluded from this candidate. |
+
+The branch `feature/offline-adaptive-forecast-1.7.48` is a source candidate, not a deliverable release. Do not mark the APK complete until the original signer, authentic 1.7.47 APK, and Android 35 acceptance environment are available.
+
+---
+
 # Live order capture milestones
 
 | Stage | Status | Evidence or open gate |

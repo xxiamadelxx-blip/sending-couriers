@@ -80,6 +80,29 @@ def settings_switch(nodes):
     return switches[0] if len(switches) == 1 and center(switches[0]) else None
 
 
+def overlay_setting(nodes):
+    switch = settings_switch(nodes)
+    if switch is not None:
+        return switch
+    # Android 15 exposes the overlay preference as a labelled row instead of
+    # a checkable Switch node. Use that visible system control, then verify
+    # the permission through app-ops; never grant it by command.
+    for label in ("Allow display over other apps", "Display over other apps"):
+        for node in nodes:
+            if node.get("package") == "com.android.settings" and node.get("text", "").casefold() == label.casefold() and center(node):
+                return node
+
+
+def overlay_permission_allowed(output):
+    return bool(re.search(r"(?:SYSTEM_ALERT_WINDOW|android:system_alert_window):\s*allow\b",
+                          output, re.IGNORECASE))
+
+
+def overlay_allowed():
+    return overlay_permission_allowed(adb("shell", "cmd", "appops", "get", PKG,
+                                          "SYSTEM_ALERT_WINDOW"))
+
+
 def tap(coords):
     adb("shell", "input", "tap", *coords)
 
@@ -95,7 +118,7 @@ def open_app_consent():
 
     def settings_target():
         current = screen()
-        toggle = settings_switch(current)
+        toggle = overlay_setting(current)
         if toggle is not None:
             return ("switch", toggle)
         row = point(current, "com.android.settings", ("Courier Income", PKG))
@@ -104,15 +127,10 @@ def open_app_consent():
     kind, target = wait_for("Overlay Settings did not show the QA app or its switch", settings_target)
     if kind == "list":
         tap(target)
-        target = wait_for("QA app overlay switch missing", lambda: settings_switch(screen()))
-    if target.get("checked") != "true":
+        target = wait_for("QA app overlay setting missing", lambda: overlay_setting(screen()))
+    if not overlay_allowed():
         tap(center(target))
-
-    def enabled():
-        toggle = settings_switch(screen())
-        return toggle is not None and toggle.get("checked") == "true"
-
-    wait_for("Overlay permission did not turn on in Settings", enabled)
+    wait_for("Overlay permission did not turn on in Settings", overlay_allowed)
     print("LIVE CAPTURE OVERLAY PERMISSION VERIFIED IN SETTINGS")
     for _ in range(3):
         press("KEYCODE_BACK")

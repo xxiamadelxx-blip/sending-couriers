@@ -1,5 +1,12 @@
 # Changes
 
+## 1.7.48 · Offline forecast and capture maintenance (candidate)
+- Candidate source is based on the exact signed 1.7.47/code 61 production tree and retains the existing applicationId; versionCode is 62.
+- Keeps the production offline forecast candidates, append-only forecast journal, guarded calibration and diagnostics already present in 1.7.47. No forecast accuracy claim is made beyond the documented real-history evidence.
+- Preserves the 1.7.46 slot-duration preference and screen-lock capture lifecycle fixes.
+- Corrects the Android 15 QA helper so it can locate overlay permission in the Settings text row and verifies app-ops state without bypassing the UI. The real screen-off device run remains pending.
+- Unapproved visual redesign remains outside this release candidate. Original-signer build and authentic 1.7.47 in-place acceptance are blocked by unavailable private signing material, previous APK, and local Android toolchain.
+
 ## 1.7.45 · Офлайн-прогноз (кандидат)
 - Прогноз заказов и журнал ошибок работают локально. Прежние записи остаются в базе.
 - Неизвестные часы остаются неизвестными; мультизаказы не удваивают рабочие минуты.

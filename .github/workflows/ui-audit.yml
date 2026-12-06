@@ -4,7 +4,7 @@ on:
     branches: [main, qa/native-forecast-cold-start]
   # The cleanup branch can be tested without merging its workflow into main.
   push:
-    branches: [refactor/deep-cleanup-20261104-recovered]
+    branches: [refactor/deep-cleanup-20261104-recovered, feature/offline-adaptive-forecast-1.7.48]
     paths:
       - '.github/workflows/ui-audit.yml'
       - 'android/**'
