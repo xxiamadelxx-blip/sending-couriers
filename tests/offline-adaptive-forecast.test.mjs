@@ -53,6 +53,17 @@ test('CF 20/30/50 observations are distinct dates when confirmed exposure has sa
  assert.ok(Math.abs(result.mean-13.2)<1e-8,`expected one weighted observation per weekday, got ${result.mean}`);
 });
 
+test('hourly challenger requires three distinct dates in each forecast hour',()=>{
+ const bins=[
+  ...Array.from({length:3},(_,i)=>({date:'2026-09-07',weekday:0,hour:10,start:600,
+   exposure:.25,count:1,confirmed:true,timeKind:'deliveredMin'})),
+  ...['2026-09-14','2026-09-21','2026-09-28'].map(date=>({date,weekday:0,hour:11,start:660,
+   exposure:1,count:12,confirmed:true,timeKind:'deliveredMin'})),
+ ];
+ const parts=engine.independentHourlyParts(bins,'2026-10-05',[{start:600,end:660}],6);
+ assert.equal(parts[0].weight,6,'three blocks on one date must fall back to the confirmed anchor');
+});
+
 test('calibration ignores future residuals, shrinks small samples, and caps persistent error',()=>{
  const rows=days.map(date=>({date,fact:30,cf:20}));
  assert.equal(engine.calibrationFactor(rows,date).factor,1);

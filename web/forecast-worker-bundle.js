@@ -157,7 +157,7 @@ function independentHourlyParts(bins,date,windows,anchor) {
   let weight=0;
   for(let m=0;m<1440;m+=60){
    const minutes=overlap(m,m+60,w.start,w.end);if(!minutes)continue;
-   const hour=bins.filter(b=>b.start===m),same=hour.filter(b=>b.weekday===weekday);
+   const hour=byExposureDay(bins,b=>b.start===m),same=hour.filter(b=>b.weekday===weekday);
    const sample=same.length>=3?same:hour;
    const hours=sample.reduce((n,b)=>n+b.exposure,0);
    const rate=sample.length>=3&&hours?sample.reduce((n,b)=>n+b.count,0)/hours:anchor;
