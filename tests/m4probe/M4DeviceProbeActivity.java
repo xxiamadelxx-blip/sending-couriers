@@ -482,10 +482,12 @@ public final class M4DeviceProbeActivity extends Activity {
             // Simulate process death after the canonical JS writer committed
             // an issued record but before its SQLite mirror finished.
             JSONObject issued=new JSONObject().put("id","qa-web-MORNING-"+target)
-                .put("date",target.toString()).put("createdAt",target.atTime(6,0).atZone(ZoneId.of(zone)).toInstant().toString())
+                .put("date",target.toString()).put("createdAt",target.atStartOfDay(ZoneId.of(zone)).toInstant().toString())
                 .put("kind","MORNING").put("modelVersion","local-hourly-4")
                 .put("trainingCutoff",target.minusDays(1).toString())
-                .put("central",20).put("lower",15).put("upper",25);
+                // Use a complete Web snapshot; normalizeState rejects missing reasons.
+                .put("central",20).put("lower",15).put("upper",25)
+                .put("reasons",new JSONArray().put("Synthetic pre-issued QA forecast"));
             forecast.put("snapshots",new JSONArray().put(issued));
             JSONObject state=new JSONObject().put("schemaVersion",6).put("entries",new JSONArray()).put("forecast",forecast);
             if(!getSharedPreferences("courier_finance",MODE_PRIVATE).edit().putString("state",state.toString())

@@ -34,3 +34,7 @@ Reproduction: `node qa/offline_forecast_backtest.mjs PRIVATE_BACKUP.json PRIVATE
 
 - Evidence levels are separate: unit arithmetic, mobile Chromium workflow, Android SQLite/WebView, production-signer Android upgrade, and real-data accuracy. Browser and QA-signed Android tests are not proof that the owner's existing installation safely updates or that the actual MAE target has been met.
 - A recoverable source record strict enough for validation and an authorized Android environment are still necessary before declaring full acceptance.
+
+### Android 35 fixture run on the QA branch
+
+[Run 47588073922](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47588073922) exercised Android 35: the offline SQLite mirror retained the pre-issued record after process death and device reboot. The WebView catch-up gate failed: the fixture provided a snapshot without the required `reasons` array, which full Web state normalization rejects. The fixture now supplies a schema-valid snapshot; the gate still requires the bundled app to persist one original forecast and one newly issued nowcast. This synthetic probe verifies recovery, not prediction accuracy or a production-signed upgrade. The forecast QA branch does not publish APK artifacts.

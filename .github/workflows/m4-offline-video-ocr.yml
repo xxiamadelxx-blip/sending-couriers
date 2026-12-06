@@ -195,6 +195,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK"
       - name: Publish installable M4 APK for local Android import
+        if: github.ref_name != 'qa/offline-forecast-android'
         uses: actions/upload-artifact@v4
         with:
           name: m4-user-testable-apk-${{ github.sha }}
@@ -217,6 +218,7 @@ jobs:
           cp "$BT/lib/apksigner.jar" "$OUT/apksigner.jar"
           sha256sum "$OUT/Courier-Finance-Transfer-1.7.44-unsigned.apk"
       - name: Publish APK and Android signer for local owner signing
+        if: github.ref_name != 'qa/offline-forecast-android'
         uses: actions/upload-artifact@v4
         with:
           name: courier-transfer-signing-input-${{ github.sha }}

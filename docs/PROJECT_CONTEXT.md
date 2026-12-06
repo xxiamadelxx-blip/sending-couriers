@@ -26,5 +26,6 @@
 - In 1.7.39 the floating timer opens compact pause/stop controls, not an expandable results panel. Manual stop opens in-app review; system stop keeps recoverable results without opening a window.
 
 ## Current offline forecast work
-- The active capture branch shares one local count engine and append-only journal across the forecast UI and Android storage. See [audit, model contract, and real-history evidence](OFFLINE_ADAPTIVE_FORECAST.md) instead of applying older forecast reports as current behavior.
+- The dedicated `qa/offline-forecast-android` branch shares one local count engine and append-only journal across the forecast UI and Android storage. See [audit, model contract, and real-history evidence](OFFLINE_ADAPTIVE_FORECAST.md) instead of applying older forecast reports as current behavior.
 - Real accuracy and production-signed upgrade acceptance remain open. No missing working hours were imputed as verified facts.
+- Android 35 fixture run 47588073922 verified offline SQLite recovery after restart and reboot. The subsequent WebView step rejected the incomplete QA snapshot; the corrected fixture still requires an end-to-end rerun.
