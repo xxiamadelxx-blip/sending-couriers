@@ -80,3 +80,7 @@ class AndroidReleaseContractTest(unittest.TestCase):
         callbacks = set(re.findall(r"ForecastAutomation\.(\w+)\s*\(", native))
         self.assertTrue(callbacks)
         self.assertTrue(callbacks <= stubs, f"Missing native probe stubs: {callbacks - stubs}")
+
+    def test_native_probe_initializes_executor_after_bypassing_activity_constructor(self):
+        probe = (ROOT / "tests/NativeStateProbe.java").read_text(encoding="utf-8")
+        self.assertRegex(probe, r"executor\.set\(activity,\s*directExecutor\(\)\)")

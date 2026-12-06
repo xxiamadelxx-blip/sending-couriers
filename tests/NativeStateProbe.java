@@ -6,6 +6,11 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.AbstractExecutorService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -15,6 +20,18 @@ public final class NativeStateProbe {
     private static String staged;
     private static boolean commitSucceeds = true;
     private static int commits;
+
+    private static ExecutorService directExecutor() {
+        return new AbstractExecutorService() {
+            private boolean stopped;
+            @Override public void shutdown() { stopped = true; }
+            @Override public List<Runnable> shutdownNow() { stopped = true; return Collections.emptyList(); }
+            @Override public boolean isShutdown() { return stopped; }
+            @Override public boolean isTerminated() { return stopped; }
+            @Override public boolean awaitTermination(long timeout, TimeUnit unit) { return stopped; }
+            @Override public void execute(Runnable command) { command.run(); }
+        };
+    }
 
     private static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
@@ -44,6 +61,8 @@ public final class NativeStateProbe {
         MainActivity activity = (MainActivity) unsafeClass.getMethod("allocateInstance", Class.class)
             .invoke(singleton.get(null), MainActivity.class);
         Field field = MainActivity.class.getDeclaredField("preferences"); field.setAccessible(true); field.set(activity, preferences);
+        Field executor = MainActivity.class.getDeclaredField("factMirrorExecutor"); executor.setAccessible(true);
+        executor.set(activity, directExecutor());
         MainActivity.NativeBridge bridge = activity.new NativeBridge();
         String legacy = "{\"schemaVersion\":1,\"entries\":[],\"closures\":{}}";
         check(bridge.writeState(legacy), "legacy format must remain writable");
