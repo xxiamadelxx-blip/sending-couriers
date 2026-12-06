@@ -10,6 +10,7 @@
 - Corrects the M4 metadata guard to inspect 1.7.48/code 62 instead of 1.7.47/code 61. The failed run also hit an Android 35 emulator boot timeout before the live-capture screen-off script started.
 - Makes the next QA update fixture build exact 1.7.47/code 61 source under the same test-only signer and disables network before the UI matrix. This is a source/data compatibility probe, not proof of the original signer, production upgrade, or forecast accuracy.
 - Enables the M4 workflow's KVM permission setup on the 1.7.48 feature branch; adds a regression test for the step condition. The previous #47688392642 run skipped KVM and is not accepted as a live-capture lifecycle pass. The local Python regression suite now passes 130 tests.
+- Fixes Android 15 overlay permission setup in the M4 QA flow: the prior run booted successfully with KVM but tapped the generic Settings heading rather than the app row, stopping before capture consent and screen-off. The flow now enters the app-specific permission and verifies app-ops only after a normal Settings interaction; Python suite passes 131 tests.
 - Unapproved visual redesign remains outside this release candidate. Original-signer build and authentic 1.7.47 in-place acceptance are blocked by unavailable private signing material, previous APK, and local Android toolchain.
 
 ## 1.7.45 · Офлайн-прогноз (кандидат)
