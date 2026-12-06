@@ -23,6 +23,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
@@ -61,6 +62,7 @@ public final class MainActivity extends Activity {
     private volatile boolean weatherLoading;
     private boolean focusedWindowHadIme;
     private boolean restoreSlotImeAfterStop;
+    private boolean recoveredRenderer;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -100,8 +102,20 @@ public final class MainActivity extends Activity {
             v.setPadding(padding[0], padding[1], padding[2], padding[3]);
             return WindowInsets.CONSUMED;
         });
+        setContentView(root);
+        applyAppearance(darkTheme);
+        root.requestApplyInsets();
+        attachWebView();
+        // WorkManager recovers the SQLite mirror across process restarts.
+        // Only the bundled WebView engine issues new forecasts.
+        ForecastAutomation.scheduleDaily(this,storedState());
+        ForecastAutomation.enqueueEvaluation(this);
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> handleBack());
+    }
+
+    private void attachWebView() {
         web = new WebView(this);
-        web.setBackgroundColor(bg);
+        web.setBackgroundColor(AppAppearance.background(darkTheme));
         if (Build.VERSION.SDK_INT >= 29) web.setForceDarkAllowed(false);
         web.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         web.setSoundEffectsEnabled(true);
@@ -126,6 +140,29 @@ public final class MainActivity extends Activity {
             }
         });
         web.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (web != view) return true;
+                detachWebView();
+                Log.w("CourierWebView", detail.didCrash() ? "Renderer crashed" : "Renderer stopped");
+                if (isFinishing() || isDestroyed()) return true;
+                if (!recoveredRenderer) {
+                    recoveredRenderer = true;
+                    // Recreate only the renderer. The committed state and draft stay on disk.
+                    root.post(() -> {
+                        if (web == null && !isFinishing() && !isDestroyed()) attachWebView();
+                    });
+                } else {
+                    new AlertDialog.Builder(MainActivity.this)
+                        .setMessage("Не удалось открыть интерфейс. Сохранённые данные не удалены.")
+                        .setPositiveButton("Открыть снова", (dialog, which) -> {
+                            if (web == null && !isFinishing() && !isDestroyed()) attachWebView();
+                        })
+                        .setNegativeButton("Закрыть", (dialog, which) -> finish())
+                        .setOnCancelListener(dialog -> finish()).show();
+                }
+                return true;
+            }
+
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if ("https".equals(uri.getScheme()) && "appassets.androidplatform.net".equals(uri.getHost()) && uri.getPath() != null && uri.getPath().startsWith("/assets/")) {
@@ -143,15 +180,15 @@ public final class MainActivity extends Activity {
             }
         });
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
-        setContentView(root);
-        applyAppearance(darkTheme);
-        root.requestApplyInsets();
         web.loadUrl(ORIGIN + "/assets/index.html");
-        // WorkManager recovers the SQLite mirror across process restarts.
-        // Only the bundled WebView engine issues new forecasts.
-        ForecastAutomation.scheduleDaily(this,storedState());
-        ForecastAutomation.enqueueEvaluation(this);
-        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> handleBack());
+    }
+
+    private void detachWebView() {
+        WebView view = web;
+        web = null;
+        if (view == null) return;
+        root.removeView(view);
+        view.destroy();
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -242,6 +279,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void feedback(String kind, boolean sound, boolean haptic) {
             if (!"tap".equals(kind) && !"success".equals(kind) && !"error".equals(kind)) return;
             runOnUiThread(() -> {
+                if (web == null) return;
                 if (sound) web.playSoundEffect(SoundEffectConstants.CLICK);
                 if (haptic) {
                     int effect = HapticFeedbackConstants.KEYBOARD_TAP;
@@ -406,12 +444,12 @@ public final class MainActivity extends Activity {
             new Thread(() -> {
                 try {
                     String result=WeatherClient.fetch(city,timezone);
-                    runOnUiThread(() -> { if (!isFinishing()) web.evaluateJavascript("window.receiveWeather("+JSONObject.quote(result)+")",null); });
+                    runOnUiThread(() -> { if (!isFinishing() && web != null) web.evaluateJavascript("window.receiveWeather("+JSONObject.quote(result)+")",null); });
                 } catch (Exception e) {
                     String failure = e instanceof WeatherClient.HttpStatusException
                         ? "HTTP " + ((WeatherClient.HttpStatusException)e).status + " (" + ((WeatherClient.HttpStatusException)e).category + ")" : e.getClass().getSimpleName();
                     android.util.Log.w("CourierWeather", "Weather request failed: " + failure);
-                    runOnUiThread(() -> { if (!isFinishing()) web.evaluateJavascript("window.weatherFailed && window.weatherFailed()",null); });
+                    runOnUiThread(() -> { if (!isFinishing() && web != null) web.evaluateJavascript("window.weatherFailed && window.weatherFailed()",null); });
                 } finally { weatherLoading=false; }
             }).start();
         }
@@ -565,7 +603,10 @@ public final class MainActivity extends Activity {
                     }
                 }
                 String callback = requestCode == IMPORT_FORECAST ? "window.receiveForecastImport" : "window.receiveImport";
-                runOnUiThread(() -> web.evaluateJavascript(callback + "(" + JSONObject.quote(text) + ")", null));
+                runOnUiThread(() -> {
+                    if (web == null) { error("Импорт не применён. После открытия интерфейса выберите файл снова."); return; }
+                    web.evaluateJavascript(callback + "(" + JSONObject.quote(text) + ")", null);
+                });
             } catch (Exception e) { error("Не удалось прочитать файл. Допустимы JSON и XLSX до 8 МБ без пароля."); }
         }).start();
     }
@@ -573,6 +614,7 @@ public final class MainActivity extends Activity {
         handleBack();
     }
     private void handleBack() {
+        if (web == null) { finish(); return; }
         web.evaluateJavascript("window.appBack ? window.appBack() : false", result -> {
             if (!"true".equals(result)) finish();
         });
@@ -583,7 +625,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         factMirrorExecutor.shutdown(); // Queued writes finish; next launch also repairs interruption.
-        if (web != null) { web.removeJavascriptInterface("CourierNative"); web.destroy(); }
+        detachWebView();
         super.onDestroy();
     }
 }

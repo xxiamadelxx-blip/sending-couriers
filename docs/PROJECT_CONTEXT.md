@@ -34,3 +34,7 @@
 - Signed 1.7.45 candidate (code 59) built from `22012d5cea86ef060a8672baeb9329649d1633d0`; authentic 1.7.44 and the candidate have the same application ID and production certificate. [Android 35 QA 47621163813](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47621163813) passed the offline journal and app-open check on the QA package. The isolated production-signer Android 34 UI test was blocked before upgrade by a system ANR opening the old APK. No production upgrade or delivery claimed.
 
 - Follow-up on the same signed binaries: a disposable, offline Android 34 emulator accepted the real 1.7.44 → 1.7.45 in-place update and retained the app UID and every byte of the seeded private backup. The launcher accepted the new APK, but the WebView did not expose a populated UI during the test, so successful post-upgrade reading is unverified. Keep storage evidence separate from UI acceptance; the APK was not delivered.
+
+### Pending offline forecast release: WebView recovery
+- 1.7.45 remains unpublished: same-signer upgrade preserved the backup, but the stock WebView on the Android 14 test guest crashed twice. See [the forecast release evidence](OFFLINE_ADAPTIVE_FORECAST.md#android-14-renderer-failure-and-recovery-checkpoint).
+- The follow-up stops the renderer crash from directly killing the activity. Do not equate this code change or a Chromium pass with a verified signed Android release.
