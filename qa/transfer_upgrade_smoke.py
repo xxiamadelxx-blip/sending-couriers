@@ -125,7 +125,7 @@ remote = '/sdcard/Download/' + name
 device.adb('push', str(fixture), remote)
 device.adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
            '-d', 'file://' + remote)
-device.tap_node('Импорт JSON')
+device.tap_visible_node('Импорт JSON')
 choose_download(name, 'Импорт данных')
 device.tap_node('Импортировать')
 device.wait_node('История', 20)
