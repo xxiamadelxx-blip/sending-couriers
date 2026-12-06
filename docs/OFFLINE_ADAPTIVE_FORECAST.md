@@ -37,6 +37,7 @@ Reproduction: `node qa/offline_forecast_backtest.mjs PRIVATE_BACKUP.json PRIVATE
 - Evidence levels are separate: unit arithmetic, mobile Chromium workflow, Android SQLite/WebView, production-signer Android upgrade, and real-data accuracy. Browser and QA-signed Android tests are not proof that the owner's existing installation safely updates or that the actual MAE target has been met.
 - A recoverable source record strict enough for validation and an authorized Android environment are still necessary before declaring full acceptance.
 - Source-level production-path checks in this candidate verify that the Forecast screen selects CF in the absence of qualifying prospective challenger evidence, and that selection spans all available folds in its 90-record window. Synthetic fixture checks verify only route/arithmetic behavior; real accuracy remains unestablished by the evidence table above.
+- Android UI run [#47704183110](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47704183110) passed the JS model/finance regressions and full Python suite, but its Android UI job failed in the empty-history DocumentsUI import-preview setup before the offline numeric forecast scenario. A separate transfer smoke lost an input under a launcher dialog. The run does not verify forecast rendering, slider persistence, or an in-place update.
 
 ### Android 35 fixture run on the QA branch
 

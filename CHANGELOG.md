@@ -19,6 +19,8 @@
 - Unapproved visual redesign remains outside this release candidate. Adele's production-signed 1.7.48/code 62 control APK predates the model correction in the current branch. This Cloud checkout has no private signing archive or Android SDK/adb; the model correction is not included in that signed APK and original-signer install acceptance has not run.
 - UI audit #47695558544 passed the QA-signed data-retention pair but stopped before numeric forecast because the long Forecast page required more than the helper's six swipes. Raised its scroll limit to 16 with a regression that reaches the target on swipe 8; an Android rerun is required before marking the screen check passed.
 - M4 run [#47703448925](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47703448925) passed the Android 35 screen-off/wake check on source `444a2a5`; it validates capture lifecycle only, not the forecast UI or model accuracy.
+- M4 run [#47704183120](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47704183120) repeated and passed the screen-off/wake lifecycle on source `906820f`.
+- UI audit [#47704183110](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47704183110) passed model/finance regressions and the full Python suite, but Android UI checks failed before the offline forecast scenario: Android DocumentsUI did not return to the expected import-preview node during the empty-history setup; the transfer smoke also lost a tap under a launcher dialog. Neither failure is counted as a forecast UI or update acceptance pass.
 
 ## 1.7.45 · Офлайн-прогноз (кандидат)
 - Прогноз заказов и журнал ошибок работают локально. Прежние записи остаются в базе.
