@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Keep synthetic local records through a same-signer transfer-package update."""
 import argparse
+import json
 from pathlib import Path
 import re
 import subprocess
 
 import emulator_smoke as device
+from xlsx_import_smoke import choose_download, exported_state
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--old', type=Path, required=True)
@@ -108,6 +110,44 @@ def assert_slot_visible(root, phase):
 
 assert_slot_visible(device.dump('before-update'), 'before-update')
 
+# Add one clearly synthetic morning forecast and its later evaluation through
+# the app's normal JSON import path. This tests journal retention only; it is
+# not historical accuracy evidence.
+name = 'Courier-QA-forecast-journal.json'
+fixture = device.OUT / name
+generated = subprocess.run(
+    ['node', str(device.ROOT / 'qa' / 'make_forecast_journal_backup.mjs'), str(fixture)],
+    check=True, text=True, capture_output=True,
+)
+expected_journal = json.loads(generated.stdout)
+assert expected_journal['synthetic'] is True and expected_journal['accuracyEvaluated'] is False
+remote = '/sdcard/Download/' + name
+device.adb('push', str(fixture), remote)
+device.adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+           '-d', 'file://' + remote)
+device.tap_node('Импорт JSON')
+choose_download(name, 'Импорт данных')
+device.tap_node('Импортировать')
+device.wait_node('История', 20)
+
+
+def journal_rows(state):
+    forecast = state.get('forecast', {})
+    snapshot = next((row for row in forecast.get('snapshots', [])
+                     if row.get('id') == expected_journal['snapshotId']), None)
+    evaluation = next((row for row in forecast.get('evaluations', [])
+                       if row.get('id') == expected_journal['evaluationId']), None)
+    assert snapshot is not None, 'The original morning forecast is missing from the exported state'
+    assert evaluation is not None, 'The forecast evaluation is missing from the exported state'
+    return snapshot, evaluation
+
+
+saved_before = exported_state()
+before_snapshot, before_evaluation = journal_rows(saved_before)
+assert saved_before.get('settings', {}).get('theme') == 'light', 'The light theme fixture is missing'
+assert saved_before['settings'].get('soundEnabled') is False, 'Sound preference fixture is missing'
+assert saved_before['settings'].get('hapticsEnabled') is False, 'Haptics preference fixture is missing'
+
 # Android rejects this update if the signing certificate or package changes.
 device.adb('install', '-r', str(args.new.resolve()))
 device.adb('shell', 'am', 'force-stop', device.PACKAGE)
@@ -122,9 +162,10 @@ device.screenshot('after-update')
 
 # Verify the *persisted facts*, not just presentation. Read the backup using
 # the same Android DocumentsUI workflow available to the courier.
-from xlsx_import_smoke import exported_state
 saved = exported_state()
 assert saved.get('settings', {}).get('theme') == 'light', 'Upgrade changed the saved theme'
+assert saved.get('settings', {}).get('soundEnabled') is False, 'Upgrade changed sound preference'
+assert saved.get('settings', {}).get('hapticsEnabled') is False, 'Upgrade changed haptics preference'
 entries = saved.get('entries')
 assert isinstance(entries, list) and len(entries) == 1, (
     f"Upgrade must preserve exactly one synthetic slot, got {len(entries) if isinstance(entries, list) else 'invalid'}"
@@ -132,5 +173,19 @@ assert isinstance(entries, list) and len(entries) == 1, (
 slot = entries[0]
 for key, expected in [('dailyHours', 4), ('dailyOrders', 8), ('reward', 1200)]:
     assert slot.get(key) == expected, f"Upgrade changed persisted {key}: {slot.get(key)} != {expected}"
+after_snapshot, after_evaluation = journal_rows(saved)
+assert after_snapshot == before_snapshot, 'Upgrade changed the original forecast snapshot'
+assert after_evaluation == before_evaluation, 'Upgrade changed the forecast evaluation'
+(device.OUT / 'forecast-journal-retention.json').write_text(json.dumps({
+    'result': 'PASS', 'synthetic': True, 'accuracyEvaluated': False,
+    'updatePair': args.release_pair,
+    'upgradeSigner': 'production' if args.release_build_tools else 'QA only',
+    'snapshotId': expected_journal['snapshotId'], 'evaluationId': expected_journal['evaluationId'],
+    'snapshotCentral': after_snapshot['central'], 'fact': after_evaluation['fact'],
+    'signedError': after_evaluation['signedError'],
+    'settings': {'theme': saved['settings']['theme'], 'soundEnabled': saved['settings']['soundEnabled'],
+                 'hapticsEnabled': saved['settings']['hapticsEnabled']},
+    'entries': len(entries),
+}, ensure_ascii=False, indent=2), encoding='utf-8')
 kind = 'production signer' if args.release_build_tools else 'QA signer'
-print(f'PASS: {kind} upgrade retained the light theme and one stored slot: 4h, 8 orders, 1200 RUB')
+print(f'PASS: {kind} upgrade retained settings, one slot, and the original forecast journal; synthetic only')

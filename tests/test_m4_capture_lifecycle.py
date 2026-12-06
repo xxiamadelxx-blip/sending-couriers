@@ -62,6 +62,35 @@ class CaptureLifecycleSettingsTest(unittest.TestCase):
         self.assertIsNotNone(target)
         self.assertEqual(target.get("text"), "Allow display over other apps")
 
+    def test_android_15_clickable_per_app_overlay_row_is_supported(self):
+        nodes = [
+            ElementTree.fromstring(
+                '<node package="com.android.settings" class="android.widget.TextView" '
+                'text="Courier Income" bounds="[0,0][300,50]" />'),
+            ElementTree.fromstring(
+                '<node package="com.android.settings" class="android.widget.TextView" '
+                'text="Not allowed" bounds="[20,120][300,170]" />'),
+            ElementTree.fromstring(
+                '<node package="com.android.settings" class="android.widget.TextView" '
+                'text="Display over other apps" clickable="true" bounds="[20,180][600,250]" />'),
+        ]
+
+        target = overlay_setting(nodes)
+
+        self.assertIsNotNone(target)
+        self.assertEqual(target.get("text"), "Display over other apps")
+
+    def test_android_15_permission_switch_wins_when_settings_has_other_switches(self):
+        unrelated = ElementTree.fromstring(
+            '<node package="com.android.settings" class="android.widget.Switch" '
+            'text="Phone" checkable="true" checked="true" bounds="[10,20][50,60]" />')
+        overlay = ElementTree.fromstring(
+            '<node package="com.android.settings" class="android.widget.Switch" '
+            'content-desc="Display over other apps" checkable="true" checked="false" '
+            'bounds="[60,20][100,60]" />')
+
+        self.assertIs(overlay_setting([unrelated, overlay]), overlay)
+
     def test_accessible_switch_remains_preferred_when_android_exposes_one(self):
         switch = ElementTree.fromstring(
             '<node package="com.android.settings" class="android.widget.Switch" '

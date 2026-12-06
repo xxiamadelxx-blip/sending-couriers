@@ -100,6 +100,12 @@ def system_choice(texts):
 def settings_switch(nodes):
     switches = [n for n in nodes if n.get("package") == "com.android.settings"
                 and n.get("class", "").endswith("Switch") and n.get("checkable") == "true"]
+    target_labels = ("display over other apps", "allow display over other apps")
+    targeted = [n for n in switches if any(label in " ".join((n.get("text", ""),
+                                      n.get("content-desc", ""))).casefold()
+                                      for label in target_labels)]
+    if len(targeted) == 1 and center(targeted[0]):
+        return targeted[0]
     return switches[0] if len(switches) == 1 and center(switches[0]) else None
 
 
@@ -113,6 +119,22 @@ def overlay_setting(nodes):
     for label in ("Allow display over other apps",):
         for node in nodes:
             if node.get("package") == "com.android.settings" and node.get("text", "").casefold() == label.casefold() and center(node):
+                return node
+    # Some Android 15 builds expose the per-app setting as a clickable row
+    # named "Display over other apps" instead of a Switch or the longer label.
+    # Require the app identity and permission state, and never select the
+    # non-clickable section heading in the global app list.
+    app_visible = any(n.get("package") == "com.android.settings"
+                      and n.get("text", "").casefold() in ("courier income", PKG.casefold())
+                      for n in nodes)
+    state_visible = any(n.get("package") == "com.android.settings"
+                        and n.get("text", "").casefold() in ("not allowed", "allowed")
+                        for n in nodes)
+    if app_visible and state_visible:
+        for node in nodes:
+            if (node.get("package") == "com.android.settings"
+                    and node.get("text", "").casefold() == "display over other apps"
+                    and node.get("clickable") == "true" and center(node)):
                 return node
 
 
@@ -232,6 +254,9 @@ if __name__ == "__main__":
         try:
             nodes = screen()
             print("Probe screen labels:", [(n.get("package"), n.get("text")) for n in nodes if n.get("text")])
+            print("Probe Settings nodes:", [n.attrib for n in nodes
+                  if n.get("package") == "com.android.settings"
+                  and (n.get("text") or n.get("content-desc"))])
         except (subprocess.SubprocessError, ElementTree.ParseError):
             pass
         raise
