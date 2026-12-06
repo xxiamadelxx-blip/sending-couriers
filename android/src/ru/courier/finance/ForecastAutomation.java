@@ -56,7 +56,17 @@ public final class ForecastAutomation {
     }
 
     public static void enqueueEvaluation(Context context) {
+        enqueueEvaluation(context,0);
+    }
+
+    /** Persist the catch-up request, but let a cold WebView finish loading first. */
+    public static void enqueueAfterStateChange(Context context) {
+        enqueueEvaluation(context,20);
+    }
+
+    private static void enqueueEvaluation(Context context,long delaySeconds) {
         OneTimeWorkRequest request=new OneTimeWorkRequest.Builder(ForecastAutomationWorker.class)
+            .setInitialDelay(delaySeconds,TimeUnit.SECONDS)
             .setInputData(new Data.Builder().putString(ForecastAutomationWorker.KEY_MODE,
                 ForecastAutomationWorker.MODE_EVALUATE).build()).build();
         try {

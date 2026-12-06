@@ -108,9 +108,18 @@ public final class MainActivity extends Activity {
         attachWebView();
         // WorkManager recovers the SQLite mirror across process restarts.
         // Only the bundled WebView engine issues new forecasts.
-        ForecastAutomation.scheduleDaily(this,storedState());
-        ForecastAutomation.enqueueEvaluation(this);
+        scheduleForecastMaintenance();
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> handleBack());
+    }
+
+    private void scheduleForecastMaintenance() {
+        // Persist background work immediately, but do not compete with WebView startup.
+        ForecastAutomation.enqueueAfterStateChange(this);
+        try {
+            factMirrorExecutor.execute(() -> ForecastAutomation.scheduleDaily(this,storedState()));
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            // The Activity is shutting down; the durable evaluation request still runs.
+        }
     }
 
     private void attachWebView() {
@@ -316,16 +325,14 @@ public final class MainActivity extends Activity {
                     if(!factMirrorDatabase.matchesLegacy(value))return false;
                     if(!preferences.edit().putString("state",value).commit())
                         Log.w("CourierSQLite","Legacy backup update failed; SQLite commit retained");
-                    ForecastAutomation.scheduleDaily(MainActivity.this,value);
-                    ForecastAutomation.enqueueEvaluation(MainActivity.this);
+                    scheduleForecastMaintenance();
                     return true;
                 }
                 if(factMirrorDatabase!=null)factMirrorDatabase.mirrorForecastJournal(value);
                 boolean saved = preferences.edit().putString("state", value).commit();
                 if (saved) {
                     mirrorFacts(value);
-                    ForecastAutomation.scheduleDaily(MainActivity.this,value);
-                    ForecastAutomation.enqueueEvaluation(MainActivity.this);
+                    scheduleForecastMaintenance();
                 }
                 return saved;
             } catch (Exception ignored) { return false; }
