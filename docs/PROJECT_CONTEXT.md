@@ -29,3 +29,4 @@
 - The dedicated `qa/offline-forecast-android` branch shares one local count engine and append-only journal across the forecast UI and Android storage. See [audit, model contract, and real-history evidence](OFFLINE_ADAPTIVE_FORECAST.md) instead of applying older forecast reports as current behavior.
 - Real accuracy and production-signed upgrade acceptance remain open. No missing working hours were imputed as verified facts.
 - [Android 35 run 47590118172](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47590118172) passed the offline SQLite recovery and bundled WebView catch-up with the corrected fixture. The test did not use private history or a production-signed upgrade.
+- Forecast Lab parity is a separate open gate: the offline archived-window baseline reproduced all examined fractional baselines, not all published centers. Do not equate the current 20/30/50 candidate with the original project.
