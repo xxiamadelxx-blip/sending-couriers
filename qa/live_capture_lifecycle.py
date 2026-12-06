@@ -85,12 +85,23 @@ def overlay_setting(nodes):
     if switch is not None:
         return switch
     # Android 15 exposes the overlay preference as a labelled row instead of
-    # a checkable Switch node. Use that visible system control, then verify
-    # the permission through app-ops; never grant it by command.
-    for label in ("Allow display over other apps", "Display over other apps"):
+    # a checkable Switch node. Use the actual per-app control, never the
+    # generic "Display over other apps" page heading.
+    for label in ("Allow display over other apps",):
         for node in nodes:
             if node.get("package") == "com.android.settings" and node.get("text", "").casefold() == label.casefold() and center(node):
                 return node
+
+
+def overlay_app_row(nodes):
+    """Find this app in Android's overlay-access list, not the page heading."""
+    if overlay_setting(nodes) is not None:
+        return None
+    for node in nodes:
+        if (node.get("package") == "com.android.settings"
+                and node.get("text", "").casefold() in ("courier income", PKG.casefold())
+                and center(node)):
+            return node
 
 
 def overlay_permission_allowed(output):
@@ -120,14 +131,14 @@ def open_app_consent():
         current = screen()
         toggle = overlay_setting(current)
         if toggle is not None:
-            return ("switch", toggle)
-        row = point(current, "com.android.settings", ("Courier Income", PKG))
-        return ("list", row) if row else None
+            return ("control", toggle)
+        row = overlay_app_row(current)
+        return ("app", row) if row else None
 
     kind, target = wait_for("Overlay Settings did not show the QA app or its switch", settings_target)
-    if kind == "list":
+    if kind == "app":
         tap(target)
-        target = wait_for("QA app overlay setting missing", lambda: overlay_setting(screen()))
+        target = wait_for("QA app overlay control missing", lambda: overlay_setting(screen()))
     if not overlay_allowed():
         tap(center(target))
     wait_for("Overlay permission did not turn on in Settings", overlay_allowed)

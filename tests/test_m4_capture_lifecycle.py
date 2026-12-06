@@ -1,7 +1,7 @@
 import unittest
 from xml.etree import ElementTree
 
-from qa.live_capture_lifecycle import overlay_permission_allowed, overlay_setting
+from qa.live_capture_lifecycle import overlay_app_row, overlay_permission_allowed, overlay_setting
 
 
 class CaptureLifecycleSettingsTest(unittest.TestCase):
@@ -30,6 +30,19 @@ class CaptureLifecycleSettingsTest(unittest.TestCase):
             'bounds="[500,180][600,250]" />')
 
         self.assertIs(overlay_setting([switch]), switch)
+
+    def test_android_15_app_list_heading_is_not_mistaken_for_the_permission_control(self):
+        nodes = [
+            ElementTree.fromstring(
+                '<node package="com.android.settings" class="android.widget.TextView" '
+                'text="Display over other apps" bounds="[20,80][600,140]" />'),
+            ElementTree.fromstring(
+                '<node package="com.android.settings" class="android.widget.TextView" '
+                'text="Courier Income" bounds="[20,180][600,260]" />'),
+        ]
+
+        self.assertIsNone(overlay_setting(nodes))
+        self.assertEqual(overlay_app_row(nodes).get("text"), "Courier Income")
 
     def test_app_ops_readback_distinguishes_allowed_from_default_or_ignored(self):
         self.assertTrue(overlay_permission_allowed("SYSTEM_ALERT_WINDOW: allow; time=+1m"))
