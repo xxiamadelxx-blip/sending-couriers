@@ -350,7 +350,7 @@ test('release: transfer 1.7.48/code62 keeps the established package and upgrade 
  assert.match(core,/export const APP_VERSION = '1\.7\.48';/);
  assert.match(gradle,/versionCode 62\s+versionName '1\.7\.48'/);
  assert.match(build,/Courier-Finance-1\.7\.48\.apk/);
- assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='61' versionName='1.7.47'"));
+ assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='62' versionName='1.7.48'"));
  assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='50' versionName='1.7.36'"));
  assert.ok(workflow.includes('git archive 9e8e9e66b1ef1d4f4abb27be308ccf743430500c'));
  assert.ok(workflow.includes('cp m4-models/tessdata/rus.traineddata'));
