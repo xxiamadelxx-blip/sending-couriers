@@ -36,16 +36,23 @@ def screen():
 
 
 def point(nodes, package, texts=(), ids=()):
+    labels = {label.casefold() for label in texts}
     for node in nodes:
         if node.get("package") != package:
             continue
-        if not (node.get("text") in texts or node.get("resource-id") in ids):
+        if not (node.get("text", "").casefold() in labels or node.get("resource-id") in ids):
             continue
-        m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
-        if m:
-            x1, y1, x2, y2 = map(int, m.groups())
-            if x1 < x2 and y1 < y2:
-                return (str((x1+x2)//2), str((y1+y2)//2))
+        result = center(node)
+        if result:
+            return result
+
+
+def center(node):
+    m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    if m:
+        x1, y1, x2, y2 = map(int, m.groups())
+        if x1 < x2 and y1 < y2:
+            return (str((x1+x2)//2), str((y1+y2)//2))
 
 
 def has_overlay():
@@ -67,17 +74,65 @@ def system_choice(texts):
     return point(screen(), "com.android.systemui", texts)
 
 
+def settings_switch(nodes):
+    switches = [n for n in nodes if n.get("package") == "com.android.settings"
+                and n.get("class", "").endswith("Switch") and n.get("checkable") == "true"]
+    return switches[0] if len(switches) == 1 and center(switches[0]) else None
+
+
+def tap(coords):
+    adb("shell", "input", "tap", *coords)
+
+
+def open_app_consent():
+    options = ("Продолжить", "Открыть разрешения")
+    nodes = wait_for("Neither app permission prompt appeared",
+                     lambda: (lambda n: n if point(n, PKG, options) else None)(screen()))
+    accept = point(nodes, PKG, ("Продолжить",))
+    if accept:
+        return accept
+    tap(point(nodes, PKG, ("Открыть разрешения",)))
+
+    def settings_target():
+        current = screen()
+        toggle = settings_switch(current)
+        if toggle is not None:
+            return ("switch", toggle)
+        row = point(current, "com.android.settings", ("Courier Income", PKG))
+        return ("list", row) if row else None
+
+    kind, target = wait_for("Overlay Settings did not show the QA app or its switch", settings_target)
+    if kind == "list":
+        tap(target)
+        target = wait_for("QA app overlay switch missing", lambda: settings_switch(screen()))
+    if target.get("checked") != "true":
+        tap(center(target))
+
+    def enabled():
+        toggle = settings_switch(screen())
+        return toggle is not None and toggle.get("checked") == "true"
+
+    wait_for("Overlay permission did not turn on in Settings", enabled)
+    print("LIVE CAPTURE OVERLAY PERMISSION VERIFIED IN SETTINGS")
+    for _ in range(3):
+        press("KEYCODE_BACK")
+        try:
+            return wait_for("Returned to Settings rather than the capture prompt",
+                            lambda: point(screen(), PKG, ("Продолжить",)), seconds=7)
+        except AssertionError:
+            pass
+    raise AssertionError("App did not offer consent after overlay permission")
+
+
 def main():
     adb("shell", "am", "force-stop", PKG)
     adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
     adb("shell", "svc", "wifi", "disable")
     adb("shell", "svc", "data", "disable")
-    adb("shell", "cmd", "appops", "set", PKG, "SYSTEM_ALERT_WINDOW", "allow")
     press("KEYCODE_WAKEUP")
     adb("shell", "wm", "dismiss-keyguard")
     adb("shell", "am", "start", "-W", "-n", f"{PKG}/ru.courier.finance.CaptureLifecycleProbeActivity")
-    accept = wait_for("App did not offer consent", lambda: point(screen(), PKG, ("Продолжить",)))
-    adb("shell", "input", "tap", *accept)
+    tap(open_app_consent())
     # Once the user-facing system dialog is visible, never grant capture via
     # appops or an injected token: all permissions come from the normal UI.
     accept_text = ("Start", "Start now", "Share", "Start sharing", "Start recording")
@@ -110,11 +165,12 @@ def main():
         projection = adb("shell", "dumpsys", "media_projection")
         if latest["finished"]:
             assert "Android завершил захват" in latest["status"], latest["status"]
-            return "Android revoked capture; safely kept the same journal" if not has_overlay() else None
-        if has_overlay() and PKG in projection:
-            return "Same active projection and overlay returned after wake"
+            if not has_overlay() and PKG not in projection:
+                return "SYSTEM_REVOKED_JOURNAL_RETAINED (overlay did not return)"
+        elif has_overlay() and PKG in projection:
+            return "OVERLAY_RESUMED_SAME_PROJECTION"
 
-    print("LIVE CAPTURE LIFECYCLE PASS:", wait_for("No valid post-lock state", outcome))
+    print("LIVE CAPTURE LIFECYCLE OUTCOME:", wait_for("No valid post-lock state", outcome))
 
 
 if __name__ == "__main__":
