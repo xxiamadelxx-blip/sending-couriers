@@ -32,3 +32,5 @@
 - Forecast Lab parity is a separate open gate: the offline archived-window baseline reproduced all examined fractional baselines, not all published centers. Do not equate the current 20/30/50 candidate with the original project.
 
 - Signed 1.7.45 candidate (code 59) built from `22012d5cea86ef060a8672baeb9329649d1633d0`; authentic 1.7.44 and the candidate have the same application ID and production certificate. [Android 35 QA 47621163813](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47621163813) passed the offline journal and app-open check on the QA package. The isolated production-signer Android 34 UI test was blocked before upgrade by a system ANR opening the old APK. No production upgrade or delivery claimed.
+
+- Follow-up on the same signed binaries: a disposable, offline Android 34 emulator accepted the real 1.7.44 → 1.7.45 in-place update and retained the app UID and every byte of the seeded private backup. The launcher accepted the new APK, but the WebView did not expose a populated UI during the test, so successful post-upgrade reading is unverified. Keep storage evidence separate from UI acceptance; the APK was not delivered.
