@@ -69,6 +69,9 @@ def system_choice(texts):
 
 def main():
     adb("shell", "am", "force-stop", PKG)
+    adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
+    adb("shell", "svc", "wifi", "disable")
+    adb("shell", "svc", "data", "disable")
     adb("shell", "cmd", "appops", "set", PKG, "SYSTEM_ALERT_WINDOW", "allow")
     press("KEYCODE_WAKEUP")
     adb("shell", "wm", "dismiss-keyguard")
@@ -117,5 +120,12 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except Exception:
+        try:
+            nodes = screen()
+            print("Probe screen labels:", [(n.get("package"), n.get("text")) for n in nodes if n.get("text")])
+        except (subprocess.SubprocessError, ElementTree.ParseError):
+            pass
+        raise
     finally:
         press("KEYCODE_WAKEUP")
