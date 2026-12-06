@@ -92,7 +92,8 @@ def execute_pipeline(output_dir, focus, apk, prior, transfer, runner=native_runn
     baseline_ok = gates['ui_matrix']['status'] == 'PASS'
     for name in names[1:-1]:
         run(name, skip=focus != 'full', blocked=not baseline_ok)
-    # Transfer package is independent: always test update with synthetic state.
+    # Transfer remains independent so a matrix failure cannot hide retained
+    # state; the forecast focus also checks its 6.5-hour choice across update.
     run('transfer_upgrade')
     save()
     return 0 if json.loads(output.read_text())['result'] == 'PASS' else 1
@@ -100,7 +101,7 @@ def execute_pipeline(output_dir, focus, apk, prior, transfer, runner=native_runn
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--focus', choices=('full', 'delta', 'content'), default='full')
+    parser.add_argument('--focus', choices=('full', 'delta', 'content', 'forecast'), default='full')
     parser.add_argument('--apk', required=True)
     parser.add_argument('--old', required=True)
     parser.add_argument('--new', required=True)

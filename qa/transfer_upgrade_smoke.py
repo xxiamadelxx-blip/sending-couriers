@@ -130,6 +130,16 @@ choose_download(name, 'Импорт данных')
 device.tap_node('Импортировать')
 device.wait_node('История', 20)
 
+# Store a non-default Forecast duration in the installed old version. The
+# transfer check must prove this user choice survives the update as well.
+device.tap_node('Прогноз')
+for _ in range(3):
+    device.tap_node('Активные часы: минус 30 минут')
+before_plan = device.dump('forecast-duration-before-update')
+before_plan_values = [n.get('text', '') for n in before_plan.iter('node')
+                      if n.get('class') == 'android.widget.EditText']
+assert len(before_plan_values) == 2 and [float(v.replace(',', '.')) for v in before_plan_values] == [6.5, 14], before_plan_values
+
 
 def journal_rows(state):
     forecast = state.get('forecast', {})
@@ -144,6 +154,8 @@ def journal_rows(state):
 
 saved_before = exported_state()
 before_snapshot, before_evaluation = journal_rows(saved_before)
+before_plan_config = saved_before.get('forecast', {}).get('weekConfig') or {}
+assert before_plan_config.get('workingMin') == 390, 'Old app did not save the selected 6.5-hour plan'
 assert saved_before.get('settings', {}).get('theme') == 'light', 'The light theme fixture is missing'
 assert saved_before['settings'].get('soundEnabled') is False, 'Sound preference fixture is missing'
 assert saved_before['settings'].get('hapticsEnabled') is False, 'Haptics preference fixture is missing'
@@ -155,6 +167,12 @@ launch_transfer()
 device.wait_home(args.home_timeout_seconds)
 device.wait_node('Включить ночную тему')
 device.screenshot('after-update-retained-theme')
+device.tap_node('Прогноз')
+device.wait_node('Импортировать отчёт', 20)
+after_plan = device.dump('forecast-duration-after-update')
+after_plan_values = [n.get('text', '') for n in after_plan.iter('node')
+                     if n.get('class') == 'android.widget.EditText']
+assert len(after_plan_values) == 2 and [float(v.replace(',', '.')) for v in after_plan_values] == [6.5, 14], after_plan_values
 device.tap_node('Период')
 device.tap_visible_node('Записи периода')
 assert_slot_visible(device.dump('after-update'), 'after-update')
@@ -166,6 +184,8 @@ saved = exported_state()
 assert saved.get('settings', {}).get('theme') == 'light', 'Upgrade changed the saved theme'
 assert saved.get('settings', {}).get('soundEnabled') is False, 'Upgrade changed sound preference'
 assert saved.get('settings', {}).get('hapticsEnabled') is False, 'Upgrade changed haptics preference'
+after_plan_config = saved.get('forecast', {}).get('weekConfig') or {}
+assert after_plan_config.get('workingMin') == 390, 'Upgrade changed the selected 6.5-hour plan'
 entries = saved.get('entries')
 assert isinstance(entries, list) and len(entries) == 1, (
     f"Upgrade must preserve exactly one synthetic slot, got {len(entries) if isinstance(entries, list) else 'invalid'}"
@@ -183,6 +203,7 @@ assert after_evaluation == before_evaluation, 'Upgrade changed the forecast eval
     'snapshotId': expected_journal['snapshotId'], 'evaluationId': expected_journal['evaluationId'],
     'snapshotCentral': after_snapshot['central'], 'fact': after_evaluation['fact'],
     'signedError': after_evaluation['signedError'],
+    'forecastPlanWorkingMin': after_plan_config['workingMin'],
     'settings': {'theme': saved['settings']['theme'], 'soundEnabled': saved['settings']['soundEnabled'],
                  'hapticsEnabled': saved['settings']['hapticsEnabled']},
     'entries': len(entries),

@@ -24,7 +24,7 @@ on:
         description: Android checks to run
         type: choice
         default: full
-        options: [full, delta, content, capture-build]
+        options: [full, delta, content, forecast, capture-build]
 permissions:
   contents: read
 concurrency:

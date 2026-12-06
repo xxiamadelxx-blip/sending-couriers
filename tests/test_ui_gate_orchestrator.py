@@ -52,6 +52,20 @@ class IndependentAndroidGateTests(unittest.TestCase):
         self.assertEqual(seen, ['ui_matrix', 'transfer_upgrade'])
         self.assertEqual(data['gates']['field_labels']['status'], 'NOT RUN')
 
+    def test_forecast_mode_runs_numeric_matrix_and_update_retention(self):
+        seen = []
+        def fake_runner(name, commands):
+            seen.append((name, commands))
+            return (0, 'offline forecast functional check passed')
+        with tempfile.TemporaryDirectory() as directory:
+            code = execute_pipeline(Path(directory), 'forecast', 'current.apk', 'prior.apk', 'new.apk', fake_runner)
+            data = json.loads((Path(directory) / 'ui-independent-gates.json').read_text())
+        self.assertEqual(code, 0)
+        self.assertEqual([name for name, _ in seen], ['ui_matrix', 'transfer_upgrade'])
+        self.assertEqual(seen[0][1][0][-1], 'forecast')
+        self.assertEqual(data['gates']['ui_matrix']['status'], 'PASS')
+        self.assertEqual(data['gates']['transfer_upgrade']['status'], 'PASS')
+
     def test_failed_upgrade_is_never_hidden_by_other_passes(self):
         def fake_runner(name, commands):
             return (17, 'signature mismatch') if name == 'transfer_upgrade' else (0, 'ok')

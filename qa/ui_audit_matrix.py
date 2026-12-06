@@ -19,7 +19,7 @@ FORECAST_STEP_MINUTES = 30
 parser = argparse.ArgumentParser()
 parser.add_argument('--apk', type=Path, required=True)
 parser.add_argument('--phase', choices=['before', 'after'], required=True)
-parser.add_argument('--focus', choices=['full', 'delta', 'content'], default='full')
+parser.add_argument('--focus', choices=['full', 'delta', 'content', 'forecast'], default='full')
 args = parser.parse_args()
 out = device.ROOT / 'qa-results' / ('ui-' + args.phase)
 out.mkdir(parents=True, exist_ok=True)
@@ -288,6 +288,8 @@ def verify_offline_forecast_calculation():
 
     device.tap_node('Прогноз')
     device.wait_node('Прогноз', 20)
+    device.tap_visible_node('Точность прогноза')
+    device.wait_node('Точность прогноза', 20)
     device.tap_visible_node('История и импорт')
     device.wait_node('Загрузить историю XLSX / JSON', 20)
     device.tap_node('Загрузить историю XLSX / JSON')
@@ -326,6 +328,12 @@ def main():
     device.adb('install', str(args.apk.resolve()))
     device.adb('shell', 'am', 'start', '-n', device.ACTIVITY)
     device.wait_home(45)
+    if args.phase == 'after' and args.focus == 'forecast':
+        verify_offline_forecast_calculation()
+        logs = device.adb('logcat', '-d', '-t', '4000')
+        (out / 'logcat.txt').write_text(logs)
+        assert not re.search(r'FATAL EXCEPTION:[\s\S]{0,300}ru\.courier\.finance', logs)
+        return
     if args.phase == 'after' and args.focus == 'full':
         capture_startup('dark')
         theme('light')

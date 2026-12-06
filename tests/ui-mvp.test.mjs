@@ -320,6 +320,25 @@ test('MVP Android M2 positive XLSX: full workflow imports same report twice and 
  assert.match(xlsx,/assert first == second/);
  assert.match(xlsx,/assert_imported\(exported_forecast\(\)\)/);
 });
+test('Android forecast audit follows the current accuracy-to-history navigation and has a focused mode',async()=>{
+ const ci=await readFile(new URL('../.github/workflows/ui-audit.yml',import.meta.url),'utf8');
+ const runner=await readFile(new URL('../qa/run_ui_gates.py',import.meta.url),'utf8');
+ const scenario=qa.split('def verify_offline_forecast_calculation():')[1].split('def main():')[0];
+ assert.ok(scenario.indexOf("tap_visible_node('Точность прогноза')") < scenario.indexOf("tap_visible_node('История и импорт')"));
+ assert.match(qa,/args\.phase == 'after' and args\.focus == 'forecast':[\s\S]*?verify_offline_forecast_calculation\(\)/);
+ assert.match(runner,/choices=\('full', 'delta', 'content', 'forecast'\)/);
+ assert.match(ci,/options: \[full, delta, content, forecast, capture-build\]/);
+});
+test('QA update smoke preserves the selected forecast duration through reinstall',async()=>{
+ const transfer=await readFile(new URL('../qa/transfer_upgrade_smoke.py',import.meta.url),'utf8');
+ const update=transfer.indexOf("device.adb('install', '-r'");
+ const before=transfer.slice(transfer.indexOf('# Store a non-default Forecast duration'),update);
+ const after=transfer.slice(update);
+ assert.match(before,/device\.tap_node\('Прогноз'\)[\s\S]*?Активные часы: минус 30 минут[\s\S]*?\[6\.5, 14\]/);
+ assert.match(before,/weekConfig[\s\S]*?workingMin[\s\S]*?390/);
+ assert.match(after,/device\.tap_node\('Прогноз'\)[\s\S]*?forecast-duration-after-update[\s\S]*?\[6\.5, 14\]/);
+ assert.match(after,/weekConfig[\s\S]*?workingMin[\s\S]*?390/);
+});
 test('200% slider hitbox parsing uses digit regex that matches Android node coordinates',()=>{
  const block=qa.split("if scale == '2.0' and args.phase == 'after'")[1].split("if scale == '1.3' and args.phase == 'after'")[0];
  const expected=String.raw`re.findall(r'\d+',`;
