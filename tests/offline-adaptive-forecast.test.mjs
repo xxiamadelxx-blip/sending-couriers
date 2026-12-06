@@ -32,6 +32,27 @@ test('CF integrates different hours and excludes unavailable windows and future 
  assert.equal(engine.cfBaselineDowHour([{...records[0],workConfirmed:false}],date,plan).mean,null);
 });
 
+test('CF 20/30/50 observations are distinct dates when confirmed exposure has same-hour blocks',()=>{
+ const records=[
+  ['2026-09-07',[[600,660,4]]],
+  ['2026-09-14',[[600,660,8]]],
+  ['2026-09-21',[[600,660,12]]],
+  ['2026-09-28',[[600,630,8],[630,660,8]]],
+ ].map(([date,blocks])=>{
+  const orders=blocks.reduce((n,b)=>n+b[2],0),row=day(date,orders);
+  row.intervals=[];
+  row.orderEvidence=blocks.flatMap(([start,end,count],block)=>Array.from({length:count},(_,i)=>({
+   id:`${date}-${block}-${i}`,confirmed:true,deliveredMin:start+1+i,
+  })));
+  row.exposureBlocks=blocks.map(([start,end,count])=>({start,end,orders:count,state:'WORK',status:'CONFIRMED'}));
+  return row;
+ });
+ const result=engine.cfBaselineDowHour(records,'2026-10-05',{
+  workingMin:60,intervals:parseWindows('10:00–11:00'),
+ });
+ assert.ok(Math.abs(result.mean-13.2)<1e-8,`expected one weighted observation per weekday, got ${result.mean}`);
+});
+
 test('calibration ignores future residuals, shrinks small samples, and caps persistent error',()=>{
  const rows=days.map(date=>({date,fact:30,cf:20}));
  assert.equal(engine.calibrationFactor(rows,date).factor,1);

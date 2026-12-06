@@ -7,6 +7,7 @@ import re
 import subprocess
 
 import emulator_smoke as device
+from forecast_plan_steps import adjustment_controls
 from xlsx_import_smoke import choose_download, exported_state
 
 parser = argparse.ArgumentParser()
@@ -133,8 +134,13 @@ device.wait_node('История', 20)
 # Store a non-default Forecast duration in the installed old version. The
 # transfer check must prove this user choice survives the update as well.
 device.tap_node('Прогноз')
-for _ in range(3):
-    device.tap_node('Активные часы: минус 30 минут')
+initial_plan = device.dump('forecast-duration-before-adjustment')
+initial_plan_values = [n.get('text', '') for n in initial_plan.iter('node')
+                       if n.get('class') == 'android.widget.EditText']
+assert len(initial_plan_values) == 2, initial_plan_values
+initial_active_hours = float(initial_plan_values[0].replace(',', '.'))
+for control in adjustment_controls(initial_active_hours, 6.5):
+    device.tap_node(control)
 before_plan = device.dump('forecast-duration-before-update')
 before_plan_values = [n.get('text', '') for n in before_plan.iter('node')
                       if n.get('class') == 'android.widget.EditText']
