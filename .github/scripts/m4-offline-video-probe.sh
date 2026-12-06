@@ -212,6 +212,45 @@ fi
 echo "M6 APP-OPEN CATCH-UP PASS: $target"
 capture_screen m6-app-open-catchup.png
 
+
+# Differential stress diagnostic only: same native cold-start path while
+# keeping private backups off CI. The padding stresses the bridge byte size,
+# but deliberately adds no fake orders or training observations.
+adb shell am force-stop "$package"
+state_path=${RUNNER_TEMP:-/tmp}/m6-bridge-size.xml
+adb exec-out run-as "$package" cat shared_prefs/courier_finance.xml > "$state_path"
+python3 - "$state_path" <<'PY_DIFF'
+import json, sys
+from pathlib import Path
+from xml.etree import ElementTree as ET
+p = Path(sys.argv[1])
+r = ET.parse(p)
+state = r.find("./string[@name='state']")
+body = json.loads(state.text)
+body['qaLegacyPadding'] = 'x' * max(0, 1_420_000 - len(state.text.encode()))
+state.text = json.dumps(body, ensure_ascii=False, separators=(',', ':'))
+assert 1_350_000 < len(state.text.encode()) < 2_000_000
+r.write(p, encoding='utf-8', xml_declaration=True)
+PY_DIFF
+adb shell -T "run-as '$package' sh -c 'cat > shared_prefs/courier_finance.xml'" < "$state_path"
+adb shell am start -W -n "$package/ru.courier.finance.MainActivity" -f 0x10008000
+stress_ok=0
+for attempt in $(seq 1 36); do
+  if adb exec-out run-as "$package" cat shared_prefs/courier_finance.xml 2>/dev/null \
+    | python3 -c 'import json,sys,xml.etree.ElementTree as ET; x=json.loads(ET.parse(sys.stdin).find("./string[@name=\"state\"]").text); raise SystemExit(0 if "qaLegacyPadding" not in x and len(x.get("forecast",{}).get("snapshots",[]))>=2 and len(x.get("forecast",{}).get("days",{}))>=1 else 1)' >/dev/null 2>&1; then
+    stress_ok=1
+    break
+  fi
+  sleep 2
+done
+if [[ "$stress_ok" != 1 ]]; then
+  echo "M6 LARGE STATE BRIDGE FAIL: bundled WebView did not normalize the stress payload"
+  adb logcat -d -v brief 2>/dev/null | grep -E 'chromium|WebView|CourierSQLite|CourierForecast|M6' | tail -65 || true
+  fail_with_diagnostics
+fi
+echo "M6 LARGE STATE BRIDGE PASS (synthetic transport diagnostic; not an accuracy or real-backup test)"
+capture_screen m6-large-state-bridge.png
+
 if [[ -f "${RUNNER_TEMP}/m4-real/one.mp4" && -f "${RUNNER_TEMP}/m4-real/two.mp4" ]]; then
   import_real_video() {
     local name="$1" file="$2" expected="$3" screen="" progress="" observed_progress=""
