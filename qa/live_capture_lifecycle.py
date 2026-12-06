@@ -149,6 +149,15 @@ def overlay_app_row(nodes):
             return node
 
 
+def settings_target(nodes):
+    """Return the app-specific permission control or app row to open."""
+    toggle = overlay_setting(nodes)
+    if toggle is not None:
+        return ("control", toggle)
+    row = overlay_app_row(nodes)
+    return ("app", row) if row is not None else None
+
+
 def overlay_permission_allowed(output):
     return bool(re.search(r"(?:SYSTEM_ALERT_WINDOW|android:system_alert_window):\s*allow\b",
                           output, re.IGNORECASE))
@@ -172,17 +181,12 @@ def open_app_consent():
         return accept
     tap(point(nodes, PKG, ("Открыть разрешения",)))
 
-    def settings_target():
-        current = screen()
-        toggle = overlay_setting(current)
-        if toggle is not None:
-            return ("control", toggle)
-        row = overlay_app_row(current)
-        return ("app", row) if row else None
+    def read_settings_target():
+        return settings_target(screen())
 
-    kind, target = wait_for("Overlay Settings did not show the QA app or its switch", settings_target)
+    kind, target = wait_for("Overlay Settings did not show the QA app or its switch", read_settings_target)
     if kind == "app":
-        tap(target)
+        tap(center(target))
         target = wait_for("QA app overlay control missing", lambda: overlay_setting(screen()))
     if not overlay_allowed():
         tap(center(target))

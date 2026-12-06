@@ -8,6 +8,7 @@ from qa.live_capture_lifecycle import (
     overlay_app_row,
     overlay_permission_allowed,
     overlay_setting,
+    settings_target,
 )
 
 
@@ -111,6 +112,24 @@ class CaptureLifecycleSettingsTest(unittest.TestCase):
 
         self.assertIsNone(overlay_setting(nodes))
         self.assertEqual(overlay_app_row(nodes).get("text"), "Courier Income")
+
+    def test_android_15_app_list_returns_the_real_app_row_for_navigation(self):
+        nodes = [
+            ElementTree.fromstring(
+                '<node package="com.android.settings" class="android.widget.TextView" '
+                'text="Display over other apps" bounds="[64,406][1037,638]" />'),
+            ElementTree.fromstring(
+                '<node package="com.android.settings" class="android.widget.TextView" '
+                'text="Courier Income" clickable="false" bounds="[189,733][561,795]" />'),
+            ElementTree.fromstring(
+                '<node package="com.android.settings" class="android.widget.TextView" '
+                'text="Not allowed" bounds="[189,800][387,843]" />'),
+        ]
+
+        kind, target = settings_target(nodes)
+
+        self.assertEqual(kind, "app")
+        self.assertEqual(target.get("text"), "Courier Income")
 
     def test_app_ops_readback_distinguishes_allowed_from_default_or_ignored(self):
         self.assertTrue(overlay_permission_allowed("SYSTEM_ALERT_WINDOW: allow; time=+1m"))
