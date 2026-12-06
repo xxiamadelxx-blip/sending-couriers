@@ -50,6 +50,15 @@ class BuildSigningPolicyTests(unittest.TestCase):
         self.assertNotIn("Production signing files are missing", result.stderr)
         self.assertFalse((root / "signing" / "qa" / "transfer-test.jks").exists())
 
+    def test_preflight_with_previous_apk_checks_private_signer_before_sdk(self):
+        root, result = self.run_isolated_build(
+            '--check-signing', '--previous-apk', 'previous.apk', archive=b'invalid'
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Invalid private signing archive', result.stderr)
+        self.assertFalse((root / 'build').exists())
+
     def test_explicit_malformed_archive_does_not_fall_back_or_build(self):
         root, result = self.run_isolated_build('--check-signing', archive=b'invalid')
         self.assertNotEqual(result.returncode, 0)

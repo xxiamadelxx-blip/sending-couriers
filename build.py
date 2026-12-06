@@ -109,11 +109,9 @@ parser.add_argument('--output', default=str(ROOT.parent / 'artifacts/Courier-Fin
 parser.add_argument('--variant', choices=('release', 'transferRelease'))
 parser.add_argument('--test-signing', action='store_true', help='Use an isolated QA key; never suitable for app updates.')
 parser.add_argument('--signing-archive', help='Private copy of the original signer archive (or COURIER_SIGNING_ARCHIVE).')
-parser.add_argument('--check-signing', action='store_true', help='Prove the production key is usable; do not build an APK.')
+parser.add_argument('--check-signing', action='store_true', help='Check the production key and optional previous APK; do not build.')
 parser.add_argument('--previous-apk', type=Path, help='Verify the authentic installed APK and require a higher versionCode.')
 args = parser.parse_args()
-if args.check_signing and args.previous_apk:
-    parser.error("--check-signing does not build an update; omit --previous-apk.")
 args.variant = args.variant or ('release' if args.test_signing else 'transferRelease')
 signing = ROOT / 'signing'
 if args.test_signing:
@@ -130,7 +128,7 @@ else:
     atexit.register(private_dir.cleanup)
     key, password = prepare_transfer_signer(args, Path(private_dir.name))
     key_alias = TRANSFER_ALIAS
-    if args.check_signing:
+    if args.check_signing and not args.previous_apk:
         print('Original Shift Control private key is usable; certificate SHA-256:', TRANSFER_CERT_SHA256)
         raise SystemExit(0)
 
@@ -139,6 +137,13 @@ platforms = [sdk / 'platforms/android-35/android.jar', sdk / 'android-35/android
 platforms += sorted(sdk.glob('android-35-ext*/android.jar'))
 android_jar = next((p for p in platforms if p.is_file()), None)
 tools = next((p for p in [sdk / 'build-tools/35.0.0', sdk / 'android-15'] if (p / 'aapt').is_file()), None)
+if args.check_signing:
+    if tools is None:
+        raise SystemExit('Install Android build-tools 35.0.0 to check --previous-apk; pass --sdk /path/to/sdk.')
+    previous_version = transfer_version(tools, args.previous_apk.resolve())
+    print('Original Shift Control private key is usable; certificate SHA-256:', TRANSFER_CERT_SHA256)
+    print('Previous APK verified:', TRANSFER_PACKAGE, 'versionCode', previous_version)
+    raise SystemExit(0)
 if android_jar is None or tools is None:
     raise SystemExit('Install Android platform 35 and build-tools 35.0.0; pass --sdk /path/to/sdk.')
 previous_version = transfer_version(tools, args.previous_apk.resolve()) if args.previous_apk else None
