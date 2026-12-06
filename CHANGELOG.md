@@ -7,6 +7,8 @@
 - Corrects the Android 15 QA helper so it can locate overlay permission in the Settings text row and verifies app-ops state without bypassing the UI. The real screen-off device run remains pending.
 - Updates the host-side NativeBridge probe to stub the current delayed forecast-maintenance callback; the first CI run had compiled the APK but stopped at this stale test double before emulator UI checks.
 - Gives the host-side NativeBridge probe a synchronous test executor after its `Unsafe` activity allocation. The second CI attempt reached the real bridge but failed because Android constructor-initialized executor state is absent in that host probe; this still did not reach the emulator.
+- Corrects the M4 metadata guard to inspect 1.7.48/code 62 instead of 1.7.47/code 61. The failed run also hit an Android 35 emulator boot timeout before the live-capture screen-off script started.
+- Makes the next QA update fixture build exact 1.7.47/code 61 source under the same test-only signer and disables network before the UI matrix. This is a source/data compatibility probe, not proof of the original signer, production upgrade, or forecast accuracy.
 - Unapproved visual redesign remains outside this release candidate. Original-signer build and authentic 1.7.47 in-place acceptance are blocked by unavailable private signing material, previous APK, and local Android toolchain.
 
 ## 1.7.45 · Офлайн-прогноз (кандидат)
