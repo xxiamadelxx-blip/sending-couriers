@@ -16,6 +16,7 @@ on:
       - '.github/workflows/m4-offline-video-ocr.yml'
       - '.github/scripts/m4-device-ui.sh'
       - '.github/scripts/m4-offline-video-probe.sh'
+      - 'qa/live_capture_lifecycle.py'
       - 'android/**'
       - 'app/**'
       - 'qa/check_apk_fixture.py'
@@ -244,7 +245,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           emulator-boot-timeout: 600
-          script: bash .github/scripts/m4-offline-video-probe.sh
+          script: bash .github/scripts/m4-offline-video-probe.sh && python3 qa/live_capture_lifecycle.py
       - name: Save synthetic Android screenshot evidence
         if: always() && (github.event_name == 'pull_request' || github.ref_name == 'refactor/deep-cleanup-20261104-recovered' || github.ref_name == 'qa/offline-forecast-android' || contains(github.event.head_commit.message, '[android-probe]'))
         uses: actions/upload-artifact@v4
