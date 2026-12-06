@@ -234,7 +234,20 @@ def assert_saved():
         f'1h/2 orders/300 ₽ not visible in one saved day card: {text[:1400]}')
     return text
 
+def prepare_large_text_fixture():
+    """Create this gate's own state after upstream gates clear their app data."""
+    device.adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
+    device.adb('shell', 'wm', 'size', '1080x2400')
+    device.adb('shell', 'wm', 'density', '480')
+    device.adb('shell', 'am', 'force-stop', device.PACKAGE)
+    device.adb('shell', 'pm', 'clear', device.PACKAGE)
+    device.adb('shell', 'am', 'start', '-n', device.ACTIVITY)
+    device.wait_home(45)
+    device.add_slot(hours=4, orders=8, reward=1200)
+    device.add_slot(hours=5, orders=10, reward=2000)
+
 def main():
+    prepare_large_text_fixture()
     for mode, size in [('360-dark', '1080x2400'), ('390-light', '1170x2532')]:
         device.adb('shell', 'wm', 'size', size)
         device.adb('shell', 'wm', 'density', '480')

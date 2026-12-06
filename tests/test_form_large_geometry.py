@@ -3,6 +3,7 @@ import sys
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'qa'))
 import form_large_text_smoke as audit
@@ -82,6 +83,22 @@ class FocusedFieldLabelGeometry(unittest.TestCase):
 
 
 class HistoryPersistence(unittest.TestCase):
+    def test_large_text_gate_resets_and_seeds_its_own_synthetic_records(self):
+        with patch.object(audit.device, 'adb') as adb, \
+             patch.object(audit.device, 'wait_home') as wait_home, \
+             patch.object(audit.device, 'add_slot') as add_slot:
+            audit.prepare_large_text_fixture()
+
+        calls = adb.call_args_list
+        clear = calls.index(call('shell', 'pm', 'clear', audit.device.PACKAGE))
+        launch = calls.index(call('shell', 'am', 'start', '-n', audit.device.ACTIVITY))
+        self.assertLess(clear, launch)
+        wait_home.assert_called_once_with(45)
+        self.assertEqual(add_slot.call_args_list, [
+            call(hours=4, orders=8, reward=1200),
+            call(hours=5, orders=10, reward=2000),
+        ])
+
     def test_saved_slot_is_found_when_all_records_share_a_day(self):
         root = ET.fromstring('''<hierarchy>
           <node class="android.view.View">
