@@ -30,3 +30,5 @@
 - Real accuracy and production-signed upgrade acceptance remain open. No missing working hours were imputed as verified facts.
 - [Android 35 run 47590118172](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47590118172) passed the offline SQLite recovery and bundled WebView catch-up with the corrected fixture. The test did not use private history or a production-signed upgrade.
 - Forecast Lab parity is a separate open gate: the offline archived-window baseline reproduced all examined fractional baselines, not all published centers. Do not equate the current 20/30/50 candidate with the original project.
+
+- Signed 1.7.45 candidate (code 59) built from `22012d5cea86ef060a8672baeb9329649d1633d0`; authentic 1.7.44 and the candidate have the same application ID and production certificate. [Android 35 QA 47621163813](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47621163813) passed the offline journal and app-open check on the QA package. The isolated production-signer Android 34 UI test was blocked before upgrade by a system ANR opening the old APK. No production upgrade or delivery claimed.
