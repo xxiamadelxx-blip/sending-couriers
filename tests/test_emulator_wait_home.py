@@ -111,6 +111,36 @@ class AndroidSmokeOracleTests(TestCase):
         adb.assert_called_once_with("shell", "wm", "size")
         tap.assert_called_once_with("Сохранить слот")
 
+    def test_visible_node_can_reach_a_control_beyond_six_page_scrolls(self):
+        offscreen = ET.fromstring('''<hierarchy>
+          <node class="android.view.View" scrollable="true" bounds="[0,0][1080,2300]" />
+          <node text="История и импорт" bounds="[0,2360][1080,2450]" />
+          <node text="Главная" bounds="[0,2300][1080,2400]" />
+        </hierarchy>''')
+        visible = ET.fromstring('''<hierarchy>
+          <node class="android.view.View" scrollable="true" bounds="[0,0][1080,2300]" />
+          <node text="История и импорт" bounds="[0,900][1080,990]" />
+          <node text="Главная" bounds="[0,2300][1080,2400]" />
+        </hierarchy>''')
+        current = {"root": offscreen, "swipes": 0}
+
+        def adb(*args, **kwargs):
+            if args[:3] == ("shell", "input", "swipe"):
+                current["swipes"] += 1
+                if current["swipes"] == 8:
+                    current["root"] = visible
+            elif args[:3] != ("shell", "wm", "size"):
+                raise AssertionError(args)
+            return "Physical size: 1080x2400"
+
+        with patch.object(device, "adb", side_effect=adb), \
+                patch.object(device, "dump", side_effect=lambda _name: current["root"]), \
+                patch.object(device, "tap_node") as tap:
+            device.tap_visible_node("История и импорт")
+
+        self.assertEqual(current["swipes"], 8)
+        tap.assert_called_once_with("История и импорт")
+
     def test_xlsx_import_returns_to_app_and_checks_saved_facts(self):
         smoke = MODULE.with_name("xlsx_import_smoke.py").read_text(encoding="utf-8")
         self.assertIn('wait_node("Прогноз", 20)', smoke)

@@ -153,7 +153,7 @@ def tap_node(name):
 
 
 
-def tap_visible_node(name, attempts=6):
+def tap_visible_node(name, attempts=16):
     """Scroll a requested control above the fixed navigation before tapping it.
 
     Android exposes off-screen WebView controls in UiAutomator's tree. Tapping
