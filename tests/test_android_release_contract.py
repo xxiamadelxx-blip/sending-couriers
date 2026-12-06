@@ -71,3 +71,12 @@ class AndroidReleaseContractTest(unittest.TestCase):
         source = (JAVA / "CourierDatabase.java").read_text(encoding="utf-8")
         self.assertRegex(source, r'\bFILE_NAME\s*=\s*"courier_facts_v1\.db"\s*;')
         self.assertRegex(source, r"\bVERSION\s*=\s*5\s*;")
+
+    def test_native_probe_stubs_each_forecast_automation_callback(self):
+        native = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
+        probe = (ROOT / "tests/verify_native.py").read_text(encoding="utf-8")
+        scheduler = probe.split('scheduler_stub.write_text("""', 1)[1].split('""")', 1)[0]
+        stubs = set(re.findall(r"public\s+static\s+\w+\s+(\w+)\s*\(", scheduler))
+        callbacks = set(re.findall(r"ForecastAutomation\.(\w+)\s*\(", native))
+        self.assertTrue(callbacks)
+        self.assertTrue(callbacks <= stubs, f"Missing native probe stubs: {callbacks - stubs}")

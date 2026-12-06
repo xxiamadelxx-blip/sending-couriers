@@ -49,6 +49,7 @@ scheduler_stub.write_text("""package ru.courier.finance;
 import android.content.Context;
 public final class ForecastAutomation {
     public static void scheduleDaily(Context context, String serializedState) {}
+    public static void enqueueAfterStateChange(Context context) {}
     public static void enqueueEvaluation(Context context) {}
 }
 """, encoding='utf-8')
@@ -69,7 +70,7 @@ report = {
     'scenarios': ['schema1-still-writable', 'schema2-still-writable', 'schema3-still-writable', 'schema4-still-writable', 'schema5-still-writable', 'schema6-forecast-same-date-slots-pay-rules-theme-cycle-exact-readback', 'native-black-and-day-palette',
         'malformed-and-future-reject-before-commit', 'entry-and-utf8-byte-limits', 'commit-failure-returned'],
     'storageIO': 'SharedPreferences test double', 'androidRuntimeTested': False,
-    'hostTestDoubles': ['ForecastAutomation.scheduleDaily and enqueueEvaluation no-op; WorkManager is exercised in Android emulator checks'],
+    'hostTestDoubles': ['ForecastAutomation.scheduleDaily and enqueueAfterStateChange no-op; WorkManager is exercised in Android emulator checks'],
     'output': output.strip()
 }
 (verification / 'native-results.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')

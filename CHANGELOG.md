@@ -5,6 +5,7 @@
 - Keeps the production offline forecast candidates, append-only forecast journal, guarded calibration and diagnostics already present in 1.7.47. No forecast accuracy claim is made beyond the documented real-history evidence.
 - Preserves the 1.7.46 slot-duration preference and screen-lock capture lifecycle fixes.
 - Corrects the Android 15 QA helper so it can locate overlay permission in the Settings text row and verifies app-ops state without bypassing the UI. The real screen-off device run remains pending.
+- Updates the host-side NativeBridge probe to stub the current delayed forecast-maintenance callback; the first CI run had compiled the APK but stopped at this stale test double before emulator UI checks.
 - Unapproved visual redesign remains outside this release candidate. Original-signer build and authentic 1.7.47 in-place acceptance are blocked by unavailable private signing material, previous APK, and local Android toolchain.
 
 ## 1.7.45 · Офлайн-прогноз (кандидат)
