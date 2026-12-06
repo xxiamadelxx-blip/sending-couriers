@@ -1,0 +1,15 @@
+# Release gate — installable original-signer update
+
+No historical PASS automatically covers a new binary.
+
+- [ ] Lock `feature/live-order-capture`, actual local WIP and tested source SHA; reconcile the authentic installed APK and previous delivered versionCode. Increment versionName/code coherently in all required places; no reuse of prior delivered code.
+- [ ] Actual `python3 build.py --check-signing` proves private-key usability and established fingerprint in current execution surface. Follow [private recovery runbook](../signing/README.md). Never create a replacement key.
+- [ ] Forecast primary runtime uses the intended offline model; forecasts, errors and calibration survive reload; time semantics and historical chronological validation are evidenced; no unsupported accuracy claim. Test meaningful realistic and edge cases, not only generated examples.
+- [ ] Live capture, verified counter, manual correction and ID/timestamps import follow [acceptance](LIVE_CAPTURE_ACCEPTANCE.md). Actual Android/Yandex Pro evidence where required, not desktop-only claims; protect private fixtures.
+- [ ] Slider and forecast explanation work on actual mobile WebView; approved Home/navigation unchanged; no unapproved design deployment.
+- [ ] `npm test`, `python3 -m unittest discover -s tests -v`, relevant browser checks, Android JVM/build and existing UI audit (or real equivalent) pass for exact source; `git diff --check`. Fix outdated hardcoded version assertions with regression coverage, not removal of verification. No known in-scope release-critical defect.
+- [ ] Build production transfer with `python3 build.py --variant transferRelease --previous-apk <authentic-installed-apk> --output <private-output.apk>` (paths are placeholders). Independently inspect aapt/apksigner, package `ru.courier.finance.transfer`, pinned original certificate, candidate strictly newer than baseline and all delivered releases. QA/test keys are never production. If separately signing an exact CI unsigned artifact, prove its source SHA/digest, alignment, original-key signature and identical release gates.
+- [ ] On disposable actual Android emulator/device, install authentic prior APK, populate or restore non-sensitive representative slots/settings/history/imports, run `adb install -r` with the original-signed candidate, launch and verify preservation, persisted preferences, exports and changed behavior. No uninstall or data clearing to make upgrade succeed. Use current authentic old/new release pair; update QA harness version support if necessary.
+- [ ] Provide actual accessible APK (not a filename, report, unsigned build or stale artifact), versionName/versionCode, source SHA, package, public certificate fingerprint and SHA-256 checksum. Record last delivered separately from installed/owner-confirmed. If a necessary gate is unavailable, state NOT ACCEPTED and retain candidate securely; do not publish secrets or user data.
+
+See [signing runbook](../signing/README.md) for invariant identity. No release without actual original signing. Existing product/acceptance rules continue to apply.

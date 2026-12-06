@@ -1,11 +1,15 @@
 # Courier Finance
 
+## Продолжить разработку
+
+Рабочая ветка `feature/live-order-capture`. Команда Codex **«Продолжай работу»** запускает автономный цикл до проверенного оригинально подписанного APK. Читать [AGENTS.md](AGENTS.md), [контекст](docs/PROJECT_CONTEXT.md), [очередь](MILESTONES.md), [roadmap](docs/ROADMAP.md), [release gate](docs/RELEASE_GATE.md), [подпись](signing/README.md). Начинать с проверки доступа к оригинальному ключу и актуального baseline; не менять main.
+
 Автономный трекер курьерских смен: слоты и заказы, фактическое вознаграждение, выплаты и премии, прогноз, история и импорт XLSX/JSON. Основные расчёты работают локально. Сеть используется для получения публичной погоды.
 
 ## Технологии и данные
 
 - Android Java host с локальным WebView; интерфейс и расчёты — JavaScript ES modules.
-- Версия и Android package задаются в [`app/build.gradle`](app/build.gradle). У владельца уже установлена **1.7.36**. В рабочей ветке готовится кандидат **1.7.37 / code 51**. Это не опубликованный релиз. Пакет остаётся `ru.courier.finance.transfer`.
+- Версия и Android package задаются в [`app/build.gradle`](app/build.gradle). Версия checkout не доказывает установленный релиз. Актуальный baseline устанавливается по подлинному APK и журналу выпуска в MILESTONES. Пакет остаётся `ru.courier.finance.transfer`.
 - В браузерном preview состояние хранится в `localStorage`. Android сохраняет JSON в SharedPreferences и ведёт совместимую SQLite-базу с поэтапным переключением источника чтения.
 - Личные данные не отправляются погодному сервису. Сервер и генеративный ИИ не участвуют в расчётах.
 

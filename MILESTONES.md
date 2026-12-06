@@ -1,5 +1,33 @@
-# Live order capture milestones
+# MILESTONES — autonomous update delivery
 
+Current authority initialized 2026-12-06; historical evidence follows. Documentation-only change; no new tests or signer recovery claimed.
+
+Remote base `55e750f220d9c302f7032512f28a669dc1499c0e` (1.7.44 / code 58). Local newer WIP may exist; reconcile rather than overwrite. Actual owner-installed version is UNKNOWN until authentic baseline is established.
+
+| Stage | Status | Next action |
+|---|---|---|
+| R0 | ACTIVE | Verify checkout/local WIP and signer preflight now; retrieve authentic prior APK/metadata; fix version-sensitive gate drift with tests. |
+| R1 | OPEN / current runtime not verified | Audit primary forecast call path, reuse any newer WIP; validate CF_BASELINE_DOW_HOUR, error log and calibration. |
+| R2 | PARTIAL historical evidence | Native widget/real card QA and manual correction; verify current batch and fix remaining misses. |
+| R3 | OPEN | Reproduce and correct slider and overflowing explanation on mobile; preserve approved UI. |
+| R4 | BLOCKED until all required gates pass | Original key availability and actual upgrade baseline unverified in this documentation cycle; run fresh exact-SHA QA/build and true upgrade. |
+| R5 | NOT DELIVERED | Provide actual signed installable APK only after gate. |
+
+## Known infrastructure gaps
+- docs/PROJECT_CONTEXT previously directed to old refactor branch; README had stale 1.7.36–1.7.37 status. Current branch is now explicit.
+- .github/workflows/ui-audit.yml contains hardcoded candidate 1.7.44/code 58; qa/transfer_upgrade_smoke.py supported original release-pair enumeration ends at 1.7.44. These are future-update regressions: adapt checks to authenticated metadata/version pair with tests; do not disable assertions.
+- Signing source recovery is documented, but no current-environment private-key usability test has been executed in this cycle. Do not assume a GitHub secret exists. Do not expose private archive/password. Missing access does not stop independent engineering.
+
+## Next action upon «Продолжай работу»
+1. Open current branch; inspect and preserve any local newer WIP. Read context/roadmap/release gate. Run signer preflight and locate authentic baseline early using runbook.
+2. Reconcile current code and local candidate with acceptance; take first incomplete available forecast criterion and implement/test it. Continue widget, slider/layout and native QA without awaiting routine approval. Fix version-specific release check drift before next version build.
+3. Run Gauntlet; record exact SHA/test evidence/blocker here each cycle; continue immediately until real signed update delivered or no independent executable path remains.
+
+## Release ledger
+Record only actual verified values (not secrets): candidate version/code, source SHA, unsigned/signed APK digest, authentic previous version/code, certificate match, native in-place upgrade/data proof, delivery link where access is appropriate, owner-confirmed installed status separately. Do not commit private user artifacts.
+Current release: NOT ACCEPTED / NOT DELIVERED in this cycle.
+
+## Historical milestones (partial evidence only)
 | Stage | Status | Evidence or open gate |
 | --- | --- | --- |
 | Source audit | Complete | Evaluated the M7 projection prototype, existing Russian/English OCR, order parser, state bridge, forecast imports and transfer signing. |
