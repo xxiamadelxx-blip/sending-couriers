@@ -1,10 +1,49 @@
 import unittest
 from xml.etree import ElementTree
 
-from qa.live_capture_lifecycle import overlay_app_row, overlay_permission_allowed, overlay_setting
+from unittest.mock import patch
+
+from qa.live_capture_lifecycle import (
+    dismiss_launcher_anr,
+    overlay_app_row,
+    overlay_permission_allowed,
+    overlay_setting,
+)
 
 
 class CaptureLifecycleSettingsTest(unittest.TestCase):
+    def test_only_waits_for_the_system_launcher_anr(self):
+        dialog = [
+            ElementTree.fromstring(
+                '<node package="android" class="android.widget.TextView" '
+                'resource-id="android:id/alertTitle" text="Quickstep isn\'t responding" />'),
+            ElementTree.fromstring(
+                '<node package="android" class="android.widget.Button" '
+                'resource-id="android:id/aerr_wait" text="Wait" bounds="[10,20][50,60]" />'),
+            ElementTree.fromstring(
+                '<node package="android" class="android.widget.Button" '
+                'resource-id="android:id/aerr_close" text="Close app" bounds="[60,20][100,60]" />'),
+        ]
+        with patch("qa.live_capture_lifecycle.tap") as tap, \
+                patch("qa.live_capture_lifecycle.time.sleep") as sleep:
+            self.assertTrue(dismiss_launcher_anr(dialog))
+        tap.assert_called_once_with(("30", "40"))
+        sleep.assert_called_once_with(1)
+
+        foreign = [ElementTree.fromstring(
+            '<node package="ru.courier.finance.m4probe" '
+            'resource-id="android:id/alertTitle" text="Quickstep isn\'t responding" />'),
+            *dialog[1:]]
+        without_wait = [dialog[0], dialog[2]]
+        invalid_wait = [dialog[0], ElementTree.fromstring(
+            '<node package="android" resource-id="android:id/aerr_wait" '
+            'text="Wait" bounds="[10,20][10,20]" />')]
+        with patch("qa.live_capture_lifecycle.tap") as tap:
+            self.assertFalse(dismiss_launcher_anr(foreign))
+            self.assertFalse(dismiss_launcher_anr(without_wait))
+            self.assertFalse(dismiss_launcher_anr(invalid_wait))
+        tap.assert_not_called()
+
     def test_android_15_overlay_row_is_used_when_no_switch_node_is_exposed(self):
         nodes = [
             ElementTree.fromstring(

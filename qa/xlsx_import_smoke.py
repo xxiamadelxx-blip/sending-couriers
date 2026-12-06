@@ -11,6 +11,7 @@ from emulator_smoke import (
     adb,
     dump,
     find_node,
+    pick_document,
     screenshot,
     tap_node,
     wait_node,
@@ -41,14 +42,11 @@ def scroll_to_import():
     raise AssertionError("Native XLSX import action not reachable by vertical scroll")
 
 
-def choose_workbook():
-    scroll_to_import()
-    tap_node("Импортировать отчёт")
+def choose_download(name, result, seconds=30):
+    """Select a named fixture from Downloads in Android's document picker."""
     time.sleep(2)
-    screenshot("xlsx-picker")
-    root = dump("xlsx-picker")
-    file = find_node(root, NAME)
-    if file is None:
+    root = dump("document-picker")
+    if find_node(root, name) is None:
         for word in ("Downloads", "Загрузки"):
             node = find_node(root, word)
             if node is not None:
@@ -62,8 +60,13 @@ def choose_workbook():
                 node = find_node(root, "Downloads") or find_node(root, "Загрузки")
                 assert node is not None, "Downloads root missing from document picker"
                 tap(node)
-    _, file = wait_node(NAME, 15)
-    tap(file)
+    pick_document(name, result, seconds)
+
+
+def choose_workbook():
+    scroll_to_import()
+    tap_node("Импортировать отчёт")
+    choose_download(NAME, "Прогноз")
     # UiAutomator does not expose the transient import toast or a stable summary
     # row. Wait for the forecast screen to return, then verify imported facts
     # independently from the saved JSON backup below.

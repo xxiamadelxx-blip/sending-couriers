@@ -5,12 +5,13 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import subprocess
 import time
 import xml.etree.ElementTree as ET
 
 import emulator_smoke as device
 from empty_state_contract import assert_empty_home, assert_empty_history, assert_empty_backup
-from xlsx_import_smoke import exported_state
+from xlsx_import_smoke import choose_download, exported_state
 from a11y_layout_matrix import action_above_navigation
 
 FORECAST_STEP_MINUTES = 30
@@ -258,6 +259,61 @@ def preview_json_import(suffix):
         assert device.find_node(opened, label) is not None, f'Import action missing: {label}'
     device.tap_node('Отмена')
     device.wait_node('Пока нет записей', 20)
+
+
+def verify_offline_forecast_calculation():
+    """Verify a numeric result in the real Android UI with synthetic facts, offline."""
+    name = 'Courier-QA-offline-forecast.json'
+    fixture = out / name
+    generated = subprocess.run(
+        ['node', str(device.ROOT / 'qa' / 'make_offline_forecast_fixture.mjs'), str(fixture)],
+        check=True, text=True, capture_output=True,
+    )
+    expected = json.loads(generated.stdout)
+    assert expected['synthetic'] is True and expected['accuracyEvaluated'] is False
+    assert expected['forecast'] == 8 and expected['comparableDays'] == 3
+
+    # Reset only the disposable QA package so the persisted slider settings
+    # from earlier checks cannot change the active-hours input for this fixture.
+    device.adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
+    device.adb('shell', 'wm', 'size', '1080x2400')
+    device.adb('shell', 'am', 'force-stop', device.PACKAGE)
+    device.adb('shell', 'pm', 'clear', device.PACKAGE)
+    device.adb('shell', 'am', 'start', '-n', device.ACTIVITY)
+    device.wait_home(45)
+    remote = '/sdcard/Download/' + name
+    device.adb('push', str(fixture), remote)
+    device.adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+               '-d', 'file://' + remote)
+
+    device.tap_node('Прогноз')
+    device.wait_node('Прогноз', 20)
+    device.tap_visible_node('История и импорт')
+    device.wait_node('Загрузить историю XLSX / JSON', 20)
+    device.tap_node('Загрузить историю XLSX / JSON')
+    choose_download(name, 'Импортировать отчёт')
+    root, _ = device.wait_node('8 заказов', 45)
+    assert device.find_node(root, 'Импортировать отчёт') is not None, (
+        'Forecast result appeared outside the forecast screen'
+    )
+    capture('offline-forecast-calculated-synthetic')
+    evidence = {
+        'status': 'PASS',
+        'device': 'Android 35 WebView UI',
+        'network': 'airplane mode; Wi-Fi and mobile data disabled',
+        'visibleForecast': expected['forecast'],
+        'visibleText': '8 заказов',
+        'comparables': expected['comparableDays'],
+        'modelVersion': expected['modelVersion'],
+        'synthetic': True,
+        'accuracyEvaluated': False,
+        'note': 'Functional offline calculation only; not evidence of real-history forecast accuracy.',
+    }
+    (out / 'offline-forecast-functional.json').write_text(
+        json.dumps(evidence, ensure_ascii=False, indent=2), encoding='utf-8'
+    )
+    checks.append({'check': 'offline forecast calculation', 'status': 'PASS', **evidence})
+    print('OFFLINE FORECAST FUNCTIONAL CHECK PASS (synthetic data; accuracy not evaluated)', flush=True)
 
 
 def main():
@@ -717,6 +773,8 @@ def main():
         capture('font-' + scale + '-form')
         device.adb('shell', 'input', 'keyevent', '4')
         device.tap_node('Главная')
+    if args.phase == 'after' and args.focus == 'full':
+        verify_offline_forecast_calculation()
     logs = device.adb('logcat', '-d', '-t', '4000')
     (out / 'logcat.txt').write_text(logs)
     assert not re.search(r'FATAL EXCEPTION:[\s\S]{0,300}ru\.courier\.finance', logs)

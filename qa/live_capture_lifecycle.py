@@ -32,7 +32,30 @@ def screen():
     message = adb("shell", "uiautomator", "dump", WINDOW)
     if "dumped to" not in message:
         return []
-    return list(ElementTree.fromstring(adb("shell", "cat", WINDOW)).iter("node"))
+    nodes = list(ElementTree.fromstring(adb("shell", "cat", WINDOW)).iter("node"))
+    if dismiss_launcher_anr(nodes):
+        return []
+    return nodes
+
+
+def dismiss_launcher_anr(nodes):
+    """Wait for a system launcher ANR without touching app or permission UI."""
+    title = any(node.get("package") == "android"
+                and node.get("resource-id") == "android:id/alertTitle"
+                and node.get("text") in ("Pixel Launcher isn't responding",
+                                          "Quickstep isn't responding")
+                for node in nodes)
+    if not title:
+        return False
+    wait = next((node for node in nodes
+                 if node.get("package") == "android"
+                 and node.get("resource-id") == "android:id/aerr_wait"
+                 and node.get("text") == "Wait" and center(node)), None)
+    if wait is None:
+        return False
+    tap(center(wait))
+    time.sleep(1)
+    return True
 
 
 def point(nodes, package, texts=(), ids=()):
