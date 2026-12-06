@@ -90,3 +90,9 @@ class AndroidReleaseContractTest(unittest.TestCase):
         self.assertIn("name='ru.courier.finance.transfer' versionCode='62' versionName='1.7.48'", workflow)
         self.assertIn("Courier-Finance-Transfer-1.7.48-unsigned.apk", workflow)
         self.assertNotIn("versionCode='61' versionName='1.7.47'", workflow)
+
+    def test_m4_screen_off_run_enables_kvm_on_the_candidate_branch(self):
+        workflow = (ROOT / ".github/workflows/m4-offline-video-ocr.yml").read_text(encoding="utf-8")
+        kvm = workflow.split("- name: Enable KVM group permissions for Android emulator", 1)[1].split(
+            "- name: Run offline video OCR probe in Android emulator", 1)[0]
+        self.assertIn("github.ref_name == 'feature/offline-adaptive-forecast-1.7.48'", kvm)
