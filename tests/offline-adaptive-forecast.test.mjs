@@ -69,3 +69,28 @@ test('intraday pace is gated by independent prior issued-error days and cannot d
  const futureEvaluations=evaluations.map(e=>({...e,evaluatedAt:'2026-11-02T10:00:00Z'}));
  assert.equal(nowcastPaceFactor({snapshots,evaluations:futureEvaluations},date,'',720,10,5).factor,1);
 });
+test('several reconstructed same weekdays cannot displace confirmed working days',()=>{
+ const target='2026-12-06';
+ const confirmed=['2026-11-25','2026-11-26','2026-11-28','2026-12-02'].map(d=>day(d,27,540));
+ const unverified=['2026-11-08','2026-11-15','2026-11-22','2026-11-29'].map(d=>({
+  ...day(d,43,540),workConfirmed:false,estimatedExposureJustified:true,intervals:[],orderEvidence:[]
+ }));
+ const forecast=engine.countForecast([...confirmed,...unverified],target,{workingMin:540,intervals:[],zone:''});
+ assert.equal(forecast.central,27);
+ assert.equal(forecast.estimatedExposureN,0);
+});
+test('live screen uses an actual count as of its recorded minute only with trustworthy work',async()=>{
+ const {emptyForecast,saveDay,forecastScreenEstimate}=await import('../web/forecast.mjs');
+ let data=emptyForecast();
+ for(const d of ['2026-11-25','2026-11-26','2026-11-28','2026-12-02'])
+  data=saveDay(data,{date:d,orders:27,ordersConfirmed:true,workingMin:540,workConfirmed:true,precision:'total'});
+ const clock={date:'2026-12-06',minute:960},plan={workingMin:540,intervals:[],zone:''};
+ const actual={date:clock.date,orders:10,ordersConfirmed:true,completed:false,asOfMinute:840,workingMin:300,workConfirmed:true,precision:'total'};
+ const forecast=forecastScreenEstimate(saveDay(data,actual),clock,plan);
+ assert.equal(forecast.central,22);
+ assert.equal(forecast.observedOrders,10);
+ assert.equal(forecast.observedAtMinute,840);
+ assert.equal(forecastScreenEstimate(saveDay(data,{...actual,ordersScope:'video_slots'}),clock,plan).central,27);
+ assert.equal(forecastScreenEstimate(saveDay(data,{...actual,asOfMinute:1000}),clock,plan).central,27);
+ assert.equal(forecastScreenEstimate(saveDay(data,{...actual,workConfirmed:false}),clock,plan).central,27);
+});

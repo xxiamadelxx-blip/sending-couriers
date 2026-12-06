@@ -30,6 +30,18 @@ try {
   await page.goto(url);await page.locator('#navForecast').click();await layout(page,'today',width,theme);
   await waitForBrowserValue(page,()=>/\d/.test(document.querySelector('#simpleCount')?.textContent??'')&&!document.querySelector('#simpleCount').hidden);
   assert.equal(await page.locator('#simpleRange').getAttribute('role'),'status');
+  const details=page.locator('.forecast-range-help');
+  await details.locator('summary').click();
+  assert.equal(await details.getAttribute('open'),'');
+  const inside=await details.locator('p').evaluate(p=>{
+   const card=p.closest('.forecast-simple-hero').getBoundingClientRect();
+   const box=p.getBoundingClientRect();
+   return box.width>0&&box.height>0&&box.left>=card.left&&box.right<=card.right&&box.bottom<card.bottom;
+  });
+  assert.equal(inside,true,'opened forecast help must take up space inside its card');
+  await details.locator('summary').click();
+  assert.equal(await details.getAttribute('open'),null);
+
   assert.match(await page.locator('main').innerText(),/План смены/);
   const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('courier-finance-v1')));
   const before=await read(),morning=before.forecast.snapshots.filter(x=>x.kind==='MORNING');

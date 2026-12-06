@@ -2538,10 +2538,11 @@ html,body {
 #app.forecast-page .forecast-number { margin:8px 0; color:var(--accent); font-size:clamp(38px,12vw,54px); line-height:1.05; }
 #app.forecast-page .forecast-number span { display:block; color:var(--text-secondary); font-size:14px; font-weight:500; }
 #app.forecast-page .forecast-band { display:flex; align-items:center; gap:8px; color:var(--text-secondary); }
-#app .forecast-range-help { position:relative; flex:none; }
-#app .forecast-range-help>summary { width:32px; height:32px; display:grid; place-items:center; border-radius:50%; background:var(--field); color:var(--text-secondary); list-style:none; cursor:pointer; }
+#app .forecast-range-help { width:100%; min-width:0; }
+#app .forecast-range-help>summary { display:flex; align-items:center; gap:8px; list-style:none; cursor:pointer; }
 #app .forecast-range-help>summary::-webkit-details-marker { display:none; }
-#app .forecast-range-help>p { position:absolute; z-index:5; right:0; top:calc(100% + 8px); width:min(260px,72vw); margin:0; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--raised); color:var(--text-primary); font-size:12px; }
+#app .forecast-range-icon { flex:none; width:32px; height:32px; display:grid; place-items:center; border-radius:50%; background:var(--field); color:var(--text-secondary); }
+#app .forecast-range-help>p { margin:8px 0 0; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--raised); color:var(--text-primary); font-size:12px; overflow-wrap:anywhere; }
 #app .period-norm-card { display:grid; gap:12px; border-left:2px solid var(--accent)!important; }
 #app .period-norm-card h2 { margin:0; font-size:17px; }
 #app .period-norm-stat { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }

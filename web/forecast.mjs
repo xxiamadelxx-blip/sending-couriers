@@ -1,6 +1,6 @@
 // Local forecasting. No financial formulas, network calls or owner-specific history.
 import {countForecast,validateCounts,validCountModel} from './forecast-count.mjs';
-export const FORECAST_VERSION = 'local-hourly-4';
+export const FORECAST_VERSION = 'local-hourly-5';
 export const EXPOSURE_VERSION = 'ready-or-delivering-1';
 const DAY = 86400000;
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -963,6 +963,32 @@ function forecastIssueEstimate(data,clock,kind,plan,fact) {
   return {asOf:factAtIssue!=null?knownThrough:asOf,remainingMin,estimate,factAtIssue,remainingForecast,
     forecastBasis:dayTotal?'DAY_TOTAL':'REMAINING_ONLY',expectedThrough,rawRemainingCentral,pace};
 
+}
+
+// A live screen may show a forecast as of the last trustworthy update,
+// but this preview must not modify the morning forecast or its evaluation.
+export function forecastScreenEstimate(data,clock,plan) {
+  const fact=data.days[clock.date],known=fact?.asOfMinute;
+  const usable=fact?.ordersConfirmed&&Number.isInteger(fact.orders)&&!fact.completed&&
+    fact.ordersScope==='daily'&&Number.isInteger(known)&&known<=clock.minute&&
+    !fact.conflicts.length&&!fact.sourceConflicts.length&&
+    !Object.values(fact.fieldSources??{}).some(s=>s.status==='CONFLICT');
+  if(usable){
+    if(plan.intervals?.some(i=>i.state==='WORK')){
+      const issue=forecastIssueEstimate(data,{...clock,minute:known},'NOWCAST',plan,fact);
+      if(issue?.forecastBasis==='DAY_TOTAL'&&issue.estimate.central!=null)
+        return {...issue.estimate,observedOrders:fact.orders,observedAtMinute:known};
+    } else if(plan.workingMin!=null&&fact.workConfirmed&&Number.isFinite(fact.workingMin)&&fact.workingMin<=known){
+      const remaining=Math.max(0,plan.workingMin-fact.workingMin);
+      if(remaining>0){
+        const prediction=predict(data,clock.date,{...plan,workingMin:remaining});
+        if(prediction.central!=null)return {...prediction,central:prediction.central+fact.orders,
+          lower:prediction.lower+fact.orders,upper:prediction.upper+fact.orders,
+          observedOrders:fact.orders,observedAtMinute:known};
+      }
+    }
+  }
+  return predict(data,clock.date,plan);
 }
 
 export function ensureForecast(data,now=new Date(),kind='MORNING') {

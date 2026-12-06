@@ -1,4 +1,4 @@
-import {emptyForecast,profileFor,planDay,parseWindows,windowsText,saveTimeline,workingMinutes,currentProfile,forecastClock,addDays,minuteLabel,predict,backtest,ensureForecast,evaluateForecasts,weekPlan,saveScenario,parseMinute,saveForecastHours,videoImportReceipt,weekday} from './forecast.mjs';
+import {emptyForecast,profileFor,planDay,parseWindows,windowsText,saveTimeline,workingMinutes,currentProfile,forecastClock,addDays,minuteLabel,predict,forecastScreenEstimate,backtest,ensureForecast,evaluateForecasts,weekPlan,saveScenario,parseMinute,saveForecastHours,videoImportReceipt,weekday} from './forecast.mjs';
 import {parseForecastFile,applyHistory,importSummary} from './forecast-import.mjs';
 import {forecastFinances,calculateScenario,calculate,ruNumber,plural,goalText,money,hoursText,formatDate,periodLabel,periodFor,paymentTermsFor} from './core.mjs';
 import {durationField,bindDurations,syncDuration} from './duration-control.mjs';
@@ -108,9 +108,13 @@ function videoRecoveryNote(receipt,recovery) {
 function refreshSimpleForecastPreview(ctx,date,read) {
  const {data,$}=ctx;
 
-      const pair=read(),result=predict(data(),date,planDay(data(),date,{[date]:pair}));
+      const pair=read(),f=data(),clock=ctx.current(),plan=planDay(f,date,{[date]:pair});
+      const result=clock.date===date?forecastScreenEstimate(f,clock,plan):predict(f,date,plan);
       const count=$('#simpleCount'),band=$('#simpleRange');
       const unknown=result.central==null;
+      const basis=$('#simpleBasis');
+      if(basis)basis.textContent=result.observedOrders==null?'По плану на всю смену, без факта на сегодня'
+        :`К ${minuteLabel(result.observedAtMinute)} выполнено ${orderText(result.observedOrders)}. Остаток по плану.`;
       count.hidden=unknown;
       count.classList.toggle('is-unknown',unknown);
       count.innerHTML=unknown?'—':`${orderText(result.central)}`;
@@ -121,7 +125,14 @@ function refreshSimpleForecastPreview(ctx,date,read) {
         const title=result.preparing?'Готовим прогноз…':ctx.modelFailure?'Нет прогноза':'Пока мало данных';
         const detail=result.preparing?'Расчёт по истории смен':ctx.modelFailure?'Не удалось рассчитать прогноз. Откройте экран ещё раз.':'Прогноз появится после накопления истории смен';
         band.innerHTML=`<span class="forecast-insufficient-mark" aria-hidden="true"></span><span class="forecast-insufficient-copy"><strong>${esc(title)}</strong><small>${esc(detail)}</small></span>`;
-      }else band.innerHTML=`<span>Возможный диапазон: ${num(result.lower)}–${num(result.upper)} ${plural(result.upper,['заказ','заказа','заказов'])}</span><details class="forecast-range-help"><summary aria-label="О возможном диапазоне" title="О возможном диапазоне">${icon['info-circle']}</summary><p>Диапазон рассчитан по похожим сменам и отражает неопределённость оценки. Это не предел и не гарантия.</p></details>`;
+      }else {
+        const label=`Возможный диапазон: ${num(result.lower)}–${num(result.upper)} ${plural(result.upper,['заказ','заказа','заказов'])}`;
+        const opened=band.querySelector('details')?.open;
+        const reconstructed=result.estimatedExposureN;
+        const quality=reconstructed>0?`У ${reconstructed} из ${result.comparableN} смен рабочие часы восстановлены приблизительно. Из-за этого разброс может быть большим. `:'';
+        const explanation=result.bandMethod==='walk-forward residual quantiles'?'Диапазон оценён по ошибкам прошлых расчётов. ':'Диапазон рассчитан статистически, его точность пока не подтверждена на достаточном числе смен. ';
+        band.innerHTML=`<details class="forecast-range-help"${opened?' open':''}><summary><span>${label}</span><span class="forecast-range-icon" aria-hidden="true">${icon['info-circle']}</span></summary><p>${quality}${explanation}Это не предел и не гарантия.</p></details>`;
+      }
       $('#forecastError').hidden=true;
       return pair;
   }
@@ -157,7 +168,7 @@ function simpleView(ctx) {
 function simpleMarkup({f,date,slot,work,periodProgress,daysInHistory,periodNorm,receipt}) {
  return `<p class="forecast-intro">Оценка по вашей истории смен · ${esc(formatDate(date,true))}</p>
       <section class="detail-card forecast-simple-plan" aria-labelledby="forecastPlanTitle"><div class="forecast-section-heading"><h2 id="forecastPlanTitle">Настройки</h2><span>План смены</span></div>${durationField('todayWorkHours','Активные часы',work,'',30)}${durationField('todaySlotHours','Полный слот',slot,'',30)}<p class="forecast-work-note">Активное время — работа. Полный слот включает простой. Ожидание на линии входит в активное время, офлайн — нет.</p><p class="error" id="forecastError" role="alert" hidden></p><p class="forecast-saved" id="forecastSaved" role="status" hidden>План сохранён</p></section>
-      <section class="forecast-simple-hero" aria-live="polite"><p class="forecast-section-label">Результат</p><h2>Прогноз заказов</h2><p class="forecast-result-basis">По активным часам</p><div class="forecast-number is-unknown" id="simpleCount" aria-label="Прогноз заказов неизвестен" hidden>—</div><div class="forecast-band forecast-insufficient" id="simpleRange" role="status"></div></section>
+      <section class="forecast-simple-hero" aria-live="polite"><p class="forecast-section-label">Результат</p><h2>Прогноз заказов</h2><p class="forecast-result-basis" id="simpleBasis">По активным часам</p><div class="forecast-number is-unknown" id="simpleCount" aria-label="Прогноз заказов неизвестен" hidden>—</div><div class="forecast-band forecast-insufficient" id="simpleRange" role="status"></div></section>
       ${simpleVideoReceiptMarkup(f,receipt)}
       <section class="forecast-facts" aria-label="Факты периода"><p class="forecast-section-label">Факты</p><div class="forecast-facts-card"><div><span>Темп активного времени</span><strong>${periodProgress.pace==null?'Нет данных':`${num(periodProgress.pace)} заказа/ч`}</strong></div><div><span>Дней с записями</span><strong>${daysInHistory}</strong></div></div></section>
       <section class="detail-card period-norm-card" aria-labelledby="periodNormTitle"><div><p class="forecast-eyebrow">${esc(periodLabel(periodFor(date)))}</p><h2 id="periodNormTitle">До нормы за период</h2></div>${periodNorm}</section>
