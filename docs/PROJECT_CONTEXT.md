@@ -38,3 +38,7 @@
 ### Pending offline forecast release: WebView recovery
 - 1.7.45 remains unpublished: same-signer upgrade preserved the backup, but the stock WebView on the Android 14 test guest crashed twice. See [the forecast release evidence](OFFLINE_ADAPTIVE_FORECAST.md#android-14-renderer-failure-and-recovery-checkpoint).
 - The follow-up stops the renderer crash from directly killing the activity. Do not equate this code change or a Chromium pass with a verified signed Android release.
+
+## Planned Shift Control fixes (open)
+- [ ] **Slot target slider:** Persist the last duration the user selected, independently of saved shifts and forecast inputs. Use 4 hours only when there is no saved selection. Accept when a non-default duration (e.g. 6 hours) and its matching order target survive leaving and reopening the screen and restarting the app.
+- [ ] **Floating capture widget after screen lock:** If capture was active before the screen turned off, restore the widget on unlock without a manual restart and preserve captured orders. Never capture the lock screen or silently bypass a system-ended capture session; if Android revokes screen-capture permission, preserve the session data and surface the need to resume capture. Accept on Android with repeated screen-off/lock/unlock during a session, without lost or duplicated orders, and verify that manually stopped capture does not restart.
