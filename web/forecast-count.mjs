@@ -1,7 +1,7 @@
 // Local count model. One fitted artifact per immutable facts/cutoff/zone, never per plan.
-export const COUNT_CONFIG='hourly-count-5';
+export const COUNT_CONFIG='hourly-count-6';
 export const CF_BASELINE_DOW_HOUR='CF_BASELINE_DOW_HOUR';
-const DAY=86400000,stamp=d=>Date.parse(d+'T00:00:00Z'),wd=d=>(new Date(stamp(d)).getUTCDay()+6)%7;
+const DAY=86400000,MAX_HISTORY_DAYS=90,stamp=d=>Date.parse(d+'T00:00:00Z'),wd=d=>(new Date(stamp(d)).getUTCDay()+6)%7;
 const hash=v=>{let h=2166136261;for(const c of JSON.stringify(v))h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(16);};
 const overlap=(a,b,c,d)=>Math.max(0,Math.min(b,d)-Math.max(a,c));
 const recency=(date,target)=>Math.exp(-(stamp(target)-stamp(date))/DAY/35);
@@ -15,7 +15,7 @@ export function resetCountModels(){models.clear();fitsCache.clear();fitRuns=0;}
 function index(input){let result=indexes.get(input);if(result)return result;const days=(Array.isArray(input)?input:Object.values(input)).slice().sort((a,b)=>a.date.localeCompare(b.date));result={days,signatures:new Map(days.map(d=>[d,hash([d.date,d.revision,vintageDay(d),d.orders,d.ordersConfirmed,d.completed,d.workingMin,d.workConfirmed,d.estimatedExposureJustified,d.orderEvidence,d.intervals,d.estimatedIntervals,d.exposureBlocks,d.conflicts,d.sourceConflicts,d.fieldSources,d.zone])]))};indexes.set(input,result);return result;}
 function good(d){return !d.conflicts?.length&&!d.sourceConflicts?.length&&!Object.values(d.fieldSources??{}).some(s=>s.status==='CONFLICT');}
 function history(input,date,zone=''){
- const idx=index(input),rows=idx.days.filter(d=>d.date<date&&d.completed&&good(d)&&(!zone||d.zone===zone)).slice(-90);
+ const idx=index(input),rows=idx.days.filter(d=>d.date<date&&d.completed&&good(d)&&(!zone||d.zone===zone)).slice(-MAX_HISTORY_DAYS);
  return {rows,key:COUNT_CONFIG+'-'+hash([zone,rows.map(d=>idx.signatures.get(d))]),totals:rows.filter(d=>d.ordersConfirmed&&d.orders!=null&&d.workingMin>0&&(d.workConfirmed||d.estimatedExposureJustified))};
 }
 function baseline(rows,date,minutes){
@@ -222,7 +222,7 @@ function choiceFold(d,train,raw,key,errors) {
 }
 function selection(totals,rows,key){
  const results=[],vintageResults=[];
- for(const d of totals.filter(d=>d.workConfirmed).slice(-42)){
+ for(const d of totals.filter(d=>d.workConfirmed).slice(-MAX_HISTORY_DAYS)){
   const train=totals.filter(r=>r.date<d.date),raw=rows.filter(r=>r.date<d.date);
   const recentErrors=results.filter(r=>r.date<d.date);
   const retro=choiceFold(d,train,raw,key+'-fold-'+d.date,recentErrors);
@@ -231,7 +231,9 @@ function selection(totals,rows,key){
   const trueFold=choiceFold(d,vintages,rawVintages,key+'-asof-'+d.date,vintageResults);
   if(trueFold)vintageResults.push(trueFold);
  }
- let selected='baseline';
+ // CF is the declared reference model. A challenger replaces it only after
+ // enough matched forecasts that were genuinely known before each target.
+ let selected='cf';
  const common=vintageResults.filter(r=>['baseline','cf','simple','ewma'].every(k=>r[k]!=null));
  const stats={};
  for(const name of MODEL_CANDIDATES){

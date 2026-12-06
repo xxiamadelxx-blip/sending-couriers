@@ -294,6 +294,7 @@ const makeModel=()=>({
 });
 const corruptions=[
  ['config',a=>{a.config='other'}],
+ ['stale hourly-count-5 cache',a=>{a.config='hourly-count-5'}],
  ['key',a=>{a.key=1}],
  ['selected model',a=>{a.choice.selected='other'}],
  ['bins type',a=>{a.fits.bins={}}],

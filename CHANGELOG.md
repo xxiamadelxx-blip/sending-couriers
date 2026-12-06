@@ -2,7 +2,7 @@
 
 ## 1.7.48 · Offline forecast and capture maintenance (candidate)
 - Candidate source is based on the exact signed 1.7.47/code 61 production tree and retains the existing applicationId; versionCode is 62.
-- Keeps the production offline forecast candidates, append-only forecast journal, guarded calibration and diagnostics already present in 1.7.47. No forecast accuracy claim is made beyond the documented real-history evidence.
+- Makes the existing `CF_BASELINE_DOW_HOUR` model the production reference when prospective validation is insufficient; promotes another candidate only after six matched as-of folds and at least 5% lower MAE. Walk-forward selection now covers all eligible records in the 90-record history window instead of only the latest 42. Bumps forecast/cache versions while retaining saved forecast journal entries. Real-history accuracy remains unestablished.
 - Preserves the 1.7.46 slot-duration preference and screen-lock capture lifecycle fixes.
 - Corrects the Android 15 QA helper so it can locate overlay permission in the Settings text row and verifies app-ops state without bypassing the UI. The real screen-off device run remains pending.
 - Updates the host-side NativeBridge probe to stub the current delayed forecast-maintenance callback; the first CI run had compiled the APK but stopped at this stale test double before emulator UI checks.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as engine from '../web/forecast-count.mjs';
-import {FORECAST_VERSION, parseWindows} from '../web/forecast.mjs';
+import {FORECAST_VERSION, parseWindows, emptyForecast, predict} from '../web/forecast.mjs';
 const date='2026-10-26', days=['2026-10-05','2026-10-12','2026-10-19'];
 function day(date,count,minutes=60){
  const intervals=[{start:600,end:600+minutes,state:'WORK'}];
@@ -48,13 +48,28 @@ test('parallel orders count twice but cannot double the occupied minutes',()=>{
  assert.equal(stats.medianWaitMin,34);
  assert.equal(stats.multiOrderShare,1);
 });
-test('retrospective bulk imports cannot promote a model using revisions unknown at each held-out date',()=>{
+test('CF day-of-week/hour model is the production base until a challenger wins on prospective as-of folds',()=>{
  const rows=Array.from({length:12},(_,i)=>({...day('2026-10-'+String(10+i),10+i%4),
   importedAt:'2026-10-25T10:00:00Z'}));
  const model=engine.prepareCountModel(rows,date);
  assert.ok(model.choice.results.length>=6);
  assert.equal(model.choice.vintageResults.length,0);
- assert.equal(model.choice.selected,'baseline');
+ assert.equal(model.choice.selected,'cf');
+ const data=emptyForecast();
+ data.days=Object.fromEntries(rows.map(row=>[row.date,row]));
+ const forecast=predict(data,date,{workingMin:540,intervals:[],zone:''});
+ assert.equal(forecast.selectedModel,engine.CF_BASELINE_DOW_HOUR);
+});
+test('walk-forward model selection includes all available history within its 90-record window',()=>{
+ const first=Date.UTC(2026,7,21);
+ const rows=Array.from({length:50},(_,i)=>{
+  const date=new Date(first+i*86400000).toISOString().slice(0,10);
+  return {...day(date,15+i%3),importedAt:date+'T21:00:00Z'};
+ });
+ const model=engine.prepareCountModel(rows,'2026-10-12');
+ assert.equal(model.choice.results.length,47);
+ assert.equal(model.choice.results[0].date,rows[3].date);
+ assert.equal(model.choice.results.at(-1).date,rows.at(-1).date);
 });
 
 test('intraday pace is gated by independent prior issued-error days and cannot dominate the model',async()=>{

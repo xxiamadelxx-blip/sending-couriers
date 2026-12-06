@@ -1,6 +1,6 @@
 // Local forecasting. No financial formulas, network calls or owner-specific history.
 import {countForecast,validateCounts,validCountModel} from './forecast-count.mjs';
-export const FORECAST_VERSION = 'local-hourly-5';
+export const FORECAST_VERSION = 'local-hourly-6';
 export const EXPOSURE_VERSION = 'ready-or-delivering-1';
 const DAY = 86400000;
 const copy = value => JSON.parse(JSON.stringify(value));
