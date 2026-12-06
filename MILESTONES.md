@@ -1,5 +1,21 @@
 # Live order capture milestones
 
+## Forecast engine · 1.7.47 source draft
+- Production path now routes the Forecast screen through `web/forecast.mjs` → `web/forecast-count.mjs`; the prior Android worker no longer publishes a competing fresh forecast. Legacy native snapshots remain historical.
+- Implemented local candidates (weekday-hour 20/30/50 baseline, comparable-day mean, exponential mean, exposure-hour model, Poisson and negative binomial), bounded walk-forward selection, prospective-only bias calibration, a fact-plus-remaining nowcast, immutable snapshots, separate day/window evaluations, compact diagnostics and journal export.
+- The saved JSON state remains the app-facing source of truth; Android mirrors immutable forecast rows transactionally into existing SQLite tables. This journal bridge has not yet been verified by an Android build or device run.
+- Arrival, visibility and completion evidence are separated: only confirmed `deliveredMin` events train the completed-order hourly model. Negative SQLite journal errors now persist correctly, and legacy algorithm evaluations are excluded from new-model calibration.
+- Local checks: `npm test` 334/334 PASS (including generated classic Worker syntax), Python unittest 124/124 PASS, worker source/bundle check PASS, `git diff --check` PASS.
+- Real owner history review: 55 recorded daily totals and 1,248 unique raw order rows were available; only 2 dates pass the strict confirmed-work filter for held-out baseline comparison, and no dates provide complete confirmed hourly completion evidence. Four historical control points match the archive, but their timestamp provenance is not sufficient to call them prospective. No model is promoted based on those controls, and no MAE target claim is made. Raw order or customer data is not stored in this repository.
+- Remaining model gaps: operational metrics are diagnostic rather than prediction features; accepted-time arrivals are not a separately validated candidate, and multi-order share is unknown without explicit imported group IDs. Actual line-status intervals are imported or user-confirmed rather than captured as telemetry. Full acceptance status is recorded in [`docs/FORECAST_ENGINE.md`](docs/FORECAST_ENGINE.md).
+- Open release gates: Android 35 compile/SQLite/device check NOT RUN (SDK, Gradle and adb unavailable); `python3 build.py --check-signing` BLOCKED because the original signing files are unavailable in the authorized environment; no APK built. Remote branch remains 1.7.44/code 58 while this checkout's 1.7.47/code 61 source changes are uncommitted. Do not mark the model accurate or release accepted until the missing real-data and Android gates pass.
+
+## Current screen review · 2026-12-06
+- **Draft for owner review:** Settings follows Juice direction 3 with editable date/rate/target rows, an expandable conditions section, save/history, theme and feedback controls. Forecast follows direction 2 with the plan, estimate, video receipt, fact cards, period status and import actions in the same order, recolored in SHIFT CONTROL graphite, coral and warm yellow. Slider steps remain 30 minutes with numeric entry.
+- Home retains the five-action navigation, period/date row and target count; the calendar and target icons are orange. Forecast uses a rising graph icon.
+- The mobile preview was captured at 390×844 and 360×800 in Chromium with temporary sample data. No horizontal overflow, failed asset requests or JavaScript errors were observed. On the 360px preview, the plus step changed active time from 9 to 9.5 hours; business step remains 30 minutes. No APK was built. The owner has not yet given final visual approval.
+- Deliverables: Home `/workspace/sending-couriers-screen-preview/home-390x844.png`; Settings/Forecast screenshots at both sizes in `/workspace/sending-couriers-screen-preview-v3/`.
+
 | Stage | Status | Evidence or open gate |
 | --- | --- | --- |
 | Source audit | Complete | Evaluated the M7 projection prototype, existing Russian/English OCR, order parser, state bridge, forecast imports and transfer signing. |

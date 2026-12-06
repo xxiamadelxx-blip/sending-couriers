@@ -1,6 +1,6 @@
 # SHIFT CONTROL design feedback — 2026-12-05
 
-This note records the owner's direction for the next **Home screen design preview**. It is not approval to change the application UI. Keep app source unchanged until the owner approves a specific design.
+This note records the owner's current screen design directions. On 2026-12-06 the owner authorized a draft implementation of Settings direction 3 and Forecast direction 2 for visual review. The visual review is not yet a final acceptance, and no APK is authorized by this note.
 
 ## Latest direction for the next Home preview
 
@@ -24,4 +24,4 @@ The owner supplied five dark-theme app screenshots in chat: **Settings**, **Fore
 
 ## Preview status
 
-The three previews from Juice run `47575875734` remain exploratory. They are saved in the run artifact and local workspace; no generated design has been integrated into the app. Before another generation, update [`SHIFT_CONTROL_HOME_BRIEF.md`](SHIFT_CONTROL_HOME_BRIEF.md) to apply the latest three directions and incorporate the supplied screen references, then run the isolated Juice workflow.
+The three Home previews from Juice run `47575875734` remain exploratory. The app-source review draft now follows Settings direction 3 and Forecast direction 2 in composition, adapted to the existing SHIFT CONTROL palette, components and navigation. Settings uses stacked labels and values in compact date/rate/target rows, plus the expandable conditions, save/history, theme and feedback controls. Forecast follows the reference order with plan sliders, a compact estimate/range card, video-import summary, separate facts, period status and two import actions. Slider steps remain 30 minutes and exact numeric input remains available. Home retains all five navigation actions, the period/date row, and its status/count; its calendar and target icons are orange, and Forecast uses a rising graph icon. Current Settings/Forecast screenshots at 390×844 and 360×800 are in `/workspace/sending-couriers-screen-preview-v3/`; the Home screenshot is in `/workspace/sending-couriers-screen-preview/`. No APK was built; final visual approval is pending.

@@ -26,6 +26,72 @@ import org.json.JSONObject;
 public final class AutonomousForecastStore {
     private AutonomousForecastStore() {}
 
+    /** Append the WebView's production forecast ledger to the local SQLite mirror. */
+    public static boolean persistJournal(CourierDatabase store,String snapshotJson,String evaluationJson,String modelJson) throws Exception {
+        if(store==null||snapshotJson==null||evaluationJson==null||modelJson==null)return false;
+        JSONArray snapshots=new JSONArray(snapshotJson),evaluations=new JSONArray(evaluationJson),models=new JSONArray(modelJson);
+        if(snapshots.length()>10000||evaluations.length()>20000||models.length()>1000)return false;
+        SQLiteDatabase db=store.getWritableDatabase();db.beginTransaction();
+        try {
+            for(int i=0;i<models.length();i++) {
+                JSONObject item=models.getJSONObject(i);String id=requiredText(item,"id",300);
+                ContentValues row=new ContentValues();row.put("id",id);row.put("version",requiredText(item,"modelVersion",100));
+                row.put("trained_at",requiredText(item,"trainedAt",100));row.put("training_cutoff",requiredDate(item,"trainingDataCutoff"));
+                putOptionalTenths(row,item,"mae","mae_orders_tenths");putOptionalTenths(row,item,"bias","signed_bias_tenths");
+                putOptionalTenths(row,item,"baselineMAE","baseline_mae_tenths");row.put("payload_json",item.toString());
+                row.put("created_at",requiredText(item,"trainedAt",100));row.put("updated_at",requiredText(item,"trainedAt",100));
+                insertImmutable(db,"model_registry",row,id,item.toString());
+            }
+            for(int i=0;i<snapshots.length();i++) {
+                JSONObject item=snapshots.getJSONObject(i);String id=requiredText(item,"id",300);
+                ContentValues row=new ContentValues();row.put("id",id);row.put("target_date",requiredDate(item,"date"));
+                row.put("created_at",requiredText(item,"createdAt",100));row.put("model_version",requiredText(item,"modelVersion",100));
+                row.put("training_cutoff",requiredDate(item,"trainingCutoff"));putOptionalInteger(row,item,"central","center_orders");
+                putOptionalInteger(row,item,"lower","lower_orders");putOptionalInteger(row,item,"upper","upper_orders");
+                row.put("confidence",item.optString("confidence",""));row.put("comparable_n",item.optInt("comparableN",0));
+                putOptionalInteger(row,item,"baseline","baseline_orders");row.put("payload_json",item.toString());
+                insertImmutable(db,"forecast_snapshots",row,id,item.toString());
+            }
+            for(int i=0;i<evaluations.length();i++) {
+                JSONObject item=evaluations.getJSONObject(i);String id=requiredText(item,"id",300),forecastId=requiredText(item,"forecastId",300);
+                ContentValues row=new ContentValues();row.put("id",id);row.put("forecast_id",forecastId);
+                row.put("fact_revision",String.valueOf(item.optInt("factRevision",0)));
+                row.put("evaluated_at",requiredText(item,"evaluatedAt",100));putOptionalInteger(row,item,"fact","factual_orders");
+                putOptionalSignedInteger(row,item,"signedError","signed_error");putOptionalInteger(row,item,"absoluteError","absolute_error");
+                row.put("interval_covers_fact",item.optBoolean("covered",false)?1:0);row.put("payload_json",item.toString());
+                insertImmutable(db,"forecast_evaluations",row,id,item.toString());
+            }
+            db.setTransactionSuccessful();return true;
+        } finally { db.endTransaction(); }
+    }
+
+    private static String requiredText(JSONObject item,String key,int max) throws Exception {
+        String value=item.getString(key);if(value.isEmpty()||value.length()>max)throw new IllegalArgumentException("bad "+key);return value;
+    }
+    private static String requiredDate(JSONObject item,String key) throws Exception {
+        String value=requiredText(item,key,10);LocalDate.parse(value);return value;
+    }
+    private static void putOptionalInteger(ContentValues row,JSONObject item,String source,String target) throws Exception {
+        if(!item.has(source)||item.isNull(source)){row.putNull(target);return;}
+        int value=item.getInt(source);if(value<0)throw new IllegalArgumentException("negative "+source);row.put(target,value);
+    }
+    private static void putOptionalSignedInteger(ContentValues row,JSONObject item,String source,String target) throws Exception {
+        if(!item.has(source)||item.isNull(source)){row.putNull(target);return;}
+        int value=item.getInt(source);if(Math.abs((long)value)>1_000_000)throw new IllegalArgumentException("bad "+source);row.put(target,value);
+    }
+    private static void putOptionalTenths(ContentValues row,JSONObject item,String source,String target) throws Exception {
+        if(!item.has(source)||item.isNull(source)){row.putNull(target);return;}
+        double value=item.getDouble(source);if(!Double.isFinite(value)||Math.abs(value)>1_000_000)throw new IllegalArgumentException("bad "+source);
+        row.put(target,(int)Math.round(value*10));
+    }
+    private static void insertImmutable(SQLiteDatabase db,String table,ContentValues row,String id,String payload) throws Exception {
+        long inserted=db.insertWithOnConflict(table,null,row,SQLiteDatabase.CONFLICT_IGNORE);
+        if(inserted!=-1)return;
+        try(Cursor cursor=db.rawQuery("SELECT payload_json FROM "+table+" WHERE id=?",new String[]{id})) {
+            if(!cursor.moveToFirst()||!payload.equals(cursor.getString(0)))throw new IllegalStateException("immutable forecast record differs");
+        }
+    }
+
     private static final class CountDay {
         long count;
         int rows;
@@ -281,6 +347,7 @@ public final class AutonomousForecastStore {
         JSONObject evidence = new JSONObject();
         evidence.put("sourceKind", fact.sources.iterator().next());
         evidence.put("sourceRows", fact.rows);
+        evidence.put("errorConvention", "forecast-minus-fact-legacy");
         value.put("payload_json", evidence.toString());
         return db.insertWithOnConflict("forecast_evaluations", null, value,
                 SQLiteDatabase.CONFLICT_IGNORE) != -1;

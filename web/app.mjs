@@ -11,7 +11,7 @@ import {periodDayMarkup} from './period-day-view.mjs';
 import { feedback as emitFeedback } from './feedback.mjs';
 import { mountForecast } from './forecast-ui.mjs';
 import {prepareForecast,forecastKey} from './forecast-runtime.mjs';
-import { syncSlots, ensureForecast, evaluateForecasts, currentProfile, assertForecastCapacity, importDays, videoImportReceipt, restoreVideoOrderEvidence } from './forecast.mjs';
+import { syncSlots, ensureForecast, evaluateForecasts, currentProfile, assertForecastCapacity, importDays, videoImportReceipt, restoreVideoOrderEvidence, FORECAST_VERSION } from './forecast.mjs';
 import { weatherCache, weatherParts, weatherSymbol, weatherDescription, weatherLocation, resolvedWeatherLocation } from './weather.mjs';
 import { intervalField, bindIntervals, intervalValue } from './interval-control.mjs';
 import { withSlotWorkingTime } from './slot-work.mjs';
@@ -36,6 +36,7 @@ document.addEventListener('click', event => {
 const SLOT_PACE = 2.1;
 let paceSlotHours = 4;
 let state, selectedPeriod = periodFor(today()).id, view = 'summary', editingId = null, pendingImport = null;
+let forecastJournalInitialized = false;
 let toastTimer, forecastScreen, weatherAttempt = 0, requestedModel = null;
 const icons = { back: icon['arrow-left'], plus: icon.plus, share: icon['file-export'], chevron: icon['chevron-right'], down: icon['chevron-down'] };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,13 +52,26 @@ function notify(message) {
   toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 3000);
 }
 window.nativeError = notify;
+function sendForecastJournal(forecast,previous=null,full=false) {
+  if(!Native?.writeForecastJournal)return true;
+  const before=previous??{snapshots:[],evaluations:[],models:[]};
+  const known={snapshots:new Set(before.snapshots.map(row=>row.id)),evaluations:new Set(before.evaluations.map(row=>row.id)),models:new Set(before.models.map(row=>row.id))};
+  const rows={snapshots:full?forecast.snapshots:forecast.snapshots.filter(row=>!known.snapshots.has(row.id)),
+    evaluations:full?forecast.evaluations:forecast.evaluations.filter(row=>!known.evaluations.has(row.id)),
+    models:full?forecast.models:forecast.models.filter(row=>!known.models.has(row.id))};
+  if(!rows.snapshots.length&&!rows.evaluations.length&&!rows.models.length)return true;
+  return Native.writeForecastJournal(JSON.stringify(rows.snapshots),JSON.stringify(rows.evaluations),JSON.stringify(rows.models))===true;
+}
 function persist(next, quiet = false) {
+  const previousForecast=state?.forecast;
   next = { ...next, forecast:evaluateForecasts(snapshotIfPossible(snapshotIfPossible(syncSlots(next.forecast,next.entries)),new Date(),'NOWCAST')) };
   assertForecastCapacity(next.forecast);
   const serialized = JSON.stringify(next);
   if (new TextEncoder().encode(serialized).length > 8_000_000) throw new Error('Локальная база больше 8 МБ. Сохраните резервную копию перед дальнейшим импортом. Данные не изменены.');
   if (Native) {
     if (!Native.writeState(serialized)) throw new Error('Не удалось сохранить данные на телефоне. Повторите попытку.');
+    const synced=sendForecastJournal(next.forecast,previousForecast,!forecastJournalInitialized);
+    forecastJournalInitialized=forecastJournalInitialized||synced;
   } else {
     localStorage.setItem('courier-finance-v1', serialized);
   }
@@ -269,8 +283,8 @@ window.receiveNativeForecasts = raw => {
     const models=Array.isArray(incoming?.models)?incoming.models:[];
     const snapshotIds=new Set(state.forecast.snapshots.map(s=>s.id));
     const modelIds=new Set(state.forecast.models.map(m=>m.id));
-    const addedSnapshots=snapshots.filter(s=>s&&typeof s.id==='string'&&!snapshotIds.has(s.id));
-    const addedModels=models.filter(m=>m&&typeof m.id==='string'&&!modelIds.has(m.id));
+    const addedSnapshots=snapshots.filter(s=>s&&typeof s.id==='string'&&s.modelVersion===FORECAST_VERSION&&!snapshotIds.has(s.id));
+    const addedModels=models.filter(m=>m&&typeof m.id==='string'&&m.modelVersion===FORECAST_VERSION&&!modelIds.has(m.id));
     if(!addedSnapshots.length&&!addedModels.length)return;
     const forecast={...state.forecast,snapshots:[...state.forecast.snapshots,...addedSnapshots],models:[...state.forecast.models,...addedModels]};
     persist({...state,forecast},true);
@@ -373,7 +387,7 @@ function editorHeading(title) {
 function bottomNav(active) {
   const host=$('#bottomNav');host.hidden=false;
   host.dataset.active=active;
-  const links=[['summary','Главная','home','navSummary'],['period','Период','calendar','navPeriod'],['add','Добавить слот','plus','navAddSlot'],['forecast','Прогноз','chart-bar','navForecast'],['settings','Настройки','settings','navSettings']];
+  const links=[['summary','Главная','home','navSummary'],['period','Период','calendar','navPeriod'],['add','Добавить слот','plus','navAddSlot'],['forecast','Прогноз','chart-line-up','navForecast'],['settings','Настройки','settings','navSettings']];
   host.innerHTML=links.map(([key,label,image,id])=>key==='add'?`<button id="${id}" class="nav-add" type="button" aria-label="${label}" title="${label}">${icon.plus}</button>`:`<button id="${id}" class="nav-item ${active===key||(active==='history'&&key==='period')?'active':''}" type="button" aria-label="${label}" ${active===key||active==='history'&&key==='period'?'aria-current="page"':''}>${icon[image]}<span aria-hidden="true" data-short="${key==='settings'?'Настр.':label}">${label}</span></button>`).join('');
   $('#navSummary').onclick=summary;$('#navPeriod').onclick=periodDetails;$('#navAddSlot').onclick=()=>form();$('#navForecast').onclick=()=>openForecast();$('#navSettings').onclick=settings;
 }
@@ -660,19 +674,45 @@ function settings() {
   app.className = 'settings-page'; view = 'settings'; editingId = null;
   const initial = paymentSettingsDraft(state, selectedPeriod);
   const chosenDate = initial.effectivePeriodStart;
-  const ruleHistory = () => state.settings.paymentRules.length ? `<details class="calculation payment-history"><summary>История условий</summary>${[...state.settings.paymentRules].reverse().map(rule => `<div class="payment-rule"><strong>С ${esc(formatDate(rule.effectivePeriodStart))}</strong><span>${esc(money(rule.hourlyRate))}/ч · темп ${goalText(rule.basePace)}</span><span>Темп ${goalText(rule.premiumPace)}: ${percentText(rule.paceBonusPercent)}% · 12 недель: ${percentText(rule.cycleBonusPercent)}%</span></div>`).join('')}</details>` : '';
-  app.innerHTML = `${heading('Настройки')}<section class="detail-card payment-settings"><h2>Тариф</h2><form id="paymentForm" novalidate><div class="field payment-period"><label for="paymentPeriod">Действует с даты</label><div class="date-box settings-date-box"><span id="paymentDateVisible">${esc(formatDate(chosenDate, true))}</span>${icon['chevron-down']}<input id="paymentPeriod" type="date" lang="ru" value="${esc(chosenDate)}" required></div><p class="hint">Выберите день, с которого действует тариф. Уже введённые часы пересчитаются с этой даты; каждый период покажет свой итог. Более поздние тарифы будут заменены.</p></div>
-    <div class="tariff-rate">${field('hourlyRate','Ставка за час',initial.hourlyRate,{unit:'₽',full:true})}<span class="tariff-rate-unit">/ час</span></div>
-    ${field('basePace','Цель темпа для выплаты',initial.basePace,{unit:'заказа/ч',full:true})}
-    <details class="payment-more"><summary>Остальные условия</summary><div class="form-grid">
-    ${field('premiumPace','Темп для премии',initial.premiumPace,{unit:'заказа/ч',full:true})}
-    ${field('minimumHours','Минимум часов за период',initial.minimumHours ?? 80,{unit:'ч',full:true})}
-    ${field('criticalPace','Критический темп',initial.criticalPace ?? initial.basePace,{unit:'заказа/ч',full:true})}
-    ${field('paceBonusPercent','Премия за темп',initial.paceBonusPercent,{unit:'%'})}
-    ${field('cycleBonusPercent','Премия за 12 недель',initial.cycleBonusPercent,{unit:'%'})}</div></details>
-    <p class="payment-effective-date" id="paymentEffectiveDate" aria-live="polite">Выбрана дата: ${esc(formatDate(chosenDate))}</p><div class="error" id="paymentError" role="alert" hidden></div><button class="button primary" id="savePaymentTerms" type="submit">Сохранить условия</button></form><div id="paymentHistory">${ruleHistory()}</div></section>
-    <section class="detail-card appearance-card"><h2>Тема интерфейса</h2><div class="field theme-field"><label for="themeSelect" class="sr-only">Оформление</label><select id="themeSelect" class="period-select"><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Дневная</option><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>Ночная</option><option value="system" ${state.settings.theme === 'system' ? 'selected' : ''}>Системная</option></select></div></section>
-    <section class="detail-card"><h2>Отклик</h2><label class="switch-row" for="soundEnabled"><span>Звуки</span><input type="checkbox" role="switch" id="soundEnabled" ${state.settings.soundEnabled ? 'checked' : ''}></label><label class="switch-row" for="hapticsEnabled"><span>Виброотклик</span><input type="checkbox" role="switch" id="hapticsEnabled" ${state.settings.hapticsEnabled ? 'checked' : ''}></label><button class="button quiet" id="feedbackTest" type="button">Проверить отклик</button></section><div class="error" id="preferencesError" role="alert" hidden></div><button type="button" class="version-label" id="showChangelog" aria-label="Открыть историю изменений" title="Открыть историю изменений">Версия ${APP_VERSION}</button><dialog id="changelogDialog" class="changelog-dialog"><h2>Версия ${APP_VERSION}</h2><p>Прогноз рассчитывается по истории смен, а полный слот отделён от активного рабочего времени.</p><p>Импорт отчёта и видео сохраняет подтверждённые факты. Расчётные премии показаны отдельно от фактических выплат.</p><form method="dialog"><button class="button quiet" type="submit">Закрыть</button></form></dialog>`;
+  const ruleHistory = () => `<details class="payment-history"><summary>История условий</summary>${state.settings.paymentRules.length ? [...state.settings.paymentRules].reverse().map(rule => `<div class="payment-rule"><strong>С ${esc(formatDate(rule.effectivePeriodStart))}</strong><span>${esc(money(rule.hourlyRate))}/ч · темп ${goalText(rule.basePace)}</span><span>Темп ${goalText(rule.premiumPace)}: ${percentText(rule.paceBonusPercent)}% · 12 недель: ${percentText(rule.cycleBonusPercent)}%</span></div>`).join('') : '<p class="settings-history-empty">Пока нет сохранённых условий.</p>'}</details>`;
+  app.innerHTML = `${heading('Настройки')}
+    <section class="detail-card payment-settings" aria-labelledby="settingsTariffTitle">
+      <h2 id="settingsTariffTitle">Тариф</h2>
+      <form id="paymentForm" novalidate>
+        <div class="settings-control-row settings-date-row">
+          <div class="settings-control-stack"><label for="paymentPeriod">Действует с даты</label><span id="paymentDateVisible">${esc(formatDate(chosenDate, true))}</span></div>
+          <span class="settings-row-chevron" aria-hidden="true">${settingsDoubleChevron()}</span>
+          <input id="paymentPeriod" type="date" lang="ru" value="${esc(chosenDate)}" required aria-label="Действует с даты">
+        </div>
+        <p class="hint settings-tariff-hint">Выберите день, с которого действует тариф. Уже введённые часы пересчитаются с этой даты; каждый период покажет свой итог. Более поздние тарифы будут заменены.</p>
+        ${settingsValueControl('hourlyRate','Ставка',initial.hourlyRate,'₽/час')}
+        ${settingsValueControl('basePace','Цель темпа для выплаты',initial.basePace,'заказа/ч')}
+        <details class="payment-more"><summary>Остальные условия</summary><div class="form-grid">
+          ${field('premiumPace','Темп для премии',initial.premiumPace,{unit:'заказа/ч',full:true})}
+          ${field('minimumHours','Минимум часов за период',initial.minimumHours ?? 80,{unit:'ч',full:true})}
+          ${field('criticalPace','Критический темп',initial.criticalPace ?? initial.basePace,{unit:'заказа/ч',full:true})}
+          ${field('paceBonusPercent','Премия за темп',initial.paceBonusPercent,{unit:'%'})}
+          ${field('cycleBonusPercent','Премия за 12 недель',initial.cycleBonusPercent,{unit:'%'})}
+        </div></details>
+        <p class="payment-effective-date sr-only" id="paymentEffectiveDate" aria-live="polite">Выбрана дата: ${esc(formatDate(chosenDate))}</p>
+        <div class="error" id="paymentError" role="alert" hidden></div>
+        <button class="button primary" id="savePaymentTerms" type="submit">Сохранить условия</button>
+      </form>
+      <div id="paymentHistory">${ruleHistory()}</div>
+    </section>
+    <section class="detail-card appearance-card" aria-labelledby="settingsThemeTitle">
+      <h2 id="settingsThemeTitle">Тема интерфейса</h2>
+      <div class="settings-theme-row"><label for="themeSelect" class="sr-only">Оформление</label><select id="themeSelect" class="period-select"><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Дневная</option><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>Ночная</option><option value="system" ${state.settings.theme === 'system' ? 'selected' : ''}>Системная</option></select>${settingsDoubleChevron()}</div>
+    </section>
+    <section class="detail-card settings-feedback" aria-labelledby="settingsFeedbackTitle">
+      <h2 id="settingsFeedbackTitle">Отклик</h2>
+      <label class="switch-row" for="soundEnabled"><span class="switch-left"><span class="settings-switch-icon" aria-hidden="true">${settingsSoundIcon()}</span><span>Звуки</span></span><input type="checkbox" role="switch" id="soundEnabled" ${state.settings.soundEnabled ? 'checked' : ''}></label>
+      <label class="switch-row" for="hapticsEnabled"><span class="switch-left"><span class="settings-switch-icon" aria-hidden="true">${settingsVibrationIcon()}</span><span>Виброотклик</span></span><input type="checkbox" role="switch" id="hapticsEnabled" ${state.settings.hapticsEnabled ? 'checked' : ''}></label>
+      <button class="button quiet" id="feedbackTest" type="button">Проверить отклик</button>
+    </section>
+    <div class="error" id="preferencesError" role="alert" hidden></div>
+    <button type="button" class="version-label" id="showChangelog" aria-label="Открыть историю изменений" title="Открыть историю изменений">Версия ${APP_VERSION}</button>
+    <dialog id="changelogDialog" class="changelog-dialog"><h2>Версия ${APP_VERSION}</h2><p>Прогноз рассчитывается по истории смен, а полный слот отделён от активного рабочего времени.</p><p>Импорт отчёта и видео сохраняет подтверждённые факты. Расчётные премии показаны отдельно от фактических выплат.</p><form method="dialog"><button class="button quiet" type="submit">Закрыть</button></form></dialog>`;
   const paymentFields=['hourlyRate','basePace','premiumPace','minimumHours','criticalPace','paceBonusPercent','cycleBonusPercent'];
   bottomNav('settings'); $('#goBack').addEventListener('click', summary);
   // Keep the editable hourly amount and its ₽ suffix visually together,
@@ -719,6 +759,18 @@ function settings() {
 }
 function field(key, label, value = '', { unit = '₽', full = false, integer = false, labelClass = '', note = '', signed = false, validation = false } = {}) {
   return `<div class="field${full ? ' full' : ''}"><label for="${key}" class="${labelClass}">${label}</label><div class="field-box"><input id="${key}" name="${key}" type="text" aria-label="${esc(label)}" inputmode="${key === 'dailyHours' ? 'text' : integer ? 'numeric' : 'decimal'}" autocomplete="off" maxlength="${integer ? 7 : 14}" class="with-unit${key === 'dailyOrders' ? ' orders-input' : ''}" value="${esc(value)}" aria-describedby="${key}-note${validation ? ` ${key}-error` : ''}" ${validation ? 'aria-invalid="false"' : ''} ${signed ? '' : ''}><span class="field-unit${key === 'dailyOrders' ? ' orders' : ''}" aria-hidden="true">${unit}</span></div>${note ? `<span class="field-note" id="${key}-note">${note}</span>` : `<span id="${key}-note" hidden></span>`}${validation ? `<span class="field-error" id="${key}-error" role="status" hidden></span>` : ''}</div>`;
+}
+function settingsValueControl(id,label,value,unit) {
+  return `<div class="settings-control-row settings-value-row"><div class="settings-control-stack"><label for="${id}">${esc(label)}</label><div class="settings-control-value"><input id="${id}" name="${id}" type="text" aria-label="${esc(label)}" inputmode="decimal" autocomplete="off" maxlength="14" value="${esc(value)}"><span>${unit}</span></div></div><span class="settings-row-chevron" aria-hidden="true">${settingsDoubleChevron()}</span></div>`;
+}
+function settingsDoubleChevron() {
+  return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m7 14 5 5 5-5M7 10l5-5 5 5"/></svg>';
+}
+function settingsVibrationIcon() {
+  return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M3 8v8m18-8v8M10 7h4"/></svg>';
+}
+function settingsSoundIcon() {
+  return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg>';
 }
 // UI-013: WebView native IME auto-scrolls the focused input into view
 // but may hide its human label behind the fixed page heading at 200% text.
@@ -1185,6 +1237,7 @@ window.appBack = () => {
 try {
   const raw = Native ? Native.readState() : localStorage.getItem('courier-finance-v1');
   state = raw ? normalizeState(JSON.parse(raw)) : emptyState();
+  if(Native)forecastJournalInitialized=sendForecastJournal(state.forecast,null,true);
   applyAppearance();
   summary();
   if (Object.keys(state.forecast.days).length || state.forecast.profiles.length) {

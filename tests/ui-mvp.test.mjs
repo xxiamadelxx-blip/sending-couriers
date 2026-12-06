@@ -189,7 +189,7 @@ test('UI M2: native history return waits for the rendered heading text',()=>{
 });
 
 test('UI M2: settings accessibility audit uses the payment target label shown by the app',()=>{
- assert.ok(app.includes("field('basePace','Цель темпа для выплаты'"));
+ assert.ok(app.includes("settingsValueControl('basePace','Цель темпа для выплаты'"));
  assert.ok(qa.includes("device.find_node(root, 'Цель темпа для выплаты')"));
  assert.ok(qa.includes("fields = ('Цель темпа для выплаты', 'Темп для премии'"));
 });
@@ -340,17 +340,17 @@ test('CI Android runner preserves XLSX and transfer gates with independent exit 
   assert.match(runner,/return 0 if json\.loads\(output\.read_text\(\)\)\['result'\] == 'PASS' else 1/);
 });
 
-test('release: transfer 1.7.44/code58 checks upgrade from the test-signed 1.7.36/code50 source baseline',async()=>{
+test('release: transfer 1.7.47/code61 checks upgrade from the test-signed 1.7.36/code50 source baseline',async()=>{
  const manifest=await readFile(new URL('../android/AndroidManifest.xml',import.meta.url),'utf8');
  const core=await readFile(new URL('../web/core.mjs',import.meta.url),'utf8');
  const gradle=await readFile(new URL('../app/build.gradle',import.meta.url),'utf8');
  const build=await readFile(new URL('../build.py',import.meta.url),'utf8');
  const workflow=await readFile(new URL('../.github/workflows/ui-audit.yml',import.meta.url),'utf8');
- assert.match(manifest,/android:versionCode="58" android:versionName="1\.7\.44"/);
- assert.match(core,/export const APP_VERSION = '1\.7\.44';/);
- assert.match(gradle,/versionCode 58\s+versionName '1\.7\.44'/);
- assert.match(build,/Courier-Finance-1\.7\.44\.apk/);
- assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='58' versionName='1.7.44'"));
+ assert.match(manifest,/android:versionCode="61" android:versionName="1\.7\.47"/);
+ assert.match(core,/export const APP_VERSION = '1\.7\.47';/);
+ assert.match(gradle,/versionCode 61\s+versionName '1\.7\.47'/);
+ assert.match(build,/Courier-Finance-1\.7\.47\.apk/);
+ assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='61' versionName='1.7.47'"));
  assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='50' versionName='1.7.36'"));
  assert.ok(workflow.includes('git archive 9e8e9e66b1ef1d4f4abb27be308ccf743430500c'));
  assert.ok(workflow.includes('cp m4-models/tessdata/rus.traineddata'));

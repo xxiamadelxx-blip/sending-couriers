@@ -290,6 +290,23 @@ public final class MainActivity extends Activity {
                 return saved;
             } catch (Exception ignored) { return false; }
         }
+        @JavascriptInterface public boolean writeForecastJournal(String snapshots,String evaluations,String models) {
+            try {
+                if(snapshots==null||evaluations==null||models==null
+                        ||snapshots.getBytes(StandardCharsets.UTF_8).length>MAX_BYTES
+                        ||evaluations.getBytes(StandardCharsets.UTF_8).length>MAX_BYTES
+                        ||models.getBytes(StandardCharsets.UTF_8).length>MAX_BYTES)return false;
+                final String snapshotRows=snapshots,evaluationRows=evaluations,modelRows=models;
+                factMirrorExecutor.execute(()->{
+                    try { AutonomousForecastStore.persistJournal(factMirrorDatabase,snapshotRows,evaluationRows,modelRows); }
+                    catch(Exception failure) { Log.e("CourierForecast","Forecast journal mirror failed: "+failure.getClass().getSimpleName()); }
+                });
+                return true;
+            } catch(Exception failure) {
+                Log.e("CourierForecast","Forecast journal mirror failed: "+failure.getClass().getSimpleName());
+                return false;
+            }
+        }
         @JavascriptInterface public String pendingNativeForecasts() {
             try { return AutonomousForecastStore.automationSnapshots(factMirrorDatabase); }
             catch(Exception error) {

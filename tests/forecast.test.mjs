@@ -76,9 +76,10 @@ test('immutable daily snapshot, no future leakage, separate nowcast and evaluati
  let data=history();const now=new Date('2026-10-01T03:00:00Z');data=ensureForecast(data,now);const morning=JSON.stringify(data.snapshots[0]);assert.equal(data.models.length,1);const model=JSON.stringify(data.models[0]);
  assert.equal(data.snapshots[0].trainingCutoff,'2026-09-30');
  data=saveDay(data,{...confirmed('2026-10-01',300),completed:false,asOfMinute:1020});data=ensureForecast(data,new Date('2026-10-01T14:00:00Z'));assert.equal(data.snapshots.length,1);assert.equal(JSON.stringify(data.snapshots[0]),morning);
- data=ensureForecast(data,new Date('2026-10-01T14:00:00Z'),'NOWCAST');assert.equal(data.snapshots.length,2);assert.equal(data.snapshots[1].remainingMin,240);assert.equal(data.snapshots[1].factAtIssue,300);assert.equal(data.models.length,1);assert.equal(JSON.stringify(data.models[0]),model);
+ data=ensureForecast(data,new Date('2026-10-01T14:00:00Z'),'NOWCAST');assert.equal(data.snapshots.length,2);assert.equal(data.snapshots[1].remainingMin,240);assert.equal(data.snapshots[1].factAtIssue,300);assert.equal(data.snapshots[1].central,data.snapshots[1].factAtIssue+data.snapshots[1].remainingCentral);assert.equal(data.snapshots[0].inputSliceRef,data.models[0].id);assert.ok(data.models[0].inputSlice.days.length);assert.equal(data.models.length,1);assert.equal(JSON.stringify(data.models[0]),model);
  data=evaluateForecasts(data,new Date('2026-10-02T04:00:00Z'));assert.equal(data.evaluations.length,0,'unfinished day cannot evaluate a whole-day forecast');
- data=saveDay(data,{date:'2026-10-01',completed:true});data=evaluateForecasts(data,new Date('2026-10-02T04:00:00Z'));assert.equal(data.evaluations.length,1);data=saveDay(data,confirmed('2026-10-01',0));data=evaluateForecasts(data,new Date('2026-10-02T04:00:00Z'));assert.equal(data.evaluations.length,2);assert.equal(data.evaluations.at(-1).percentageError,null);assert.equal(JSON.stringify(data.snapshots[0]),morning);
+ const originalForecast=data.snapshots[0].central;
+ data=saveDay(data,{date:'2026-10-01',completed:true});data=evaluateForecasts(data,new Date('2026-10-02T04:00:00Z'));assert.equal(data.evaluations.length,2);assert.equal(data.evaluations[0].signedError,300-originalForecast,'error is factual minus forecast');assert.equal(data.evaluations[1].signedError,300-data.snapshots[1].central);data=saveDay(data,confirmed('2026-10-01',0));data=evaluateForecasts(data,new Date('2026-10-02T04:00:00Z'));assert.equal(data.evaluations.length,4);assert.equal(data.evaluations.at(-1).percentageError,null);assert.equal(JSON.stringify(data.snapshots[0]),morning);
  const withoutFuture=predict(data,'2026-10-01');data=saveDay(data,confirmed('2026-10-10',10000));assert.deepEqual(predict(data,'2026-10-01'),withoutFuture);
 });
 test('walk-forward has no in-sample error and reports baseline, sample size and calibration honestly',()=>{
@@ -284,6 +285,7 @@ const makeModel=()=>({
  fits:{
   bins:[{date:'2026-10-01',weekday:3,hour:9,start:540,exposure:.5,count:1,confirmed:true}],
   hourly:[{date:'2026-10-01',weekday:3,hour:9,start:540,exposure:.5,count:1,confirmed:true}],
+  arrivalBins:[],visibleBins:[],
   step:30,timeKind:'deliveredMin',
   poisson:{beta:Array(32).fill(0),alpha:.2,dispersion:.3,estimatedAlpha:.4},
   nb:{beta:Array(32).fill(0),alpha:.2,dispersion:.3,estimatedAlpha:.4}
@@ -335,7 +337,7 @@ test('stored count model validation accepts canonical data and rejects malformed
 });
 test('baseline artifacts remain valid and installation skips corrupted persisted models',()=>{
  const baseline={config:COUNT_CONFIG,key:'baseline-key',
-  fits:{bins:[],hourly:[],step:60,timeKind:null},
+  fits:{bins:[],hourly:[],arrivalBins:[],visibleBins:[],step:60,timeKind:null},
   choice:{selected:'baseline',results:[]}};
  const corrupt=structuredClone(makeModel());corrupt.choice.selected='unknown';
  assert.equal(validCountModel(baseline),true);
@@ -405,8 +407,9 @@ test('forecast settings restore plan shape, location and reconstructed template 
 
 test('order evidence retains explicit provenance and rejects duplicate or reversed time facts',()=>{
  const date='2026-10-16',base={date,orders:1,ordersConfirmed:true,precision:'total',workingMin:390,workConfirmed:true};
- const evidence={id:'o1',acceptedMin:600,deliveredMin:620,visibleMin:620,source:'receipt',confirmed:true,fieldSources:{acceptedMin:{status:'CONFIRMED',source:'manual'}}};
+ const evidence={id:'o1',acceptedMin:600,deliveredMin:620,visibleMin:620,multiOrderId:'batch-1',source:'receipt',confirmed:true,fieldSources:{acceptedMin:{status:'CONFIRMED',source:'manual'}}};
  const day=saveDay(emptyForecast(),{...base,orderEvidence:[evidence],evidenceComplete:true}).days[date];
+ assert.equal(day.orderEvidence[0].multiOrderId,'batch-1');
  assert.equal(day.orderEvidence[0].fieldSources.acceptedMin.source,'manual');
  assert.equal(day.orderEvidence[0].fieldSources.deliveredMin.status,'CONFIRMED');
  assert.equal(day.orderEvidence[0].completeness,'FULL');

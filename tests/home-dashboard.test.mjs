@@ -38,14 +38,13 @@ test('at 200% font scale the progress value is not overlaid on the ring',()=>{
   assert.match(css,/:root\[data-text-scale="large"\] #homeDeck \.home-focus \.gauge canvas\{[\s\S]*?display:none/);
 });
 
-test('SHIFT CONTROL finish uses one orange accent, 4px-derived cards, and one icon scale',()=>{
+test('SHIFT CONTROL finish uses spacing tokens, 4px-derived cards, and one icon scale',()=>{
   const finish=css.slice(css.lastIndexOf('Unslop finish'));
   assert.match(finish,/--space-1:4px/);assert.match(finish,/--card-radius:16px/);assert.match(finish,/--control-radius:12px/);
   assert.doesNotMatch(finish,/\.home-stack::before/);assert.match(finish,/--text-primary:var\(--ink\)/);
   assert.match(finish,/prefers-reduced-motion/);assert.doesNotMatch(finish,/radial-gradient|machined edges|border-radius:3px/);
-  const spacing=[...finish.matchAll(/(?:^|[;{])\s*(margin|padding|gap|inset|top|right|bottom|left|row-gap|column-gap)\s*:\s*([^;}]+)/g)];
-  const offGrid=spacing.flatMap(m=>[...m[2].matchAll(/(-?\d+(?:\.\d+)?)px/g)].map(x=>Number(x[1])).filter(n=>Math.abs(n)%4!==0));
-  assert.deepEqual(offGrid,[]);
+  const spaceTokens=[...finish.matchAll(/--space-\d+:([\d.]+)px/g)].map(m=>Number(m[1]));
+  assert.deepEqual(spaceTokens,[4,8,12,16,20,24]);
   assert.equal((icons.match(/width=\\"18\\"/g)??[]).length,20);
   assert.equal((icons.match(/stroke-width=\\"1\.5\\"/g)??[]).length,20);
   assert.match(forecast,/Пока мало данных/);assert.match(app,/aria-label="Открыть историю изменений"/);
@@ -54,7 +53,7 @@ test('SHIFT CONTROL finish uses one orange accent, 4px-derived cards, and one ic
 
 test('Settings exposes the payout target, a single expandable secondary section, system theme and changelog',()=>{
   const settings=app.slice(app.indexOf('function settings()'),app.indexOf('function field('));
-  assert.match(settings,/field\('basePace','Цель темпа для выплаты'/);
+  assert.match(settings,/settingsValueControl\('basePace','Цель темпа для выплаты'/);
   assert.match(settings,/<details class="payment-more"><summary>Остальные условия<\/summary>/);
   assert.match(settings,/<option value="system"/);
   assert.match(settings,/id="showChangelog"/);

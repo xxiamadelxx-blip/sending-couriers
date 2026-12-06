@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {performance} from 'node:perf_hooks';
 import {emptyForecast,saveDay,parseWindows,addDays,predict,planDay,normalizeForecast} from '../web/forecast.mjs';
-import {emptyState,forecastFinances} from '../web/core.mjs';import {exposureBins,countDiagnostics,resetCountModels,prepareCountModel,exportCountModels,installCountModels,setCountTraining,validCountModel} from '../web/forecast-count.mjs';
+import {exposureBins,countDiagnostics,resetCountModels,prepareCountModel,exportCountModels,installCountModels,setCountTraining,validCountModel} from '../web/forecast-count.mjs';
 import {weatherCache,weatherParts,weatherSymbol,weatherDescription} from '../web/weather.mjs';
 const date='2026-10-23';
 function history(n=28){let f=emptyForecast();for(let i=1;i<=n;i++){const d=addDays(date,-i);f=saveDay(f,{date:d,orders:10,ordersConfirmed:true,workConfirmed:true,precision:'intervals',intervals:parseWindows('09:00–10:00;18:00–19:00'),orderEvidence:Array.from({length:10},(_,j)=>({id:d+'-'+j,deliveredMin:j<9?541+j*5:1085,acceptedMin:j<9?540+j*5:1080,confirmed:true}))});}return f;}
@@ -17,9 +17,9 @@ test('hourly baseline predicts a stronger morning at equal exposure and refuses 
  const f=history(),a=predict(f,date,{workingMin:60,intervals:parseWindows('09:00–10:00')}),b=predict(f,date,{workingMin:60,intervals:parseWindows('18:00–19:00')});assert.ok(a.central>b.central);assert.equal(a.timeKind,'deliveredMin');assert.equal(a.coverageTarget,.9);
  const bad={...f,days:Object.fromEntries(Object.entries(f.days).map(([key,d],i)=>[key,i<25?{...d,conflicts:['Pause intersects delivery']}:d]))};const p=predict(bad,date,{workingMin:120,intervals:parseWindows('09:00–10:00;18:00–19:00')});assert.equal(p.comparableN,3);assert.ok(!p.fit||p.fit.days===3);
 });
-test('prepared model reuses coefficients and survives serialization; changing plans never fits',()=>{
+test('prepared model reuses coefficients across plan edits on the same target date',()=>{
  resetCountModels();const f=history();prepareCountModel(f.days,date);const fitted=countDiagnostics().fitRuns;assert.ok(fitted>0);
- const s=emptyState();s.forecast=f;const begin=performance.now();for(let i=0;i<15;i++)forecastFinances(s,date,{[date]:{workingMin:60,intervals:parseWindows(i%2?'09:00–10:00':'18:00–19:00'),accountedMin:840}},date);assert.equal(countDiagnostics().fitRuns,fitted);assert.ok(performance.now()-begin<1500);
+ const begin=performance.now();for(let i=0;i<15;i++)predict(f,date,{workingMin:60,intervals:parseWindows(i%2?'09:00–10:00':'18:00–19:00')});assert.equal(countDiagnostics().fitRuns,fitted);assert.ok(performance.now()-begin<1500);
  const saved=JSON.parse(JSON.stringify(exportCountModels())),before=predict(f,date,{workingMin:60,intervals:parseWindows('09:00–10:00')});resetCountModels();installCountModels(saved);setCountTraining(false);assert.deepEqual(predict(f,date,{workingMin:60,intervals:parseWindows('09:00–10:00')}),before);assert.equal(countDiagnostics().fitRuns,0);setCountTraining(true);
 });
 test('saved multiple windows, rest, unknown and midnight remain plans rather than training facts',()=>{

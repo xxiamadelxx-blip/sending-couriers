@@ -44,7 +44,9 @@ public final class ForecastAutomationWorker extends Worker {
             if(forecast==null) return Result.success();
             CourierDatabase store=new CourierDatabase(context);
             String mode=getInputData().getString(KEY_MODE);
-            if(MODE_DAILY.equals(mode)) publishMorning(forecast,store);
+            // The production model and immutable publication now come from the
+            // WebView forecast pipeline. Keep this worker for evaluation of
+            // legacy native rows, but do not publish a second model/version.
             evaluatePersisted(store);
             return Result.success();
         } catch(Exception failure) {

@@ -21,8 +21,8 @@ test('approved Forecast visual: two existing persisted time controls and real un
   assert.match(simple,/Прогноз заказов/);
   assert.match(simple,/По активным часам/);
   assert.match(simple,/Темп активного времени/);
-  assert.match(simple,/class="forecast-facts-card"/);
-  assert.ok(simple.indexOf('class="forecast-simple-plan"')<simple.indexOf('class="forecast-simple-hero"'),'Time controls precede the forecast result');
+  assert.match(simple,/class="forecast-facts-grid"[\s\S]*class="forecast-fact-card"/);
+  assert.ok(simple.indexOf('forecast-simple-plan')<simple.indexOf('forecast-simple-hero'),'Time controls precede the forecast result');
   assert.match(preview,/result\.central==null/);
   assert.match(preview,/result\.preparing/);
   assert.match(preview,/result\.lower/);
@@ -45,4 +45,20 @@ test('approved Forecast excludes navigation redesign; preserves actual five acti
   assert.ok(app.includes("['add','Добавить слот','plus','navAddSlot']"));
   assert.match(css,/\.bottom-nav \.nav-add\{[\s\S]*?background:var\(--accent\)/);
   assert.match(css,/\.bottom-nav \.nav-add\{[^}]*border-radius:50%/);
+});
+
+test('compact Forecast exposes the accuracy and model journal from a collapsed disclosure',()=>{
+  const markup=forecast.slice(forecast.indexOf('function simpleMarkup('),forecast.indexOf('function bindSimplePlanControls('));
+  const actionStart=forecast.indexOf('function bindSimpleImportActions(');
+  const actions=forecast.slice(actionStart,forecast.indexOf('\nfunction ',actionStart+10));
+  assert.match(markup,/<details class="calculation forecast-quality-access"><summary>Точность модели<\/summary>/);
+  assert.match(markup,/id="openForecastAccuracy"/);
+  assert.match(actions,/\$\('#openForecastAccuracy'\)\.onclick=\(\)=>\{if\(ctx\.flushPlan\(\)\)ctx\.render\('accuracy'\);\}/);
+});
+
+test('accuracy screen binds its query helper before installing the journal export action',()=>{
+  const start=forecast.indexOf('function accuracyView(ctx)');
+  const accuracy=forecast.slice(start,forecast.indexOf('\nfunction dataView(',start));
+  assert.match(accuracy,/const \{data,current,shell,\$\}=ctx/);
+  assert.match(accuracy,/\$\('#exportForecastJournal'\)\.onclick=/);
 });

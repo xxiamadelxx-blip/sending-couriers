@@ -1,26 +1,30 @@
 # Project context
 
-## Working branch and release status
-- Working branch: `refactor/deep-cleanup-20261104-recovered`; [draft PR #19](https://github.com/xxiamadelxx-blip/sending-couriers/pull/19). Do not merge or deliver an APK before full acceptance.
-- Installed release: **1.7.36** (source `9e8e9e6`, code 50). Candidate: **1.7.37** (code 51), not released. Both use `ru.courier.finance.transfer` and the established signing certificate.
-- [Architecture](ARCHITECTURE.md), [repo rules](../AGENTS.md), [audit and test evidence](REFACTOR_REMAINING_AUDIT.md). Historical context: [November](archive/REFACTOR_CHECKPOINTS_2026-11.md), [December checkpoint](archive/REFACTOR_CHECKPOINTS_2026-12-02.md).
+## Active checkout
+- Working branch: `feature/live-order-capture`. The latest fetched branch commit before the current screen and forecast-engine draft was `55e750f`; the changes in this checkout are uncommitted.
+- Transfer source draft metadata: **1.7.47 / code 61** in `app/build.gradle` and `web/core.mjs`. The remote `feature/live-order-capture` head checked for this work is still `55e750f` / 1.7.44/code 58; the 1.7.47 changes in this checkout are local and uncommitted. Neither value establishes which APK is installed or released.
+- The transfer variant keeps package `ru.courier.finance.transfer` and the established release identity. No APK was built for the screen draft.
+- See [architecture](ARCHITECTURE.md), [repo rules](../AGENTS.md), and [live capture acceptance](LIVE_CAPTURE_ACCEPTANCE.md).
 
-## Current evidence
-- The owner accepted the revised secondary screens (Period, Forecast and Add Slot) on 2026-12-03. Home was kept visually unchanged. [Android 35 UI audit](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47052138415) on `cc18ea3` also verified that switching apps retains the focused tax field, its selection and the keyboard.
-- The [original-signer in-place test](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47084324753) verified the built `cc18ea3` candidate over the authentic released 1.7.36. A synthetic slot (4 h, 8 orders, 1,200 ₽), light theme and native JSON export survived. This proof refers to that binary, not a future build.
-- The newer Home refactor in `30e765f` removes the cloned/intermediate DOM. Eight Chromium before/after screenshots (empty and populated, dark/light, 360/390 px) were byte-identical; 303 JS and 118 Python tests passed. [Native UI audit for this block](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47089744903) was started. Follow its conclusion, not the earlier binary.
-- The [audit](REFACTOR_REMAINING_AUDIT.md#legacy-browser-scenario-triage) records ten historical browser files that also failed on 1.7.36. The dashboard/tariff/slot journey in `carousel-ui.test.mjs` now passes all four current width/theme combinations, including legacy history edit and pause preservation. This is coverage of the approved current UI, not a claim that the old layout on 1.7.36 matches the new one.
-
-## Signing checkpoint
-- The original private Library backup was fetched into a clean workspace and used to sign the existing unsigned 1.7.37 transfer APK. Android build-tools confirmed the same certificate and package as authentic 1.7.36, with versionCode 50 → 51. The unsigned APK was rejected. This is signature and package verification, not a new app build or emulator upgrade run.
-- Use the [signing runbook](../signing/README.md) for private recovery and the `--previous-apk` gate before delivering another APK.
-
-## Next pending item
-- Recover remaining browser scenarios using current approved interactions and unchanged financial contracts; then finish the residual code audit and repeat package acceptance for the final exact candidate. Keep the approved visuals, main branch and release unchanged.
+## Screen design review · 2026-12-06
+- The owner authorized porting Settings direction 3 and Forecast direction 2 into the app while preserving the SHIFT CONTROL palette and existing interactions. This is a review draft; final visual approval is pending.
+- The Home screen keeps the period/date row and five bottom-navigation actions. Its calendar and target icons use orange; Forecast uses a rising graph icon and Settings keeps its gear.
+- Settings now follows the reference row layout for the effective date, hourly rate and target pace; the expandable terms, save action, history, theme and feedback controls remain live. Forecast follows the reference order and card hierarchy: compact shift plan and sliders, result and range, video receipt, separate fact cards, period status and two import actions.
+- The mobile preview uses temporary browser-only sample data; the owner's stored app data is not used or changed. Current Settings/Forecast screenshots are in `/workspace/sending-couriers-screen-preview-v3/`; the Home screenshot remains in `/workspace/sending-couriers-screen-preview/`. Chromium showed no horizontal overflow, failed asset requests or JavaScript errors at 390×844 and 360×800. The 30-minute increment remains intact.
 
 ## Live capture checkpoint
-- Working branch `feature/live-order-capture` builds on `fix/home-pace-slot-1.7.38`. The user-visible entry point is in saved slots. Existing video import remains available.
-- [GitHub run 47571021602](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47571021602) passed JavaScript and Python regressions, Android unit tests and the unsigned transfer build on `26117be`. It did not launch Android or use installation credentials.
-- No real Yandex Pro files or signed-in test device were available in the active environment. The original signer is accessible via the signing runbook; the previously delivered 1.7.38 is the comparison baseline, not a confirmed installation on the owner’s phone. See [live capture milestones](../MILESTONES.md) for the open device and signing gates.
+- The working branch adds saved-slot capture, an Android overlay and MediaProjection service, local OCR and recovery. Existing video import remains available. The 1.7.44 source reflects ongoing capture refinements.
+- Forecast implementation work adds the `cf-adaptive-1` statistical path, saved model-input slices, immutable forecast snapshots, separate evaluations and current-version prospective-only calibration. Completion-time fitting no longer falls back to accepted/visible times. Details and open evidence are in [forecast engine status](FORECAST_ENGINE.md).
+- The model now reports confirmed arrival/completion rates, delivery duration, active-time interarrival, idle/load and weekly trend in the Accuracy view. These are diagnostic only; explicit multi-order share remains unknown unless an import supplies a group ID, and no new correction factor is validated on the available history. Actual online/offline intervals still require import or user confirmation. Android 35 persistence and upgrade checks are open. Treat 1.7.47 as an uncommitted source draft, not an accepted release.
+- The latest design work changed the web presentation in `web/app.mjs`, `web/forecast-ui.mjs`, `web/icons.mjs` and `web/style.css`; the forecast-engine changes now also affect `web/forecast*.mjs`, persistence adapters and Android journal mirroring. Existing financial calculations remain independent.
+- Real Yandex Pro device acceptance remains open: Android 14/15 consent and overlay flows, real card coverage, an hour-long run, and resource measurements. Browser previews do not prove native capture behavior.
+- See [live capture milestones](../MILESTONES.md) and [acceptance gates](LIVE_CAPTURE_ACCEPTANCE.md).
 
-- In 1.7.39 the floating timer opens compact pause/stop controls, not an expandable results panel. Manual stop opens in-app review; system stop keeps recoverable results without opening a window.
+## Historical verification
+- Earlier UI, signing and update checks in archived notes apply only to their cited commit and binary. Do not treat them as evidence for a future APK.
+- The original signer and authentic prior APK are documented in the [signing runbook](../signing/README.md). Any later transfer APK still needs the in-place Android verification gate.
+
+## Next steps
+- Review the 390×844 Settings and Forecast screenshots in chat. After visual approval, continue with any requested adjustments; do not build or deliver an APK until separately requested.
+- Local JavaScript/Python regression suites pass. Real-history evidence is still too sparse for model selection. Android 35 compile, SQLite persistence, original-key check and same-signer in-place update remain blocked: this environment lacks SDK/Gradle/adb and the authorized Library did not expose the original signing archive. The remote branch is still 1.7.44/code 58; this local 1.7.47 draft has not been committed or pushed.
+- Complete the live capture device and real-card gates before calling that feature accepted.

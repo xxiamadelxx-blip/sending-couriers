@@ -29,7 +29,7 @@ test('secondary actions remain orange; gold is reserved for selected metrics and
   assert.match(candidate,/\.save-area \.button \{[^}]*background:var\(--accent\)/);
   assert.match(candidate,/\.forecast-number \{[^}]*color:var\(--gold\)/);
   assert.match(candidate,/--primary-ink:#fffaf3/);
-  assert.doesNotMatch(candidate,/#homeDeck|\.overview/,'Home-specific selectors stay outside the redesign');
+  assert.match(candidate,/#app\.overview \.overview-top \.period-button > svg:first-child,\s*#app\.overview #homeDeck \.norm-row > svg:first-child \{ color:var\(--accent\); \}/,'Only the requested Home period and norm icons receive the orange accent');
   assert.match(palette,/--accent:#ff7952/);
   assert.match(palette,/--income-surface:#ffbd57/);
   assert.match(js,/host\.dataset\.active=active/);
@@ -44,7 +44,7 @@ test('native 48dp control size and 200 percent font-safety retained',()=>{
   assert.match(css,/:root\[data-text-scale="large"\] #homeDeck \.home-focus \.gauge canvas\{[\s\S]*?display:none/);
   assert.match(forecast,/durationField\('todaySlotHours','Полный слот',slot,'',30\)/);
   assert.match(forecast,/durationField\('todayWorkHours','Активные часы',work,'',30\)/);
-  assert.match(forecast,/class="forecast-facts-card"/);
+  assert.match(forecast,/class="forecast-facts-grid"[\s\S]*class="forecast-fact-card"/);
 });
 
 test('Period and slot editor use the reference screen hierarchy while retaining editable facts',async()=>{

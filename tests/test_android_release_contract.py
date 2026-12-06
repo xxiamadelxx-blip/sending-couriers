@@ -47,6 +47,7 @@ class AndroidReleaseContractTest(unittest.TestCase):
             "clearSlotDraft": ("void", ()),
             "readVideoOrderEvidence": ("String", ("String",)),
             "writeState": ("boolean", ("String",)),
+            "writeForecastJournal": ("boolean", ("String", "String", "String")),
             "pendingNativeForecasts": ("String", ()),
             "pendingVideoResults": ("String", ()),
             "acknowledgeVideoImport": ("boolean", ("String",)),
@@ -71,3 +72,11 @@ class AndroidReleaseContractTest(unittest.TestCase):
         source = (JAVA / "CourierDatabase.java").read_text(encoding="utf-8")
         self.assertRegex(source, r'\bFILE_NAME\s*=\s*"courier_facts_v1\.db"\s*;')
         self.assertRegex(source, r"\bVERSION\s*=\s*5\s*;")
+
+    def test_forecast_journal_accepts_signed_error_and_marks_legacy_sign(self):
+        source = (JAVA / "AutonomousForecastStore.java").read_text(encoding="utf-8")
+        self.assertIn('putOptionalSignedInteger(row,item,"signedError","signed_error")', source)
+        helper = re.search(r"private static void putOptionalSignedInteger\(.*?\n    }", source, re.S)
+        self.assertIsNotNone(helper)
+        self.assertIn("Math.abs((long)value)>1_000_000", helper.group(0))
+        self.assertIn('evidence.put("errorConvention", "forecast-minus-fact-legacy")', source)
