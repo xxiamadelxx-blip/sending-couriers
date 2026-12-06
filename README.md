@@ -5,7 +5,7 @@
 ## Технологии и данные
 
 - Android Java host с локальным WebView; интерфейс и расчёты — JavaScript ES modules.
-- Рабочая ветка `feature/offline-adaptive-forecast-1.7.48` основана на production-исходниках подписанной **1.7.47 / code 61** (`12027d1`). Кандидат задан как **1.7.48 / code 62**; release variant сохраняет applicationId `ru.courier.finance.transfer`. QA исправления закоммичены локально до `41de146f`, включая проверку обновления от точного исходного commit 1.7.47; эти изменения ещё не прошли CI и не являются релизной подписью. APK не подписан и не прошёл in-place upgrade acceptance.
+- Рабочая ветка `feature/offline-adaptive-forecast-1.7.48` основана на production-исходниках подписанной **1.7.47 / code 61** (`12027d1`). Кандидат задан как **1.7.48 / code 62**; release variant сохраняет applicationId `ru.courier.finance.transfer`. Коммит `b30b351` включает текущие QA-исправления и Android 35 проверки; новые проверки запускаются на этом SHA. QA-сборки не являются релизной подписью. APK ещё не подписан оригинальным ключом и не прошёл in-place upgrade acceptance.
 - В браузерном preview состояние хранится в `localStorage`. Android сохраняет JSON в SharedPreferences и ведёт совместимую SQLite-базу с поэтапным переключением источника чтения.
 - Личные данные не отправляются погодному сервису. Сервер и генеративный ИИ не участвуют в расчётах.
 
