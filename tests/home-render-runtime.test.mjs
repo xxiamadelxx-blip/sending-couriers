@@ -95,6 +95,12 @@ test('Home keeps one accessible dashboard with identical empty and filled presen
               assert.equal(await slider.inputValue(), '5');
               await deck.getByRole('button', { name: 'Уменьшить на 30 минут' }).tap();
               assert.equal(await slider.inputValue(), '4.5');
+              await page.reload();
+              assert.equal(await slider.inputValue(), '4.5', 'the user-selected duration must survive reload');
+              assert.equal(await result.innerText(), '10 заказов');
+              await page.evaluate(() => localStorage.setItem('shift-control:slot-target-hours', '7.3'));
+              await page.reload();
+              assert.equal(await slider.inputValue(), '4', 'invalid persisted input falls back to the default');
             }
             if (!entries.length) {
               await deck.getByRole('button', { name: 'Добавить первый слот' }).click();

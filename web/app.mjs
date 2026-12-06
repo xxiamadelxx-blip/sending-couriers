@@ -34,7 +34,12 @@ document.addEventListener('click', event => {
   if (button && !button.disabled && button.type !== 'submit' && !button.matches('#themeToggle,#feedbackTest,#confirmImport,#deleteDay,#reopenPeriod')) feedback('tap');
 }, true);
 const SLOT_PACE = 2.1;
+const PACE_SLOT_HOURS_KEY = 'shift-control:slot-target-hours';
 let paceSlotHours = 4;
+try {
+  const savedHours = Number(localStorage.getItem(PACE_SLOT_HOURS_KEY));
+  if (savedHours >= 0.5 && savedHours <= 24 && Number.isInteger(savedHours * 2)) paceSlotHours = savedHours;
+} catch {}
 let state, selectedPeriod = periodFor(today()).id, view = 'summary', editingId = null, pendingImport = null;
 let toastTimer, forecastScreen, weatherAttempt = 0, requestedModel = null;
 const icons = { back: icon['arrow-left'], plus: icon.plus, share: icon['file-export'], chevron: icon['chevron-right'], down: icon['chevron-down'] };
@@ -488,7 +493,11 @@ function bindPaceSlot() {
   const durationLabel = $('#paceSlotDuration'), result = $('#paceSlotResult');
   const minimum = Number(slider.min), maximum = Number(slider.max), step = Number(slider.step);
   const update = () => {
-    paceSlotHours = slider.valueAsNumber;
+    const hours = slider.valueAsNumber;
+    if (hours !== paceSlotHours) {
+      paceSlotHours = hours;
+      try { localStorage.setItem(PACE_SLOT_HOURS_KEY, String(hours)); } catch {}
+    }
     const duration = hoursText(paceSlotHours) + ' ч';
     const orders = slotOrdersAtPace(paceSlotHours, SLOT_PACE);
     durationLabel.textContent = duration;

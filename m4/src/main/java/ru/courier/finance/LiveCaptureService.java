@@ -1,6 +1,7 @@
 package ru.courier.finance;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -25,6 +26,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
@@ -57,7 +59,7 @@ public final class LiveCaptureService extends Service {
     private TesseractOcrEngine ocr;
     private LiveCaptureOverlay overlay;
     private String id, slotId, date, endReason;
-    private volatile boolean stopping, paused, destroyed, finished;
+    private volatile boolean stopping, paused, screenSuspended, destroyed, finished;
     private volatile int complete, partial;
     private volatile String status = "Подготовка локального распознавания";
     private long started;
@@ -74,9 +76,11 @@ public final class LiveCaptureService extends Service {
             } catch (Exception failure) { status="Не удалось сохранить карточки. Сеанс остаётся открытым."; }
         }
     };
-    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
+    private final BroadcastReceiver screenState = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            stopCapture("Экран заблокирован. Сохранённые карточки доступны для просмотра.");
+            if (stopping) return;
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) suspendForScreen();
+            else resumeAfterScreen();
         }
     };
     private int density;
@@ -89,7 +93,9 @@ public final class LiveCaptureService extends Service {
     };
     private final Runnable expire = () -> stopCapture("Достигнут предел 60 минут.");
     private final MediaProjection.Callback projectionEvents = new MediaProjection.Callback() {
-        @Override public void onStop() { stopCapture("Android остановил захват. Сохранённые карточки доступны для просмотра."); }
+        @Override public void onStop() {
+            stopCapture("Android завершил захват. Карточки сохранены. Для нового захвата откройте слот и подтвердите разрешение снова.");
+        }
         @Override public void onCapturedContentResize(int width, int height) {
             if (worker != null && !stopping) worker.post(() -> {
                 try { resize(width,height); }
@@ -126,8 +132,10 @@ public final class LiveCaptureService extends Service {
             overlay=new LiveCaptureOverlay(this,this::stopAndReview,this::togglePause);
             overlay.show();
             IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_OFF);
-            if (Build.VERSION.SDK_INT>=33) registerReceiver(screenOff,filter,Context.RECEIVER_NOT_EXPORTED);
-            else registerReceiver(screenOff,filter);
+            filter.addAction(Intent.ACTION_SCREEN_ON);
+            filter.addAction(Intent.ACTION_USER_PRESENT);
+            if (Build.VERSION.SDK_INT>=33) registerReceiver(screenState,filter,Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(screenState,filter);
             screenReceiverRegistered=true;
 
             DisplayMetrics metrics=new DisplayMetrics();
@@ -141,6 +149,7 @@ public final class LiveCaptureService extends Service {
             thread.start();
             worker=new Handler(thread.getLooper());
             worker.post(() -> initialize(metrics.widthPixels,metrics.heightPixels));
+            if (!screenAvailable()) suspendForScreen();
             main.post(tick);
             main.postDelayed(expire,SESSION_MS);
         } catch (Exception failure) {
@@ -197,11 +206,11 @@ public final class LiveCaptureService extends Service {
             int dpi=Math.max(1,Math.round(density*scale));
             if (display == null) {
                 display=projection.createVirtualDisplay("Courier live orders",w,h,dpi,
-                        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,paused?null:next.getSurface(),null,worker);
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,canCaptureFrames()?next.getSurface():null,null,worker);
                 if (display == null) throw new IllegalStateException("Virtual display unavailable");
             } else {
                 display.resize(w,h,dpi);
-                display.setSurface(paused?null:next.getSurface());
+                display.setSurface(canCaptureFrames()?next.getSurface():null);
             }
         } catch (RuntimeException failure) {
             next.close();
@@ -218,7 +227,7 @@ public final class LiveCaptureService extends Service {
         Image image=null;
         try {
             image=origin.acquireLatestImage();
-            if (image==null || stopping || paused || SystemClock.elapsedRealtime()-started>=SESSION_MS) return;
+            if (image==null || stopping || !canCaptureFrames() || SystemClock.elapsedRealtime()-started>=SESSION_MS) return;
             Image.Plane plane=image.getPlanes()[0];
             ByteBuffer pixels=plane.getBuffer();
             int[] signature=sample(image,plane,pixels);
@@ -242,7 +251,7 @@ public final class LiveCaptureService extends Service {
     }
 
     private void queuePending(boolean draining) {
-        if ((!draining && stopping) || paused || destroyed) { recyclePending(); return; }
+        if ((!draining && (stopping || !canCaptureFrames())) || paused || screenSuspended || destroyed) { recyclePending(); return; }
         Image pending=pendingImage;
         if (pending==null) return;
         pendingImage=null;
@@ -303,7 +312,7 @@ public final class LiveCaptureService extends Service {
         complete=ready;
         partial=cards.size()-complete;
         if (confirmation) main.post(() -> {
-            if (!stopping && !paused && !destroyed && overlay!=null) {
+            if (!stopping && !paused && !screenSuspended && !destroyed && overlay!=null) {
                 int saved=savedCards.savedCount();
                 overlay.update((SystemClock.elapsedRealtime()-started)/1000,complete,partial,paused,status,saved);
                 if (saved>0) overlay.announceSaved();
@@ -359,19 +368,56 @@ public final class LiveCaptureService extends Service {
                 .put("cards",cards.snapshot()).put("finished",finished).put("status",finished?status:"");
     }
 
-    private void togglePause() {
-        if (stopping || worker==null) return;
-        paused=!paused;
+    private boolean screenAvailable() {
+        return getSystemService(PowerManager.class).isInteractive()
+                && !getSystemService(KeyguardManager.class).isKeyguardLocked();
+    }
+
+    private boolean canCaptureFrames() {
+        return !paused && !screenSuspended && screenAvailable();
+    }
+
+    private void suspendForScreen() {
+        if (screenSuspended) return;
+        screenSuspended=true;
+        if (overlay!=null) overlay.close();
+        refreshCaptureSurface();
+    }
+
+    private void resumeAfterScreen() {
+        if (!screenSuspended || !screenAvailable()) return;
+        if (SystemClock.elapsedRealtime()-started>=SESSION_MS) { expire.run(); return; }
+        try {
+            if (overlay!=null) overlay.show();
+        } catch (RuntimeException unavailable) {
+            stopCapture("Виджет недоступен. Сохранённые карточки можно открыть в приложении.");
+            return;
+        }
+        screenSuspended=false;
         status=paused?"Пауза":"Откройте карточку заказа в Яндекс Про.";
+        refreshCaptureSurface();
+        main.removeCallbacks(tick);
+        main.post(tick);
+    }
+
+    private void refreshCaptureSurface() {
+        if (worker==null) return;
         worker.post(() -> {
             try {
                 discardFrame();
                 if (!stopping && display!=null && reader!=null)
-                    display.setSurface(paused?null:reader.getSurface());
+                    display.setSurface(canCaptureFrames()?reader.getSurface():null);
             } catch (RuntimeException failure) {
-                main.post(() -> stopCapture("Android не разрешил продолжить захват."));
+                main.post(() -> stopCapture("Android не разрешил продолжить захват. Сохранённые карточки доступны в приложении."));
             }
         });
+    }
+
+    private void togglePause() {
+        if (stopping || screenSuspended || worker==null) return;
+        paused=!paused;
+        status=paused?"Пауза":"Откройте карточку заказа в Яндекс Про.";
+        refreshCaptureSurface();
         main.removeCallbacks(tick);
         main.post(tick);
     }
@@ -479,7 +525,7 @@ public final class LiveCaptureService extends Service {
         destroyed=true;
         stopping=true;
         main.removeCallbacksAndMessages(null);
-        if (screenReceiverRegistered) unregisterReceiver(screenOff);
+        if (screenReceiverRegistered) unregisterReceiver(screenState);
         if (overlay != null) overlay.close();
         if (worker != null) {
             worker.post(() -> {
