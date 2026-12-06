@@ -154,8 +154,11 @@ jobs:
           fixture_dir=tests/m4probe/assets/m4-fixture
           mkdir -p "$RUNNER_TEMP/m4-fixture-classes" "$fixture_dir"
           javac --release 17 -encoding UTF-8 -d "$RUNNER_TEMP/m4-fixture-classes" tests/M4FixtureRenderer.java
+          # Reserve 2025 for the generated clip. The subsequent M4/M5 probes
+          # share the same database and use the fixed 2026 dates from their fixtures.
+          # Run 47639579475 collided with the 2026-10-28 reconciliation case.
           fixture_offset=$((GITHUB_RUN_ID % 365))
-          fixture_date=$(date -u -d "2026-01-01 + ${fixture_offset} days" +%Y.%m.%d)
+          fixture_date=$(date -u -d "2025-01-01 + ${fixture_offset} days" +%Y.%m.%d)
           fixture_slot=$(printf '%09d' "$((100000000 + GITHUB_RUN_ID % 900000000))")
           java -Djava.awt.headless=true -cp "$RUNNER_TEMP/m4-fixture-classes" M4FixtureRenderer \
             "$RUNNER_TEMP/m4-screen.png" "$fixture_date" "$fixture_slot"
