@@ -642,7 +642,7 @@ function bindPaceSlot() {
 
 function summaryMarkup(s,payout,cycle,gap,selectedPeriod) {
   const emptyDashboard=!s.entries.length&&!s.closure;
-  return `<header class="overview-top"><div class="overview-toolbar">${weatherWidget()}<div class="header-tools"><button class="export-icon" id="export" type="button" aria-label="Экспорт для ChatGPT" title="Экспорт для ChatGPT">${icons.share}</button>${themeButton()}</div></div><h1>Рабочий ритм</h1><button class="period-button" id="choosePeriod" type="button" aria-label="Выбрать расчётный период"><span class="period-calendar-icon" aria-hidden="true">${icon.calendar}</span>${esc(periodLabel(selectedPeriod))}${icons.down}</button>${s.closure?'<p class="summary-close-status">Период закрыт</p>':''}</header>
+  return `<header class="overview-top"><div class="overview-toolbar">${weatherWidget()}<div class="header-tools"><button class="export-icon" id="export" type="button" aria-label="Экспорт для ChatGPT" title="Экспорт для ChatGPT">${icons.share}</button>${themeButton()}</div></div><h1>Рабочий ритм</h1><button class="period-button" id="choosePeriod" type="button" aria-label="Выбрать расчётный период: ${esc(periodLabel(selectedPeriod))}"><span class="period-calendar-icon" aria-hidden="true">${icon.calendar}</span>${esc(periodLabel(selectedPeriod))}${icons.down}</button>${s.closure?'<p class="summary-close-status">Период закрыт</p>':''}</header>
     <div id="homeDeck" class="home-stack">${emptyDashboard ? homeEmptyMarkup() : homeFilledMarkup(s,payout,cycle,gap)}</div>`;
 }
 
@@ -855,7 +855,7 @@ function settings() {
       <button class="button quiet" id="feedbackTest" type="button">Проверить отклик</button>
     </section>
     <div class="error" id="preferencesError" role="alert" hidden></div>
-    <button type="button" class="version-label" id="showChangelog" aria-label="Открыть историю изменений" title="Открыть историю изменений">Версия ${APP_VERSION}</button>
+    <button type="button" class="version-label" id="showChangelog" aria-label="Версия ${APP_VERSION}. Открыть историю изменений" title="Открыть историю изменений">Версия ${APP_VERSION}</button>
     <dialog id="changelogDialog" class="changelog-dialog"><h2>Версия ${APP_VERSION}</h2><p>Прогноз рассчитывается по истории смен, а полный слот отделён от активного рабочего времени.</p><p>Импорт отчёта и видео сохраняет подтверждённые факты. Расчётные премии показаны отдельно от фактических выплат.</p><form method="dialog"><button class="button quiet" type="submit">Закрыть</button></form></dialog>`;
   const paymentFields=['hourlyRate','basePace','premiumPace','minimumHours','criticalPace','paceBonusPercent','cycleBonusPercent'];
   bottomNav('settings'); $('#goBack').addEventListener('click', summary);
@@ -1269,9 +1269,9 @@ function history() {
   });
   const emptyFooter = `<div class="history-footer history-empty-footer">
       <p class="history-section-label">Работа с данными</p>
-      <button class="button history-action" id="historyExport" type="button" aria-label="Экспорт для ChatGPT"><span class="history-action-icon" aria-hidden="true">${icons.share}</span><span class="history-action-copy"><strong>Экспорт для ChatGPT</strong><small>Отчёт о выбранном периоде</small></span><span class="history-action-chevron" aria-hidden="true">${icons.chevron}</span></button>
-      <button class="button history-action" id="importData" type="button" aria-label="Импорт JSON"><span class="history-action-icon history-import-icon" aria-hidden="true">${icons.share}</span><span class="history-action-copy"><strong>Импорт JSON</strong><small>Восстановить записи из копии</small></span><span class="history-action-chevron" aria-hidden="true">${icons.chevron}</span></button>
-      <button class="button history-action" id="importVideo" type="button" aria-label="Импорт видео Яндекс Про"><span class="history-action-icon history-import-icon" aria-hidden="true">${icons.share}</span><span class="history-action-copy"><strong>Импорт видео Яндекс Про</strong><small>Распознать кадры локально</small></span><span class="history-action-chevron" aria-hidden="true">${icons.chevron}</span></button>
+      <button class="button history-action" id="historyExport" type="button"><span class="history-action-icon" aria-hidden="true">${icons.share}</span><span class="history-action-copy"><strong>Экспорт для ChatGPT</strong><small>Отчёт о выбранном периоде</small></span><span class="history-action-chevron" aria-hidden="true">${icons.chevron}</span></button>
+      <button class="button history-action" id="importData" type="button"><span class="history-action-icon history-import-icon" aria-hidden="true">${icons.share}</span><span class="history-action-copy"><strong>Импорт JSON</strong><small>Восстановить записи из копии</small></span><span class="history-action-chevron" aria-hidden="true">${icons.chevron}</span></button>
+      <button class="button history-action" id="importVideo" type="button"><span class="history-action-icon history-import-icon" aria-hidden="true">${icons.share}</span><span class="history-action-copy"><strong>Импорт видео Яндекс Про</strong><small>Распознать кадры локально</small></span><span class="history-action-chevron" aria-hidden="true">${icons.chevron}</span></button>
       <p class="history-section-label history-period-label">Действие с периодом</p>
       <button class="button history-action history-period-action" id="closePeriod" type="button" aria-label="${s.closure ? 'Изменить закрытие периода' : 'Закрытие периода'}"><span class="history-action-icon" aria-hidden="true">${icon.calendar}</span><span class="history-action-copy"><strong>${s.closure ? 'Изменить закрытие периода' : 'Закрытие периода'}</strong></span><span class="history-action-chevron" aria-hidden="true">${icons.chevron}</span></button>
     </div>`;

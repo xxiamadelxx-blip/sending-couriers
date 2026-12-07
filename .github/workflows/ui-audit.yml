@@ -103,6 +103,10 @@ jobs:
           cache: npm
       - name: Install pinned JavaScript test dependencies
         run: npm ci
+      - name: Install Playwright Chromium for browser UI audits
+        run: npx playwright install --with-deps chromium
+      - name: Run browser layout, accessibility, interaction and visual checks
+        run: npm run test:ui
       - name: Configure system Chromium for browser regressions
         run: |
           set -euo pipefail
@@ -196,7 +200,7 @@ jobs:
           python3 "$RUNNER_TEMP/courier-transfer-source/build.py" --sdk "$ANDROID_HOME" --variant transferRelease --test-signing --output "$RUNNER_TEMP/courier-transfer-test-only.apk"
           cp "$RUNNER_TEMP/courier-transfer-source/build/aligned.apk" "$RUNNER_TEMP/courier-transfer-unsigned.apk"
           cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" "$RUNNER_TEMP/apksigner.jar"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/courier-transfer-test-only.apk" | grep "package: name='ru.courier.finance.transfer' versionCode='67' versionName='1.7.53'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/courier-transfer-test-only.apk" | grep "package: name='ru.courier.finance.transfer' versionCode='68' versionName='1.7.54'"
       - name: Preserve fresh unsigned transfer APK for owner signing
         uses: actions/upload-artifact@v4
         with:
@@ -205,12 +209,16 @@ jobs:
             ${{ runner.temp }}/courier-transfer-unsigned.apk
             ${{ runner.temp }}/apksigner.jar
           if-no-files-found: error
-      - name: Build exact signed 1.7.52 source baseline with the same temporary test signer
+      - name: Build the 1.7.53 source baseline with the same temporary test signer
         run: |
           mkdir -p "$RUNNER_TEMP/courier-transfer-prior"
-          # Exact source for the immediately previous signed release; rebuilt with QA signing, not the installed production APK.
-          git fetch --no-tags --depth=1 origin 064f1ae977214e96ebbb64eb2e8844e97e42d8c8
-          git archive 064f1ae977214e96ebbb64eb2e8844e97e42d8c8 | tar -x -C "$RUNNER_TEMP/courier-transfer-prior"
+          # Rebuild the parent source (the owner's current 1.7.53) with QA signing for upgrade-behavior checks only.
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            prior_sha="$(git rev-parse "${GITHUB_SHA}^2")"
+          else
+            prior_sha="$(git rev-parse "${GITHUB_SHA}^")"
+          fi
+          git archive "$prior_sha" | tar -x -C "$RUNNER_TEMP/courier-transfer-prior"
           cp "$RUNNER_TEMP/courier-transfer-source/build.py" "$RUNNER_TEMP/courier-transfer-prior/build.py"
           mkdir -p "$RUNNER_TEMP/courier-transfer-prior/m4-models/tessdata"
           cp m4-models/tessdata/rus.traineddata "$RUNNER_TEMP/courier-transfer-prior/m4-models/tessdata/"
@@ -219,7 +227,7 @@ jobs:
           cp "$RUNNER_TEMP/courier-transfer-source/signing/qa/transfer-test.jks" "$RUNNER_TEMP/courier-transfer-prior/signing/qa/"
           cp "$RUNNER_TEMP/courier-transfer-source/signing/qa/password.txt" "$RUNNER_TEMP/courier-transfer-prior/signing/qa/"
           python3 "$RUNNER_TEMP/courier-transfer-prior/build.py" --sdk "$ANDROID_HOME" --variant transferRelease --test-signing --output "$RUNNER_TEMP/courier-transfer-prior-test-only.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/courier-transfer-prior-test-only.apk" | grep "package: name='ru.courier.finance.transfer' versionCode='66' versionName='1.7.52'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/courier-transfer-prior-test-only.apk" | grep "package: name='ru.courier.finance.transfer' versionCode='67' versionName='1.7.53'"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

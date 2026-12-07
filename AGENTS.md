@@ -11,6 +11,7 @@
 - Preserve existing behavior, user facts and settings. Never clear user data or weaken a failing test to obtain PASS.
 - Use ub-mode: first reproduce behavior, add/fix a regression test, make the smallest change, run affected checks, inspect the diff, then commit one coherent step.
 - Run `npm test` and `python3 -m unittest discover -s tests -v` for code changes. Run `git diff --check` before committing.
+- For frontend or styling work, first read and follow [the `ui-quality-audit` project skill](.agents/skills/ui-quality-audit/SKILL.md). Capture and inspect real screens, exercise interactions with Playwright/Android, measure layout, run Axe, and preserve visual baselines; never auto-approve or silently regenerate them.
 - For Android changes, use the existing `.github/workflows/ui-audit.yml` emulator path and report the exact commit, run and artifact. A local build, old CI result, screenshot, XML check or synthetic signer does not prove other gates.
 - Keep `main` unchanged until accepted. Record PASS, FAIL, BLOCKED or NOT RUN; do not infer a result for a check that did not execute.
 

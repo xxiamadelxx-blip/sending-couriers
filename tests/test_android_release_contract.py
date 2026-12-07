@@ -87,16 +87,16 @@ class AndroidReleaseContractTest(unittest.TestCase):
 
     def test_m4_workflow_checks_the_current_transfer_candidate(self):
         workflow = (ROOT / ".github/workflows/m4-offline-video-ocr.yml").read_text(encoding="utf-8")
-        self.assertIn("name='ru.courier.finance.transfer' versionCode='67' versionName='1.7.53'", workflow)
-        self.assertIn("Courier-Finance-Transfer-1.7.53-unsigned.apk", workflow)
+        self.assertIn("name='ru.courier.finance.transfer' versionCode='68' versionName='1.7.54'", workflow)
+        self.assertIn("Courier-Finance-Transfer-1.7.54-unsigned.apk", workflow)
         self.assertNotIn("versionCode='61' versionName='1.7.47'", workflow)
 
-    def test_android_upgrade_fixture_uses_latest_signed_1_7_52_baseline(self):
+    def test_android_upgrade_fixture_uses_current_1_7_53_source_baseline(self):
         workflow = (ROOT / ".github/workflows/ui-audit.yml").read_text(encoding="utf-8")
         smoke = (ROOT / "qa/transfer_upgrade_smoke.py").read_text(encoding="utf-8")
-        self.assertIn("git archive 064f1ae977214e96ebbb64eb2e8844e97e42d8c8", workflow)
-        self.assertIn("versionCode='66' versionName='1.7.52'", workflow)
-        self.assertIn("'1.7.52-to-1.7.53': (('1.7.52', 66), ('1.7.53', 67))", smoke)
+        self.assertIn('prior_sha="$(git rev-parse "${GITHUB_SHA}^")"', workflow)
+        self.assertIn("versionCode='67' versionName='1.7.53'", workflow)
+        self.assertIn("'1.7.53-to-1.7.54': (('1.7.53', 67), ('1.7.54', 68))", smoke)
 
     def test_m4_screen_off_run_enables_kvm_on_the_candidate_branch(self):
         workflow = (ROOT / ".github/workflows/m4-offline-video-ocr.yml").read_text(encoding="utf-8")

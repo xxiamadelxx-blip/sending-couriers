@@ -1,19 +1,21 @@
-# 1.7.53 candidate and delivery status
+# 1.7.54 UI audit and release status
 
 | Gate | Status | Evidence / limitation |
 | --- | --- | --- |
-| Source base and package | Prepared | Builds on the signed 1.7.52/code 66 source; candidate is 1.7.53/code 67. `ru.courier.finance.transfer` and local database identity remain unchanged. |
-| Home rhythm constructor | Local browser/unit PASS | Constructor inputs are additions and start at `0:00` hours and `0` orders. The displayed scenario is actual period facts plus additions; 10 actual hours + 12 added hours = 22 simulated hours. State stays in memory and does not alter facts, money, forecast history, calibration, or exports. |
-| Local regression suites | PASS | `CHROME_PATH=/usr/bin/chromium npm test`: 355/355; Python unittest: 162/162. Preview data is synthetic and proves behavior/layout only. |
-| Android 35 WebView and update flow | Pending | Must verify the zero-based controls and 1.7.52→1.7.53 test-signed data-retention flow on Android 35. The previous Android run verified only the pre-correction constructor. |
-| Original release signature | Pending handoff | No release key or password is mounted in this environment. Follow `signing/README.md`; no replacement key or test signature will be represented as a release. |
-| Signed APK / production update | BLOCKED | No signed 1.7.53 APK or original-signer installation over 1.7.52 has been verified yet. |
+| Current installed base | Signed release recorded | The owner confirms 1.7.53 / code 67. Exact source `6b7b48e9d62b231c74653f622563dcefb4659d15`; signed APK SHA-256 `f58fa614391434bdb81766b0bb171b4864bb35fe4765bca11315cbbb13a2b4bc`. The exact 1.7.52 → 1.7.53 in-place upgrade passed on offline Android 34; APK delivered privately. |
+| Candidate identity | Prepared | 1.7.54 / code 68; transfer `applicationId` remains `ru.courier.finance.transfer`; SQLite filename/schema and preferences remain unchanged. |
+| Confirmed UI repair | PASS in browser | Settings «Остальные условия» touch area was 32 px at widths up to 380 px; Android XML on the pre-fix source reported about 33 dp. CSS now gives it a 48 px minimum. At 320 px the Settings navigation label also remains on one line; icon positions and central plus stay unchanged. Visible palette and disclosure operation are preserved. Accessible names now include the visible date range and visible supporting text. |
+| Browser matrix and accessibility | PASS | `npm run test:ui`: 4 tests passed at 320/360/393/412/480 px, including Axe serious/critical checks on the listed routes/dialogs and pixelmatch on Settings. Images and exact coverage are in `docs/ui-audit/`. |
+| Existing app regressions | PASS | `CHROME_PATH=/usr/bin/chromium npm test`: 355 passed; `python3 -m unittest discover -s tests -v`: 165 passed. Browser fixtures are isolated and do not claim forecast accuracy. |
+| Current-source Android 35 UI / QA data retention | PENDING workflow | The workflow now builds a QA-signed 1.7.53 parent-source baseline and 1.7.54 candidate, then exercises the upgrade on Android 35. This validates the UI and same-QA-signer data path only. |
+| Original release signature | BLOCKED | `python3 build.py --check-signing` reports the original signing files are absent. No replacement key is generated. The checkout has no `adb` or local Android SDK. |
+| Owner-signed 1.7.53→1.7.54 update / APK delivery | BLOCKED | The authentic previous APK and original signer are not available in this environment, so signature validation, owner-data retention and a production APK cannot be claimed. Follow `signing/README.md` for the established private signing handoff. |
 
-## Current signed release: 1.7.52 / code 66
+## Prior production-signed package: 1.7.52 / code 66
 
 - Exact source `064f1ae977214e96ebbb64eb2e8844e97e42d8c8`; Android UI CI run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494), unsigned artifact `16091695586`.
 - Original certificate, package, code 66, 16 KiB alignment and packaged web assets were verified. Signed APK SHA-256: `98029e347d1bb6f386014350ce021906e4d6c44748634d4fdf67350c71e415d6`.
-- Signed 1.7.50→1.7.52 in-place upgrade passed on an offline Android 34 guest; installed SHA, UID and saved backup bytes matched before first launch. Delivered privately.
+- Signed 1.7.50→1.7.52 in-place upgrade passed on an offline Android 34 guest; installed SHA, UID and saved backup bytes matched before first launch. This predates the 1.7.53 release and does not prove a 1.7.53→1.7.54 production update.
 
 ## 1.7.51 candidate and delivery status (historical)
 

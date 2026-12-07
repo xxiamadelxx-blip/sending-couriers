@@ -2945,6 +2945,9 @@ html,body {
 #app.settings-page .tariff-rate { padding:12px; border:1px solid color-mix(in srgb,var(--gold) 30%,var(--line)); border-radius:12px; background:color-mix(in srgb,var(--gold) 6%,var(--surface)); }
 #app.settings-page .tariff-rate input { color:var(--gold); }
 #app.settings-page .payment-more { border-radius:12px; }
+@media(max-width:340px) {
+  .bottom-nav .nav-item span { font-size:10px; letter-spacing:-.2px; white-space:nowrap; }
+}
 #app.settings-page .payment-settings .button.primary { min-height:52px; border-radius:12px!important; background:var(--accent); color:var(--primary-ink); }
 #app.settings-page .switch-row { border-color:var(--line); }
 #app.settings-page .switch-row input { width:22px; height:22px; }
@@ -3187,7 +3190,7 @@ html,body {
 #app.settings-page .settings-tariff-hint { display:block; }
 #app.settings-page .payment-more { margin:0; padding:0; border:0; border-radius:0; background:transparent; }
 #app.settings-page .payment-more>summary {
-  min-height:32px; justify-content:center; gap:8px; padding:0;
+  min-height:48px; justify-content:center; gap:8px; padding:0;
   color:var(--text-primary); font-size:12px; font-weight:600;
 }
 #app.settings-page .payment-more>summary::after { width:7px; height:7px; margin-left:0; border-width:1.5px; border-color:var(--text-secondary); }

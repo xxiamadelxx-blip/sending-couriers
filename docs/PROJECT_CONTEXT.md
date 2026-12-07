@@ -1,19 +1,25 @@
 # Project context
 
 ## Current signed release: 1.7.53 / code 67
-- The candidate builds on signed 1.7.52/code 66 while keeping `applicationId` `ru.courier.finance.transfer`, the production identity, and database migrations unchanged.
-- “Факт / Конструктор” stay in the existing Home rhythm card. Constructor inputs start at zero additional hours/orders; summary totals are actual period values plus additions (for example 10 actual hours + 12 added hours = 22 simulated hours). The in-memory additions do not persist facts, payment terms, revenue, forecast snapshots/evaluations, or exports. New facts retain the chosen additions; changing period or pressing reset sets additions to zero.
-- The period calendar and above-target constructor goal icons use the shared orange accent. Future-slot requirements use the full period balance and existing ceiling/time-reserve formulas.
-- Current-source checks: `CHROME_PATH=/usr/bin/chromium npm test` — 355/355 pass; `python3 -m unittest discover -s tests -v` — 162/162 pass. Chromium captures use synthetic values for behavior/layout only.
-- Android 35 run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834) passed the WebView constructor flow, Settings labels, XLSX import, large-font form and QA-signed update. Full Android UI audit retains the separate 48 dp Settings touch-target failure for «Остальные условия». Neither check establishes forecast accuracy.
-- Exact source `6b7b48e9d62b231c74653f622563dcefb4659d15` was built in run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834), unsigned artifact 16101512394. Original certificate, package, code 67, 16 KiB alignment and 35 packaged web files were verified. Signed APK SHA-256 `f58fa614391434bdb81766b0bb171b4864bb35fe4765bca11315cbbb13a2b4bc`. The exact signed 1.7.52 → 1.7.53 in-place upgrade passed in an offline Android 34 guest: installed SHA, UID and saved backup bytes matched before first launch. Delivered privately.
-- See [constructor acceptance](acceptance/RHYTHM_CONSTRUCTOR_1.7.53.md) and [signing handoff](../signing/README.md).
+
+- The owner confirms this is the installed version. Its application ID is `ru.courier.finance.transfer`.
+- Exact source `6b7b48e9d62b231c74653f622563dcefb4659d15` was built in Android UI run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834), unsigned artifact `16101512394`. The original certificate, package, code 67, 16 KiB alignment and 35 packaged web files were verified. Signed APK SHA-256: `f58fa614391434bdb81766b0bb171b4864bb35fe4765bca11315cbbb13a2b4bc`.
+- The exact signed 1.7.52 → 1.7.53 in-place update passed on an offline Android 34 guest; installed SHA, UID and saved backup bytes matched before first launch. The APK was delivered privately. The 1.7.53 APK itself is not in this checkout.
+- The release keeps the Home constructor and orange calendar/target icons. Constructor values begin at zero additions; simulated totals are period facts plus additions, with no writes to facts, payments, forecast snapshots, evaluations or exports. See [constructor acceptance](acceptance/RHYTHM_CONSTRUCTOR_1.7.53.md).
+- The Android 35 WebView constructor, Settings labels, XLSX import, large-font form, and QA-signed upgrade passed in run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834). The full UI audit then failed only the 48 dp disclosure target for «Остальные условия», now addressed in 1.7.54. Neither run establishes forecast accuracy.
+
+## Current source candidate: 1.7.54 / code 68
+
+- Uses the 1.7.53 source as the Android QA upgrade baseline. Production `applicationId`, database filename/schema, and preference keys remain unchanged.
+- UI changes are limited to a 48 px minimum Settings disclosure target and accessibility names that include visible content. The approved SHIFT CONTROL layout, bottom bar, business logic and data are retained.
+- Browser checks: `npm run test:ui` passes 4 Playwright tests at 320/360/393/412/480 px with Axe and pixelmatch checks. `CHROME_PATH=/usr/bin/chromium npm test` passes 355 tests; Python suite passes 165 tests. Full coverage and screenshots: [`docs/ui-audit/README.md`](ui-audit/README.md).
+- Android 35 current-source UI and QA-signed upgrade run remains pending until this commit is pushed. This Cloud workspace has no `adb` or local Android SDK.
+- `python3 build.py --check-signing` reports the original release signing files are missing. No replacement key is generated. A QA artifact is not a production-signed APK; owner-signer update and data-retention proof remain blocked. See [`MILESTONES.md`](../MILESTONES.md) and [`signing/README.md`](../signing/README.md).
 
 ## Prior signed release: 1.7.52 / code 66
-- The release includes the Home constructor, orange period calendar/target icons, and the approved SHIFT CONTROL screens. `applicationId` remains `ru.courier.finance.transfer`.
-- Exact source `064f1ae977214e96ebbb64eb2e8844e97e42d8c8` was built in run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494), unsigned artifact 16091695586. Original certificate, package, code 66, 16 KiB alignment and 35 packaged web files were verified. Signed APK SHA-256 `98029e347d1bb6f386014350ce021906e4d6c44748634d4fdf67350c71e415d6`. The signed 1.7.50 → 1.7.52 in-place upgrade passed in an offline Android 34 guest; installed SHA, UID and saved backup bytes matched before first launch. Delivered privately.
-- Android 35 run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494) passed the prior WebView constructor flow, field labels, XLSX import, large-font form, and QA-signed transfer smoke. A separate Settings accessibility check for «Остальные условия» still fails its 48 dp target requirement.
-- See [1.7.52 constructor acceptance](acceptance/RHYTHM_CONSTRUCTOR_1.7.52.md).
+
+- Exact source `064f1ae977214e96ebbb64eb2e8844e97e42d8c8`, Android UI CI run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494), unsigned artifact `16091695586`. Original certificate, package, code 66, 16 KiB alignment and 35 packaged web files were verified. Signed APK SHA-256: `98029e347d1bb6f386014350ce021906e4d6c44748634d4fdf67350c71e415d6`.
+- Signed 1.7.50 → 1.7.52 update passed on offline Android 34; installed SHA, UID and saved backup bytes matched before first launch. This evidence predates the current 1.7.53 installed base.
 
 ## Prior signed release: 1.7.50 / code 64
 - Settings and Forecast now use the shared SHIFT CONTROL colors: remove only the page-local dark palette introduced in the design pass. No changes to layouts, data, capture, or forecast logic.

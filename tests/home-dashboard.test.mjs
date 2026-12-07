@@ -49,7 +49,7 @@ test('SHIFT CONTROL finish uses one orange accent, 4px-derived cards, and one ic
   assert.deepEqual(offGrid,[]);
   assert.equal((icons.match(/width=\\"18\\"/g)??[]).length,20);
   assert.equal((icons.match(/stroke-width=\\"1\.5\\"/g)??[]).length,20);
-  assert.match(forecast,/Пока мало данных/);assert.match(app,/aria-label="Открыть историю изменений"/);
+  assert.match(forecast,/Пока мало данных/);assert.match(app,/aria-label="Версия \$\{APP_VERSION\}\. Открыть историю изменений"/);
 });
 
 
