@@ -16,6 +16,74 @@ def hierarchy(text, package="ru.courier.finance", **attrs):
 
 
 class AndroidQaRetryTests(unittest.TestCase):
+    def test_fill_field_retries_unchanged_zero_only_after_launcher_anr(self):
+        def form(value):
+            root = ET.Element("hierarchy")
+            for index in range(7):
+                ET.SubElement(root, "node", {
+                    "class": "android.widget.EditText", "package": emulator_smoke.PACKAGE,
+                    "text": str(value) if index == 1 else "", "bounds": "[0,0][144,144]",
+                })
+            ET.SubElement(root, "node", {
+                "class": "android.widget.Button", "package": emulator_smoke.PACKAGE,
+                "text": "Сохранить слот", "clickable": "true", "bounds": "[0,0][300,144]",
+            })
+            return root
+
+        def dump(name):
+            if name == "filled-1":
+                emulator_smoke.launcher_anr_generation += 1
+                return form(0)
+            return form(10)
+
+        with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
+                patch("qa.emulator_smoke.tap_form_input") as tap, \
+                patch("qa.emulator_smoke.wait_for_form_input_focus"), \
+                patch("qa.emulator_smoke.adb"), \
+                patch("qa.emulator_smoke.dump", side_effect=dump) as read:
+            emulator_smoke.fill_field(1, 10)
+
+        self.assertEqual(read.call_count, 2)
+        self.assertEqual(tap.call_count, 2)
+
+    def test_fill_field_does_not_retry_unchanged_value_without_launcher_anr(self):
+        root = ET.Element("hierarchy")
+        for index in range(7):
+            ET.SubElement(root, "node", {
+                "class": "android.widget.EditText", "package": emulator_smoke.PACKAGE,
+                "text": "0" if index == 1 else "", "bounds": "[0,0][144,144]",
+            })
+        ET.SubElement(root, "node", {
+            "class": "android.widget.Button", "package": emulator_smoke.PACKAGE,
+            "text": "Сохранить слот", "clickable": "true", "bounds": "[0,0][300,144]",
+        })
+
+        with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
+                patch("qa.emulator_smoke.tap_form_input") as tap, \
+                patch("qa.emulator_smoke.wait_for_form_input_focus"), \
+                patch("qa.emulator_smoke.adb"), \
+                patch("qa.emulator_smoke.dump", return_value=root) as read:
+            with self.assertRaisesRegex(AssertionError, "Input 1 did not retain 10: 0"):
+                emulator_smoke.fill_field(1, 10)
+
+        self.assertEqual(read.call_count, 1)
+        self.assertEqual(tap.call_count, 1)
+
+    def test_fill_field_does_not_retry_after_anr_if_slot_form_is_gone(self):
+        root = hierarchy("Прогноз", package=emulator_smoke.PACKAGE)
+
+        with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
+                patch("qa.emulator_smoke.tap_form_input"), \
+                patch("qa.emulator_smoke.wait_for_form_input_focus"), \
+                patch("qa.emulator_smoke.adb"), \
+                patch("qa.emulator_smoke.dump", side_effect=lambda _name: (
+                    setattr(emulator_smoke, "launcher_anr_generation", 1) or root
+                )) as read:
+            with self.assertRaisesRegex(AssertionError, "Input 1 did not retain 10: missing"):
+                emulator_smoke.fill_field(1, 10)
+
+        self.assertEqual(read.call_count, 1)
+
     def test_theme_retries_once_only_after_launcher_anr_and_same_toggle_remains(self):
         def dump(name):
             if name == "theme-current":

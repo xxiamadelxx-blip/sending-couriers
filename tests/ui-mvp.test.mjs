@@ -358,13 +358,12 @@ test('Android forecast audit follows the current accuracy-to-history navigation 
 });
 test('QA update smoke preserves the selected forecast duration through reinstall',async()=>{
  const transfer=await readFile(new URL('../qa/transfer_upgrade_smoke.py',import.meta.url),'utf8');
- const controls=await readFile(new URL('../qa/forecast_plan_steps.py',import.meta.url),'utf8');
+ const controls=await readFile(new URL('../qa/emulator_smoke.py',import.meta.url),'utf8');
  const update=transfer.indexOf("device.adb('install', '-r'");
  const before=transfer.slice(transfer.indexOf('# Store a non-default Forecast duration'),update);
  const after=transfer.slice(update);
- assert.match(before,/initial_active_hours\s*=\s*float\(initial_plan_values\[0\][\s\S]*?adjustment_controls\(initial_active_hours, 6\.5\)[\s\S]*?\[6\.5, 14\]/);
- assert.match(controls,/delta\s*=\s*target\s*-\s*current/);
- assert.match(controls,/Target cannot be reached with the forecast slider step/);
+ assert.match(before,/initial_active_hours\s*=\s*float\(initial_plan_values\[0\][\s\S]*?device\.set_forecast_active_hours\(initial_active_hours, 6\.5\)[\s\S]*?\[6\.5, 14\]/);
+ assert.match(controls,/def set_forecast_active_hours[\s\S]*?read_active_hours[\s\S]*?tap_node\(label\)[\s\S]*?actual == expected/);
  assert.match(before,/weekConfig[\s\S]*?workingMin[\s\S]*?390/);
  assert.match(after,/device\.tap_node\('Прогноз'\)[\s\S]*?forecast-duration-after-update[\s\S]*?\[6\.5, 14\]/);
  assert.match(after,/weekConfig[\s\S]*?workingMin[\s\S]*?390/);

@@ -9,6 +9,7 @@ import re
 import subprocess
 import time
 import xml.etree.ElementTree as ET
+from decimal import Decimal, InvalidOperation
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -330,9 +331,10 @@ def fill_field(index, value):
             if save is None:
                 raise AssertionError("Leaving the input closed the slot form instead of the keyboard")
             return
-        # A system overlay can consume input. Retry once only for a still-blank
-        # field on the same form after observing that exact launcher dialog.
-        if (attempt == 0 and shown == "" and save is not None
+        # A system overlay can consume input, including a default "0" that was
+        # not blank. Retry once only after the exact launcher dialog was
+        # observed and the same slot form/input list is still on screen.
+        if (attempt == 0 and len(fields) >= 7 and save is not None
                 and launcher_anr_generation != before_input):
             print(f"Retrying input {index} lost under the Android launcher dialog", flush=True)
             continue
@@ -375,6 +377,80 @@ def add_slot(hours=None, orders=None, reward=0):
     fill_field(2, reward)
     tap_node("Сохранить слот")
     wait_home()
+
+
+def set_forecast_active_hours(current, target, *, wait_seconds=4):
+    """Set active hours using 30-minute controls and verify every native readback.
+
+    A retry is permitted only when the exact Quickstep/Pixel launcher ANR was
+    observed and the same Forecast control is still present afterward.
+    """
+    try:
+        current = Decimal(str(current).replace(",", "."))
+        target = Decimal(str(target).replace(",", "."))
+        step = Decimal("0.5")
+    except (InvalidOperation, ValueError) as error:
+        raise ValueError("Forecast plan hours must be numeric") from error
+    if not current.is_finite() or not target.is_finite():
+        raise ValueError("Forecast plan hours must be finite")
+    distance = target - current
+    if distance % step:
+        raise ValueError("Forecast target must use 30-minute steps")
+
+    def read_active_hours(root):
+        fields = [node for node in root.iter("node")
+                  if node.get("class") == "android.widget.EditText"
+                  and node.get("package") == PACKAGE]
+        if len(fields) != 2:
+            raise AssertionError(f"Expected two Forecast duration inputs, found {len(fields)}")
+        try:
+            value = Decimal((fields[0].get("text") or "").replace(",", "."))
+        except InvalidOperation as error:
+            raise AssertionError(f"Invalid active-hours value: {fields[0].get('text')!r}") from error
+        return value
+
+    start = read_active_hours(dump("forecast-duration-initial"))
+    if start != current:
+        raise AssertionError(f"Active-hours value changed before adjustment: expected {current}, found {start}")
+
+    while current != target:
+        direction = Decimal("1") if target > current else Decimal("-1")
+        expected = current + direction * step
+        label = "Активные часы: плюс 30 минут" if direction > 0 else "Активные часы: минус 30 минут"
+        retries = 0
+        before_generation = launcher_anr_generation
+        tap_node(label)
+        deadline = time.monotonic() + max(0, wait_seconds)
+
+        while True:
+            root = dump("forecast-duration-step")
+            actual = read_active_hours(root)
+            if actual == expected:
+                current = actual
+                break
+
+            control = find_node(root, label)
+            bounds = [int(value) for value in re.findall(r"-?\d+", control.get("bounds", ""))] \
+                if control is not None else []
+            if (control is None or control.get("clickable") != "true" or len(bounds) != 4
+                    or bounds[2] <= bounds[0] or bounds[3] <= bounds[1]):
+                raise AssertionError("Forecast screen changed during slider update")
+
+            if launcher_anr_generation != before_generation:
+                if retries >= 1:
+                    raise AssertionError(f"Active-hours control did not reach {expected} after launcher ANR retry")
+                retries += 1
+                print("Retrying active-hours step after observed Android launcher ANR", flush=True)
+                before_generation = launcher_anr_generation
+                tap_node(label)
+                deadline = time.monotonic() + max(0, wait_seconds)
+                continue
+
+            if time.monotonic() >= deadline:
+                raise AssertionError(f"Active-hours control did not reach {expected}; found {actual}")
+            time.sleep(.25)
+
+    return current
 
 
 def open_rest_history():

@@ -227,8 +227,10 @@ class LostAndroidInputTests(TestCase):
         ET.SubElement(root, 'node', text='Сохранить слот', package=device.PACKAGE)
         return root
 
-    def test_only_empty_field_after_launcher_dialog_can_be_retyped(self):
-        for shown, anr, expected_attempts in [('', True, 2), ('', False, 1), ('9', True, 1)]:
+    def test_unchanged_field_is_retried_only_after_launcher_dialog(self):
+        for shown, anr, expected_attempts in [
+            ('', True, 2), ('', False, 1), ('9', True, 2), ('9', False, 1)
+        ]:
             with self.subTest(shown=shown, anr=anr):
                 state = iter([self.filled_form(shown), self.filled_form('8')])
                 def dump(name):

@@ -7,7 +7,6 @@ import re
 import subprocess
 
 import emulator_smoke as device
-from forecast_plan_steps import adjustment_controls
 from xlsx_import_smoke import choose_download, exported_state
 
 parser = argparse.ArgumentParser()
@@ -141,8 +140,7 @@ initial_plan_values = [n.get('text', '') for n in initial_plan.iter('node')
                        if n.get('class') == 'android.widget.EditText']
 assert len(initial_plan_values) == 2, initial_plan_values
 initial_active_hours = float(initial_plan_values[0].replace(',', '.'))
-for control in adjustment_controls(initial_active_hours, 6.5):
-    device.tap_node(control)
+device.set_forecast_active_hours(initial_active_hours, 6.5)
 before_plan = device.dump('forecast-duration-before-update')
 before_plan_values = [n.get('text', '') for n in before_plan.iter('node')
                       if n.get('class') == 'android.widget.EditText']
