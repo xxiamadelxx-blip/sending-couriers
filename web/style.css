@@ -3338,7 +3338,7 @@ html,body {
 #app.forecast-page .period-norm-stat>strong { font-size:16px; }
 #app.forecast-page .period-norm-copy { margin-top:4px; font-size:9px; line-height:1.3; }
 #app.forecast-page .forecast-import-actions { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0; }
-#app.forecast-page .forecast-import-button { min-height:42px; padding:8px; border:1px solid var(--screen-rule); border-radius:24px!important; font-size:11px; }
+#app.forecast-page .forecast-import-button { min-height:48px; padding:8px; border:1px solid var(--screen-rule); border-radius:24px!important; font-size:11px; }
 #app.forecast-page #importForecastVideo { border-color:var(--accent); background:var(--accent); color:var(--primary-ink); }
 #app.forecast-page .forecast-tools { justify-content:flex-start; gap:4px 8px; }
 #app.forecast-page .forecast-tools button { min-height:34px; padding:8px 4px; font-size:10px; }

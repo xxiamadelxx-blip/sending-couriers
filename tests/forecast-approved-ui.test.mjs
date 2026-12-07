@@ -80,6 +80,10 @@ test('approved Forecast direction has modest two-slider controls and the agreed 
   assert.match(app,/bottomNav\('forecast'\)/,'Forecast must keep the existing bottom navigation');
 });
 
+test('Forecast import actions retain a 48dp touch target',()=>{
+  assert.match(css,/#app\.forecast-page \.forecast-import-button\s*\{[^}]*min-height:\s*48px/);
+});
+
 test('period goal reports actual surplus orders instead of showing zero orders to norm',()=>{
   assert.deepEqual(periodNormStatus({paymentConditions:{missingOrders:0},orders:212,requiredOrders:210}),
     {label:'Сверх нормы',orders:2,excess:true});

@@ -20,9 +20,9 @@ Add an offline scenario builder inside the existing Home rhythm card. It must le
 | Simulation leaves entries, settings, forecast journal, and closures unchanged | Pass in browser storage comparison |
 | Calendar icon is visibly orange | Pass after direct SVG color fix; UI test compares icon color to selected SHIFT CONTROL accent |
 | Home/Forecast card palette | Home rhythm and primary Forecast surfaces share the same `--surface` token (`#171e23` in dark theme); page background (`#10151a`), controls (`#202b32`), and gold income highlight have distinct roles |
-| Local automated regression gates | `npm test` 352/352 and Python unittest 144/144 pass; exact `ЧЧ:ММ` field hint and placeholder are asserted in Chromium |
+| Local automated regression gates | `npm test` 353/353 and Python unittest 144/144 pass; exact `ЧЧ:ММ` field hint and placeholder are asserted in Chromium |
 | Android live-capture lifecycle regression | M4 workflow #47814454263 passed Android 35 screen-off/wake on source `72f1156`; this is the capture-lifecycle test, not proof of the original signer or constructor data retention |
-| Android 35 UI audit | Workflow #47814454235 passed source and browser gates; native emulator UI check is still running |
+| Android 35 UI audit | Workflow [#47814454235](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47814454235) passed source, browser, build, and QA-signed transfer-retention gates. Android 35 found the existing Forecast video-import target at 46 dp with 200% text. CSS is corrected to 48 px and guarded by a source regression; corrected native rerun is pending. |
 
 ## Release status
 
