@@ -14,12 +14,12 @@ Follow-up to signed 1.7.52: constructor fields now represent additions from zero
 | Reset and changing facts | PASS locally: reset clears additions; new facts rebase totals while preserving additions; changing period starts at zero |
 | Data isolation | PASS locally: facts, earnings, terms, forecast journal/calibration and exports remain unchanged |
 | Forecast slot calculation | Uses the existing configured target and whole-period balance formulas; remains separate from the forecast model |
-| Regression suites | `CHROME_PATH=/usr/bin/chromium npm test`: 355/355; Python unittest: 162/162. UI fixtures are synthetic and validate behavior/layout only |
-| Android 35 WebView and in-place update | Pending exact-source UI Audit; expected source pair is signed 1.7.52/code 66 → QA-signed 1.7.53/code 67 |
-| Original-signer APK | Pending authorized signer handoff; do not treat QA-signed/unsigned output as a release |
+| Regression suites | JS 355/355; Python 165/165 at exact SHA. UI fixtures validate behavior/layout only |
+| Android 35 WebView and QA-signed update | Android 35 run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834) passed the WebView constructor flow, Settings labels, XLSX import, large-font form and QA-signed update. Full Android UI audit retains the separate 48 dp Settings touch-target failure for «Остальные условия». Neither check establishes forecast accuracy. |
+| Original-signer APK | PASS; exact offline Android 34 installation and saved bytes before first launch |
 
 ## Build identity and delivery
 
-Candidate: **1.7.53 / versionCode 67**, application ID `ru.courier.finance.transfer`. The candidate follows signed 1.7.52/code 66 and does not change the local database identity. No 1.7.53 APK is currently claimed as built, signed, installed, or delivered.
+Signed release **1.7.53 / versionCode 67**, application ID `ru.courier.finance.transfer`.
 
-The immediately preceding signed release is 1.7.52/code 66, original-key APK SHA-256 `98029e347d1bb6f386014350ce021906e4d6c44748634d4fdf67350c71e415d6`. Its source, CI artifact and installation evidence are recorded in [Project Context](../PROJECT_CONTEXT.md). Follow [the original-signer handoff](../../signing/README.md) for a future signed build.
+Exact source `6b7b48e9d62b231c74653f622563dcefb4659d15` was built in run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834), unsigned artifact 16101512394. Original certificate, package, code 67, 16 KiB alignment and 35 packaged web files were verified. Signed APK SHA-256 `f58fa614391434bdb81766b0bb171b4864bb35fe4765bca11315cbbb13a2b4bc`. The exact signed 1.7.52 → 1.7.53 in-place upgrade passed in an offline Android 34 guest: installed SHA, UID and saved backup bytes matched before first launch. Delivered privately.
