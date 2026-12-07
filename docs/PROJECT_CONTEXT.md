@@ -1,10 +1,11 @@
 # Project context
 
-## Next candidate: 1.7.50 / code 64
+## Current signed release: 1.7.50 / code 64
 - Settings and Forecast now use the shared SHIFT CONTROL colors: remove only the page-local dark palette introduced in the design pass. No changes to layouts, data, capture, or forecast logic.
-- The previous exact production source for same-QA-signer upgrade verification is 1.7.49, `03c962086275214bde4048bf936d7a0a34a3f692`. Signed APK and Android acceptance are not implied by this source checkpoint.
+- Exact production source `86f8fdd042d85f748aeca1a659d0e89ddcc9827c`; unsigned build [Android UI CI #47800154946](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47800154946), artifact 16051106016. The original signer, `ru.courier.finance.transfer`, versionCode 64, 16 KiB alignment and all 34 packaged web files were verified. Signed APK SHA-256 `5e51ca4838f0995212ee1631fc0853065e9427805db8ad1cdec8a17a613f3d36`.
+- Browser checks at 360/390px confirmed that both themes inherit the shared colors and Home/Period remain unchanged. The exact signed 1.7.49 → 1.7.50 in-place upgrade passed in an offline isolated Android 34 guest: installed SHA, UID and saved backup bytes were verified before first launch. APK delivered privately. This is not a full native WebView or forecast-accuracy acceptance.
 
-## Current signed candidate: 1.7.49 / code 63
+## Prior signed release: 1.7.49 / code 63
 - Built from `03c962086275214bde4048bf936d7a0a34a3f692`, directly over the approved Settings and Forecast commits `32ff65d` and `6a24399`. Production forecast includes the `local-hourly-7` CF reference/fold corrections. Application ID remains `ru.courier.finance.transfer`. Higher code is required because the separately delivered 1.7.48 control already used code 62.
 - Authenticated Gradle unsigned output came from [Android UI CI #47787239632](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47787239632), artifact 16043834382. Signed only in the private environment with the original certificate. Exact signed APK SHA-256 `6e1ad35b06d5d98b83a940faa0439bcdfb3e3d7dd50d9a78dd66a8c067b9292c`. Both previously delivered APKs validated against the same certificate; checked 16 KiB alignment and matched bundled web files byte-for-byte to Git. No credentials or private inputs went to GitHub.
 - Local 339 JS and 142 Python checks passed. The approved Settings and Forecast opened in mobile Chromium with external network requests blocked, using the owner's local backup; forecast computed, in-card range explanation remained inside the panel, and 64 previously issued values and ranges were retained during state normalization. This is not a forecast accuracy claim, an Android WebView acceptance, or an exact signed upgrade check. 
