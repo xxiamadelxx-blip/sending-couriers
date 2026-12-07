@@ -19,10 +19,13 @@ Add an offline scenario builder inside the existing Home rhythm card. It must le
 | New facts rebase the virtual scenario and keep the user's delta; switching period resets it | Pass in state unit tests and browser flow |
 | Simulation leaves entries, settings, forecast journal, and closures unchanged | Pass in browser storage comparison |
 | Calendar icon is visibly orange | Pass after direct SVG color fix; UI test compares icon color to selected SHIFT CONTROL accent |
-| Local automated regression gates | `npm test` and Python unittest passed on the candidate source before commit |
+| Home/Forecast card palette | Home rhythm and primary Forecast surfaces share the same `--surface` token (`#171e23` in dark theme); page background (`#10151a`), controls (`#202b32`), and gold income highlight have distinct roles |
+| Local automated regression gates | `npm test` 352/352 and Python unittest 144/144 pass; exact `ЧЧ:ММ` field hint and placeholder are asserted in Chromium |
+| Android live-capture lifecycle regression | M4 workflow #47814454263 passed Android 35 screen-off/wake on source `72f1156`; this is the capture-lifecycle test, not proof of the original signer or constructor data retention |
+| Android 35 UI audit | Workflow #47814454235 passed source and browser gates; native emulator UI check is still running |
 
 ## Release status
 
 Source candidate: 1.7.51 / versionCode 65, application ID `ru.courier.finance.transfer`.
 
-Release acceptance remains open. This workspace has no Android SDK/emulator/adb and `python3 build.py --check-signing` reports that production signing files are missing. No production key was generated or copied. The candidate has not been built, signed, installed over authentic 1.7.50, or checked for Android-side data retention. The Chromium preview is not Android WebView or install verification. Do not present this source candidate as a delivered APK.
+Release acceptance remains open. This workspace has no production signing archive and `python3 build.py --check-signing` reports the signing files are missing. No production key was generated or copied. CI's unsigned transfer APK is available for authorized original-key signing, but no production-signed package has been installed over authentic 1.7.50. The Chromium preview does not prove Android WebView behavior or production update retention. Do not present this source candidate as a delivered APK.

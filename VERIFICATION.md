@@ -2,12 +2,12 @@
 
 ## 1.7.51 rhythm constructor · 7 Dec 2026
 
-- `CHROME_PATH=/usr/bin/chromium npm test`: 352 JavaScript tests passed. The focused real-browser run checks Fact/Constructor, actual setting target, period calendar SVG accent, slot slider, exact HH:MM and order input, zero bounds, reset, persistence isolation, and actual-fact rebasing.
+- `CHROME_PATH=/usr/bin/chromium npm test`: 352 JavaScript tests passed. The focused real-browser run checks Fact/Constructor, actual setting target, period calendar SVG accent, slot slider, exact HH:MM and order input, zero bounds, reset, persistence isolation, and actual-fact rebasing. The hour field specifies the `ЧЧ:ММ` text keyboard and placeholder.
 - `python3 -m unittest discover -s tests -v`: 144 Python tests passed, including the current 1.7.50/code 64 QA baseline → 1.7.51/code 65 upgrade-gate contract.
 - Visual preview screenshots use local Chromium at 390 px with external network requests blocked. Their inputs are synthetic and validate only UI behavior/layout.
 - `git diff --check`: PASS on the final source and documentation diff before staging.
-- `python3 build.py --check-signing`: BLOCKED because this environment has no production signing files. Android SDK, emulator, and `adb` are also absent. No APK, Android 35 UI result, signed in-place update, or installed user-data retention is claimed.
-- Initial pushed Android workflow runs #47813791060 and #47813791167 stopped before Android setup because CI lacked `playwright-core`; the exact blocker is fixed by adding a pinned dev dependency and installing it plus the runner's system browser. The corrected workflow rerun is pending.
+- GitHub M4 run [#47814454263](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47814454263) passed its Android 35 live-capture screen-off/wake step. UI audit [#47814454235](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47814454235) passed its browser, Python, quality and APK-build steps; native Android 35 UI checks are still running.
+- `python3 build.py --check-signing`: BLOCKED because this environment has no production signing archive. No replacement key was created. Android 35 UI completion, signed in-place update and production user-data retention are not yet claimed.
 
 # Подписанная сборка переноса 1.7.15 · 25.10.2026
 
