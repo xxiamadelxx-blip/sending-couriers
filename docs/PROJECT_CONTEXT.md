@@ -1,14 +1,15 @@
 # Project context
 
-## Current development candidate: 1.7.53 / code 67
+## Current signed release: 1.7.53 / code 67
 - The candidate builds on signed 1.7.52/code 66 while keeping `applicationId` `ru.courier.finance.transfer`, the production identity, and database migrations unchanged.
 - “Факт / Конструктор” stay in the existing Home rhythm card. Constructor inputs start at zero additional hours/orders; summary totals are actual period values plus additions (for example 10 actual hours + 12 added hours = 22 simulated hours). The in-memory additions do not persist facts, payment terms, revenue, forecast snapshots/evaluations, or exports. New facts retain the chosen additions; changing period or pressing reset sets additions to zero.
 - The period calendar and above-target constructor goal icons use the shared orange accent. Future-slot requirements use the full period balance and existing ceiling/time-reserve formulas.
 - Current-source checks: `CHROME_PATH=/usr/bin/chromium npm test` — 355/355 pass; `python3 -m unittest discover -s tests -v` — 162/162 pass. Chromium captures use synthetic values for behavior/layout only.
-- Android 35 WebView verification for zero-based inputs is pending. The prior run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494) exercised the earlier constructor behavior.
-- This Cloud environment has no signing secrets mounted; follow the [signing handoff](../signing/README.md) for a new release. See [1.7.53 constructor acceptance](acceptance/RHYTHM_CONSTRUCTOR_1.7.53.md) and [milestones](../MILESTONES.md).
+- Android 35 run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834) passed the WebView constructor flow, Settings labels, XLSX import, large-font form and QA-signed update. Full Android UI audit retains the separate 48 dp Settings touch-target failure for «Остальные условия». Neither check establishes forecast accuracy.
+- Exact source `6b7b48e9d62b231c74653f622563dcefb4659d15` was built in run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834), unsigned artifact 16101512394. Original certificate, package, code 67, 16 KiB alignment and 35 packaged web files were verified. Signed APK SHA-256 `f58fa614391434bdb81766b0bb171b4864bb35fe4765bca11315cbbb13a2b4bc`. The exact signed 1.7.52 → 1.7.53 in-place upgrade passed in an offline Android 34 guest: installed SHA, UID and saved backup bytes matched before first launch. Delivered privately.
+- See [constructor acceptance](acceptance/RHYTHM_CONSTRUCTOR_1.7.53.md) and [signing handoff](../signing/README.md).
 
-## Current signed release: 1.7.52 / code 66
+## Prior signed release: 1.7.52 / code 66
 - The release includes the Home constructor, orange period calendar/target icons, and the approved SHIFT CONTROL screens. `applicationId` remains `ru.courier.finance.transfer`.
 - Exact source `064f1ae977214e96ebbb64eb2e8844e97e42d8c8` was built in run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494), unsigned artifact 16091695586. Original certificate, package, code 66, 16 KiB alignment and 35 packaged web files were verified. Signed APK SHA-256 `98029e347d1bb6f386014350ce021906e4d6c44748634d4fdf67350c71e415d6`. The signed 1.7.50 → 1.7.52 in-place upgrade passed in an offline Android 34 guest; installed SHA, UID and saved backup bytes matched before first launch. Delivered privately.
 - Android 35 run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494) passed the prior WebView constructor flow, field labels, XLSX import, large-font form, and QA-signed transfer smoke. A separate Settings accessibility check for «Остальные условия» still fails its 48 dp target requirement.
