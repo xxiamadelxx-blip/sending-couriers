@@ -14,7 +14,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--old', type=Path, required=True)
 parser.add_argument('--new', type=Path, required=True)
 parser.add_argument('--release-pair', choices=('1.7.36-to-1.7.37', '1.7.37-to-1.7.38',
-                             '1.7.37-to-1.7.39', '1.7.38-to-1.7.39', '1.7.39-to-1.7.40', '1.7.40-to-1.7.41', '1.7.41-to-1.7.42', '1.7.42-to-1.7.43', '1.7.43-to-1.7.44', '1.7.44-to-1.7.45', '1.7.44-to-1.7.46', '1.7.46-to-1.7.47', '1.7.47-to-1.7.48'),
+                             '1.7.37-to-1.7.39', '1.7.38-to-1.7.39', '1.7.39-to-1.7.40', '1.7.40-to-1.7.41', '1.7.41-to-1.7.42', '1.7.42-to-1.7.43', '1.7.43-to-1.7.44', '1.7.44-to-1.7.45', '1.7.44-to-1.7.46', '1.7.46-to-1.7.47', '1.7.47-to-1.7.48', '1.7.48-to-1.7.49'),
                     default='1.7.36-to-1.7.37',
                     help='Select the exact authentic releases to check before installation.')
 parser.add_argument('--release-build-tools', type=Path,
@@ -46,6 +46,7 @@ if args.release_build_tools:
         '1.7.44-to-1.7.46': (('1.7.44', 58), ('1.7.46', 60)),
         '1.7.46-to-1.7.47': (('1.7.46', 60), ('1.7.47', 61)),
         '1.7.47-to-1.7.48': (('1.7.47', 61), ('1.7.48', 62)),
+        '1.7.48-to-1.7.49': (('1.7.48', 62), ('1.7.49', 63)),
         '1.7.43-to-1.7.44': (('1.7.43', 57), ('1.7.44', 58)),
     }
     for apk, (version, code) in zip((args.old, args.new), versions[args.release_pair]):

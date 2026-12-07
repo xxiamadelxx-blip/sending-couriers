@@ -374,19 +374,19 @@ test('CI Android runner preserves XLSX and transfer gates with independent exit 
   assert.match(runner,/return 0 if json\.loads\(output\.read_text\(\)\)\['result'\] == 'PASS' else 1/);
 });
 
-test('release: transfer 1.7.48/code62 keeps the established package and upgrade gates',async()=>{
+test('release: transfer 1.7.49/code63 keeps the established package and upgrade gates',async()=>{
  const manifest=await readFile(new URL('../android/AndroidManifest.xml',import.meta.url),'utf8');
  const core=await readFile(new URL('../web/core.mjs',import.meta.url),'utf8');
  const gradle=await readFile(new URL('../app/build.gradle',import.meta.url),'utf8');
  const build=await readFile(new URL('../build.py',import.meta.url),'utf8');
  const workflow=await readFile(new URL('../.github/workflows/ui-audit.yml',import.meta.url),'utf8');
- assert.match(manifest,/android:versionCode="62" android:versionName="1\.7\.48"/);
- assert.match(core,/export const APP_VERSION = '1\.7\.48';/);
- assert.match(gradle,/versionCode 62\s+versionName '1\.7\.48'/);
- assert.match(build,/Courier-Finance-1\.7\.48\.apk/);
+ assert.match(manifest,/android:versionCode="63" android:versionName="1\.7\.49"/);
+ assert.match(core,/export const APP_VERSION = '1\.7\.49';/);
+ assert.match(gradle,/versionCode 63\s+versionName '1\.7\.49'/);
+ assert.match(build,/Courier-Finance-1\.7\.49\.apk/);
+ assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='63' versionName='1.7.49'"));
  assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='62' versionName='1.7.48'"));
- assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='61' versionName='1.7.47'"));
- assert.ok(workflow.includes('git archive 12027d1fdd59d32cff29ede4190443e61889cfef'));
+ assert.ok(workflow.includes('git archive 3c899ce2ab55995ba2dd82b39421a0a29b25273a'));
  assert.match(workflow,/adb shell cmd connectivity airplane-mode enable[\s\S]*adb shell svc wifi disable[\s\S]*adb shell svc data disable/);
  assert.ok(workflow.includes('cp m4-models/tessdata/rus.traineddata'));
  assert.ok(workflow.includes('cp m4-models/tessdata/eng.traineddata'));
