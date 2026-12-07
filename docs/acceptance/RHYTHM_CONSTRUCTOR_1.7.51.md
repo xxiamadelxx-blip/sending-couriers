@@ -22,7 +22,7 @@ Add an offline scenario builder inside the existing Home rhythm card. It must le
 | Home/Forecast card palette | Home rhythm and primary Forecast surfaces share the same `--surface` token (`#171e23` in dark theme); page background (`#10151a`), controls (`#202b32`), and gold income highlight have distinct roles |
 | Local automated regression gates | `npm test` 353/353 and Python unittest 144/144 pass; exact `ЧЧ:ММ` field hint and placeholder are asserted in Chromium |
 | Android live-capture lifecycle regression | M4 workflow #47814454263 passed Android 35 screen-off/wake on source `72f1156`; this is the capture-lifecycle test, not proof of the original signer or constructor data retention |
-| Android 35 UI audit | Workflow [#47814454235](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47814454235) passed source, browser, build, and QA-signed transfer-retention gates. Android 35 found the existing Forecast video-import target at 46 dp with 200% text. CSS is corrected to 48 px and guarded by a source regression; corrected native rerun is pending. |
+| Android 35 UI audit | Workflow [#47814454235](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47814454235) passed source, browser, build, and QA-signed transfer-retention gates. Android 35 found the existing Forecast video-import target at 46 dp with 200% text. CSS is corrected to 48 px and guarded by a source regression; corrected UI run [#47822353707](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47822353707) and M4 run [#47822353689](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47822353689) are running on `fa9ee08`. |
 
 ## Release status
 
