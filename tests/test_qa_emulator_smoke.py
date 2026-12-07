@@ -149,7 +149,8 @@ class AndroidQaRetryTests(unittest.TestCase):
 
     def test_document_selection_retries_twice_only_on_same_enabled_documentsui_row(self):
         row = hierarchy("Courier-QA.json", package="com.android.documentsui",
-                        **{"resource-id": "android:id/title", "enabled": "true"})
+                        **{"resource-id": "android:id/title", "enabled": "true",
+                           "bounds": "[0,0][100,40]"})
         waits = 0
 
         def wait_node(*_args):
@@ -163,28 +164,36 @@ class AndroidQaRetryTests(unittest.TestCase):
         with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
                 patch("qa.emulator_smoke.dump", return_value=row) as dump, \
                 patch("qa.emulator_smoke.tap_node") as tap, \
+                patch("qa.emulator_smoke.adb") as adb, \
                 patch("qa.emulator_smoke.wait_node", side_effect=wait_node):
             result = emulator_smoke.pick_document("Courier-QA.json", "Импорт данных")
 
         self.assertEqual(result, ("loaded screen", "Импорт данных"))
         self.assertEqual(waits, 3)
-        self.assertEqual(tap.call_count, 3)
-        self.assertEqual(dump.call_count, 2)
+        tap.assert_not_called()
+        self.assertEqual(adb.call_count, 3)
+        self.assertEqual(dump.call_count, 3)
 
     def test_document_selection_never_retries_without_launcher_anr(self):
+        row = hierarchy("Courier-QA.json", package="com.android.documentsui",
+                        **{"resource-id": "android:id/title", "enabled": "true",
+                           "bounds": "[0,0][100,40]"})
         with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
-                patch("qa.emulator_smoke.dump") as dump, \
+                patch("qa.emulator_smoke.dump", return_value=row) as dump, \
                 patch("qa.emulator_smoke.tap_node") as tap, \
+                patch("qa.emulator_smoke.adb") as adb, \
                 patch("qa.emulator_smoke.wait_node", side_effect=AssertionError("no result")):
             with self.assertRaisesRegex(AssertionError, "no result"):
                 emulator_smoke.pick_document("Courier-QA.json", "Импорт данных")
 
-        tap.assert_called_once_with("Courier-QA.json")
-        dump.assert_not_called()
+        tap.assert_not_called()
+        self.assertEqual(adb.call_count, 1)
+        dump.assert_called_once_with("document-selection-before")
 
     def test_document_selection_stops_after_two_launcher_retries(self):
         row = hierarchy("Courier-QA.json", package="com.android.documentsui",
-                        **{"resource-id": "android:id/title", "enabled": "true"})
+                        **{"resource-id": "android:id/title", "enabled": "true",
+                           "bounds": "[0,0][100,40]"})
 
         def interrupted(*_args):
             emulator_smoke.launcher_anr_generation += 1
@@ -193,17 +202,20 @@ class AndroidQaRetryTests(unittest.TestCase):
         with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
                 patch("qa.emulator_smoke.dump", return_value=row) as dump, \
                 patch("qa.emulator_smoke.tap_node") as tap, \
+                patch("qa.emulator_smoke.adb") as adb, \
                 patch("qa.emulator_smoke.wait_node", side_effect=interrupted) as wait:
             with self.assertRaisesRegex(AssertionError, "launcher interrupted"):
                 emulator_smoke.pick_document("Courier-QA.json", "Импорт данных")
 
         self.assertEqual(wait.call_count, 3)
-        self.assertEqual(tap.call_count, 3)
-        self.assertEqual(dump.call_count, 3)
+        tap.assert_not_called()
+        self.assertEqual(adb.call_count, 3)
+        self.assertEqual(dump.call_count, 4)
 
     def test_document_selection_never_retries_a_different_picker_row(self):
         different = hierarchy("Different.json", package="com.android.documentsui",
-                              **{"resource-id": "android:id/title", "enabled": "true"})
+                              **{"resource-id": "android:id/title", "enabled": "true",
+                                 "bounds": "[0,0][100,40]"})
 
         def interrupted(*_args):
             emulator_smoke.launcher_anr_generation += 1
@@ -212,11 +224,65 @@ class AndroidQaRetryTests(unittest.TestCase):
         with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
                 patch("qa.emulator_smoke.dump", return_value=different), \
                 patch("qa.emulator_smoke.tap_node") as tap, \
+                patch("qa.emulator_smoke.adb") as adb, \
                 patch("qa.emulator_smoke.wait_node", side_effect=interrupted):
-            with self.assertRaisesRegex(AssertionError, "launcher interrupted"):
+            with self.assertRaisesRegex(AssertionError, "row is missing or changed"):
                 emulator_smoke.pick_document("Courier-QA.json", "Импорт данных")
 
-        tap.assert_called_once_with("Courier-QA.json")
+        tap.assert_not_called()
+        adb.assert_not_called()
+
+    def test_documentsui_retry_taps_the_clickable_row_parent(self):
+        root = ET.fromstring('''<hierarchy>
+          <node package="com.android.documentsui" clickable="true" enabled="true" bounds="[10,20][210,120]">
+            <node package="com.android.documentsui" text="Courier-QA.json" resource-id="android:id/title"
+              enabled="true" clickable="false" bounds="[20,40][100,80]" />
+          </node></hierarchy>''')
+        with patch("qa.emulator_smoke.adb") as adb:
+            emulator_smoke._tap_documentsui_row(root, "Courier-QA.json")
+
+        adb.assert_called_once_with("shell", "input", "tap", "110", "70")
+
+    def test_documentsui_open_action_only_uses_enabled_picker_buttons(self):
+        root = ET.fromstring('''<hierarchy>
+          <node package="com.android.documentsui" text="Open" class="android.widget.Button"
+            resource-id="com.android.documentsui:id/action_menu_open" clickable="true" enabled="true"
+            bounds="[0,0][100,60]" />
+          <node package="other.app" text="Open" clickable="true" enabled="true" bounds="[0,0][100,60]" />
+        </hierarchy>''')
+        with patch("qa.emulator_smoke.adb") as adb:
+            self.assertTrue(emulator_smoke._tap_documentsui_open_action(root))
+        adb.assert_called_once_with("shell", "input", "tap", "50", "30")
+
+    def test_document_selection_retries_with_visible_open_action_after_launcher_anr(self):
+        picker = ET.fromstring('''<hierarchy>
+          <node package="com.android.documentsui" text="Courier-QA.json" resource-id="android:id/title"
+            enabled="true" bounds="[10,20][210,60]" />
+          <node package="com.android.documentsui" text="Open" class="android.widget.Button"
+            clickable="true" enabled="true" bounds="[0,100][100,160]" />
+        </hierarchy>''')
+        waits = 0
+
+        def wait_node(*_args):
+            nonlocal waits
+            waits += 1
+            if waits == 1:
+                emulator_smoke.launcher_anr_generation += 1
+                raise AssertionError("launcher interrupted document launch")
+            return "loaded screen", "Импорт данных"
+
+        with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
+                patch("qa.emulator_smoke.dump", return_value=picker), \
+                patch("qa.emulator_smoke.adb") as adb, \
+                patch("qa.emulator_smoke.wait_node", side_effect=wait_node):
+            result = emulator_smoke.pick_document("Courier-QA.json", "Импорт данных")
+
+        self.assertEqual(result, ("loaded screen", "Импорт данных"))
+        self.assertEqual(waits, 2)
+        self.assertEqual(adb.call_args_list, [
+            call("shell", "input", "tap", "110", "40"),
+            call("shell", "input", "tap", "50", "130"),
+        ])
 
 
 if __name__ == "__main__":

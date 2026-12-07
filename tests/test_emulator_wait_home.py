@@ -251,10 +251,11 @@ class LostAndroidInputTests(TestCase):
     def test_document_requires_prior_launcher_dialog_and_same_documentsui_row(self):
         for anr, package, expected_taps in [(True, 'com.android.documentsui', 2),
                                            (False, 'com.android.documentsui', 1),
-                                           (True, 'other.app', 1)]:
+                                           (True, 'other.app', 0)]:
             with self.subTest(anr=anr, package=package):
                 picker = ET.fromstring(f'<hierarchy><node package="{package}" '
-                                       'text="fixture.json" resource-id="android:id/title" enabled="true" /></hierarchy>')
+                                       'text="fixture.json" resource-id="android:id/title" enabled="true" '
+                                       'bounds="[0,0][100,40]" /></hierarchy>')
                 result = ET.fromstring('<hierarchy><node text="Импорт данных" /></hierarchy>')
                 calls = iter([0, 1])
                 def wait(_label, _seconds):
@@ -265,14 +266,17 @@ class LostAndroidInputTests(TestCase):
                     return result
                 with patch.object(device, 'launcher_anr_generation', 0), \
                         patch.object(device, 'tap_node') as tap, \
+                        patch.object(device, 'adb') as adb, \
                         patch.object(device, 'wait_node', side_effect=wait), \
                         patch.object(device, 'dump', return_value=picker):
                     if expected_taps == 2:
                         self.assertIs(device.pick_document('fixture.json', 'Импорт данных'), result)
                     else:
-                        with self.assertRaisesRegex(AssertionError, 'Import view not seen'):
+                        expected_error = 'Import view not seen' if not anr else 'row is missing or changed'
+                        with self.assertRaisesRegex(AssertionError, expected_error):
                             device.pick_document('fixture.json', 'Импорт данных')
-                    self.assertEqual(tap.call_count, expected_taps)
+                    tap.assert_not_called()
+                    self.assertEqual(adb.call_count, expected_taps)
 
 
 class RestHistoryNavigationTests(TestCase):

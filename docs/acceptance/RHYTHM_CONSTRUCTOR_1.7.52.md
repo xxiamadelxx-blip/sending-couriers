@@ -8,7 +8,7 @@ Add an offline scenario builder inside the existing Home rhythm card. Fact mode,
 
 | Criterion | Result |
 | --- | --- |
-| Fact / Constructor switch stays in the existing Home rhythm card | Browser PASS; Android WebView matrix passed on source 1.7.51 |
+| Fact / Constructor switch stays in the existing Home rhythm card | Browser PASS; prior Android WebView matrix passed on source 1.7.51. The 1.7.52 Android matrix did not reach its constructor assertions because JSON file selection failed first. |
 | Constructor starts from current period facts and the configured target | PASS in unit and browser checks |
 | Hours and orders support exact editing and bounded step controls | PASS in unit and browser checks; 30-minute and one-order steps |
 | Pace, goal percentage, excess/deficit, time reserve, and future-slot needs recalculate immediately | PASS using the existing period pace and reserve formulas |
@@ -16,9 +16,9 @@ Add an offline scenario builder inside the existing Home rhythm card. Fact mode,
 | Calendar row and above-goal icon are orange | PASS; tests inspect the rendered SVG colors |
 | Home/Forecast card colors | PASS; both use `#171e23`; page background is `#10151a`, controls `#202b32`, income surface gold |
 | Settings reference details | Browser PASS: label «Ставка за час» and a 48×48 dp outlined theme button |
-| Local suites | PASS: JavaScript 355/355; Python 159/159 |
-| Android 35 UI rerun for 1.7.52 | Pending. On 1.7.51, `ui_matrix`, XLSX import, large-font form, and QA-signed transfer upgrade passed. `action_layout` and `field_labels` failed on the Settings target and label; both are corrected here and need a new Android run. |
-| Screen-off/wake capture lifecycle | M4 Android 35 PASS in run [#47865907022](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47865907022), with `OVERLAY_RESUMED_SAME_PROJECTION`; optional emulator OCR probe skipped |
+| Local suites | PASS: JavaScript 355/355; Python 162/162 |
+| Android 35 UI rerun for 1.7.52 | Run [#47878826623](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47878826623) passed code-quality/build/setup but failed `ui_matrix` and QA transfer at DocumentsUI JSON selection after launcher ANR. Constructor assertions were not reached. The selection harness now targets the clickable row parent and uses an available Open action; rerun pending. |
+| Screen-off/wake capture lifecycle | M4 Android 35 PASS in run [#47878826737](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47878826737), with `OVERLAY_RESUMED_SAME_PROJECTION`; optional emulator OCR probe skipped |
 
 ## Release status
 

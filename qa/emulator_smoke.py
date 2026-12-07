@@ -165,6 +165,64 @@ def wait_home(seconds=20):
     raise AssertionError("Home screen was not observed within the wait timeout")
 
 
+def _tap_node_center(node, description):
+    coords = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+    if len(coords) != 4 or coords[0] >= coords[2] or coords[1] >= coords[3]:
+        raise AssertionError(f"No usable bounds for {description}: {node.attrib}")
+    adb("shell", "input", "tap", str((coords[0] + coords[2]) // 2),
+        str((coords[1] + coords[3]) // 2))
+
+
+def _documentsui_row(root, name):
+    title = find_node(root, name)
+    if (title is None or title.get("package") not in
+            ("com.android.documentsui", "com.google.android.documentsui")
+            or title.get("resource-id") != "android:id/title"
+            or title.get("enabled") != "true"):
+        return None
+    return title
+
+
+def _tap_documentsui_row(root, name):
+    """Select only the exact, enabled file row in Android's document picker."""
+    title = _documentsui_row(root, name)
+    if title is None:
+        raise AssertionError(f"Document picker row is missing or changed: {name}")
+    parent_by_child = {child: parent for parent in root.iter() for child in parent}
+    target = title
+    parent = parent_by_child.get(title)
+    while parent is not None:
+        if (parent.get("package") == title.get("package")
+                and parent.get("clickable") == "true"
+                and parent.get("enabled") == "true"):
+            target = parent
+            break
+        parent = parent_by_child.get(parent)
+    _tap_node_center(target, f"DocumentsUI row {name}")
+
+
+def _tap_documentsui_open_action(root):
+    """Confirm a selected row on picker builds that expose an Open button."""
+    labels = {"open", "select", "choose", "done", "открыть", "выбрать", "готово"}
+    for node in root.iter("node"):
+        label = (node.get("text") or node.get("content-desc") or "").strip().casefold()
+        if (node.get("package") in ("com.android.documentsui", "com.google.android.documentsui")
+                and node.get("enabled") == "true" and node.get("clickable") == "true"
+                and label in labels):
+            _tap_node_center(node, "DocumentsUI Open action")
+            return True
+    return False
+
+
+def _documentsui_diagnostic(root):
+    packages = {"com.android.documentsui", "com.google.android.documentsui"}
+    attributes = ("text", "content-desc", "class", "package", "resource-id", "clickable",
+                  "enabled", "selected", "checked", "focused", "bounds")
+    return [{key: node.get(key) for key in attributes if node.get(key) is not None}
+            for node in root.iter("node") if node.get("package") in packages
+            and any(node.get(key) for key in ("text", "content-desc", "selected", "checked"))]
+
+
 def tap_node(name):
     root, first_match = wait_node(name)
     matches = [n for n in root.iter("node")
@@ -343,7 +401,8 @@ def fill_field(index, value):
 
 def pick_document(name, result, seconds=30):
     """Retry at most twice, only on the same system file row after launcher ANR."""
-    tap_node(name)
+    picker = dump("document-selection-before")
+    _tap_documentsui_row(picker, name)
     before_wait = launcher_anr_generation
     for attempt in range(3):
         try:
@@ -352,18 +411,20 @@ def pick_document(name, result, seconds=30):
             if launcher_anr_generation == before_wait:
                 raise
             picker = dump("document-selection-retry")
-            title = find_node(picker, name)
-            if (title is None or title.get("package") not in
-                    ("com.android.documentsui", "com.google.android.documentsui")
-                    or title.get("resource-id") != "android:id/title"
-                    or title.get("enabled") != "true"):
+            if _documentsui_row(picker, name) is None:
                 raise
             if attempt == 2:
+                print("DOCUMENT_PICKER_AFTER_LAUNCHER_ANR " + json.dumps(
+                    _documentsui_diagnostic(picker), ensure_ascii=False), flush=True)
                 raise
-            print(f"Retrying document selection lost under the Android launcher dialog ({attempt + 1}/2)",
+            print(f"Retrying document selection after Android launcher ANR ({attempt + 1}/2)",
                   flush=True)
             before_wait = launcher_anr_generation
-            tap_node(name)
+            # Some DocumentsUI builds leave a selected row on screen until the
+            # user presses Open. If no enabled Open action is exposed, click
+            # the same verified row again using its clickable parent bounds.
+            if not _tap_documentsui_open_action(picker):
+                _tap_documentsui_row(picker, name)
 
 
 def add_slot(hours=None, orders=None, reward=0):
