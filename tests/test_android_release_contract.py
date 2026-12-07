@@ -94,7 +94,7 @@ class AndroidReleaseContractTest(unittest.TestCase):
     def test_android_upgrade_fixture_uses_current_1_7_53_source_baseline(self):
         workflow = (ROOT / ".github/workflows/ui-audit.yml").read_text(encoding="utf-8")
         smoke = (ROOT / "qa/transfer_upgrade_smoke.py").read_text(encoding="utf-8")
-        self.assertIn('prior_sha="$(git rev-parse "${GITHUB_SHA}^")"', workflow)
+        self.assertIn('prior_sha="$(python3 qa/find_release_baseline.py --commit "$GITHUB_SHA" --version-code 67)"', workflow)
         self.assertIn("versionCode='67' versionName='1.7.53'", workflow)
         self.assertIn("'1.7.53-to-1.7.54': (('1.7.53', 67), ('1.7.54', 68))", smoke)
 

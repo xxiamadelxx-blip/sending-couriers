@@ -17,8 +17,8 @@
 | Geometry | PASS in browser preview | Settings «Остальные условия» measured at least 48 CSS px at all five widths. The «Настройки» bottom-navigation label remains one line at 320 and 360 px; the plus button remains centered. |
 | Focused visual baseline | PASS locally; CI threshold calibrated | `npm run test:ui` compares the Settings disclosure at 360 px against `tests/visual/baselines/settings-disclosure-360.png` using pixelmatch (maximum changed-pixel ratio 2%). The reviewed CI browser capture differed by 1.48% only in text/chevron raster pixels; dimensions, target geometry and styles are checked separately. The baseline image remains unchanged, and the disclosure still opens by touch. |
 | Existing JavaScript regressions | PASS | `CHROME_PATH=/usr/bin/chromium npm test`: 355 passed, including existing forecast, constructor, keyboard, navigation, and screen behavior suites. |
-| Existing Python regressions | PASS | `python3 -m unittest discover -s tests -v`: 165 passed, including the updated 1.7.53 → 1.7.54 Android upgrade contract. |
-| Android 35 WebView and in-place QA update | PENDING | Current-source UI audit workflow is to run after the commit is pushed. Its same-test-signer update is a QA persistence check only. |
+| Existing Python regressions | PASS | `python3 -m unittest discover -s tests -v`: 167 passed, including the release-baseline selector and the updated 1.7.53 → 1.7.54 Android upgrade contract. |
+| Android 35 WebView and in-place QA update | PENDING rerun | Run [#47940297381](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47940297381) passed browser and code checks but stopped before Android because its parent-commit assumption selected another 1.7.54 build. A first-parent versionCode selector fixes that case and has regression coverage; rerun is pending. The same-test-signer update is only QA persistence evidence. |
 | Original-signer update and signed APK | BLOCKED | `python3 build.py --check-signing` reports that the original signing files are absent. No replacement key is generated. The report below does not treat the QA APK as a release. |
 
 ## Screen and state matrix
@@ -35,6 +35,8 @@
 ## Defects and repairs
 
 See [DEFECTS.md](DEFECTS.md) for reproduction, fix and test mapping. The confirmed repairs extend the Settings disclosure target to 48 px at narrow widths and keep the Settings label on one line at 320 px. Accessible-name corrections ensure screen-reader labels include the visible period or supporting visible text; they do not alter visible copy.
+
+The first current-candidate workflow attempt [#47940297381](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47940297381) stopped before Android because a second candidate commit was mistaken for the prior-release baseline. The baseline selector now scans first-parent history for the requested 1.7.53 version code and has a dedicated regression test; the next workflow run will verify the emulator gates.
 
 ## Screenshots
 

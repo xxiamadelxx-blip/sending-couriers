@@ -12,7 +12,7 @@
 
 - Uses the 1.7.53 source as the Android QA upgrade baseline. Production `applicationId`, database filename/schema, and preference keys remain unchanged.
 - UI changes are limited to a 48 px minimum Settings disclosure target and accessibility names that include visible content. The approved SHIFT CONTROL layout, bottom bar, business logic and data are retained.
-- Browser checks: `npm run test:ui` passes 4 Playwright tests at 320/360/393/412/480 px with Axe and pixelmatch checks. `CHROME_PATH=/usr/bin/chromium npm test` passes 355 tests; Python suite passes 165 tests. Full coverage and screenshots: [`docs/ui-audit/README.md`](ui-audit/README.md).
+- Browser checks: `npm run test:ui` passes 4 Playwright tests at 320/360/393/412/480 px with Axe and pixelmatch checks. `CHROME_PATH=/usr/bin/chromium npm test` passes 355 tests; Python suite passes 167 tests. Full coverage and screenshots: [`docs/ui-audit/README.md`](ui-audit/README.md).
 - Android 35 current-source UI and QA-signed upgrade run remains pending until this commit is pushed. This Cloud workspace has no `adb` or local Android SDK.
 - `python3 build.py --check-signing` reports the original release signing files are missing. No replacement key is generated. A QA artifact is not a production-signed APK; owner-signer update and data-retention proof remain blocked. See [`MILESTONES.md`](../MILESTONES.md) and [`signing/README.md`](../signing/README.md).
 

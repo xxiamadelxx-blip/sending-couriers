@@ -96,7 +96,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -213,11 +213,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/courier-transfer-prior"
           # Rebuild the parent source (the owner's current 1.7.53) with QA signing for upgrade-behavior checks only.
-          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-            prior_sha="$(git rev-parse "${GITHUB_SHA}^2")"
-          else
-            prior_sha="$(git rev-parse "${GITHUB_SHA}^")"
-          fi
+          prior_sha="$(python3 qa/find_release_baseline.py --commit "$GITHUB_SHA" --version-code 67)"
           git archive "$prior_sha" | tar -x -C "$RUNNER_TEMP/courier-transfer-prior"
           cp "$RUNNER_TEMP/courier-transfer-source/build.py" "$RUNNER_TEMP/courier-transfer-prior/build.py"
           mkdir -p "$RUNNER_TEMP/courier-transfer-prior/m4-models/tessdata"
