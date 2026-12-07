@@ -51,6 +51,8 @@ test('Home constructor stays virtual, recalculates live, and leaves Fact and nav
     const forecastResultSurface=await page.locator('#app.forecast-page .forecast-simple-hero').evaluate(el=>getComputedStyle(el).backgroundColor);
     assert.equal(forecastPlanSurface,rhythmSurface,'Forecast plan should use the same card surface as Home rhythm');
     assert.equal(forecastResultSurface,rhythmSurface,'Forecast result should use the same card surface as Home rhythm');
+    const forecastTargets=await page.evaluate(()=>({back:document.querySelector('#app.forecast-page .page-heading .back').getBoundingClientRect().height,theme:document.querySelector('#app.forecast-page .page-heading .theme-toggle').getBoundingClientRect().height,slider:document.querySelector('#todaySlotHoursSlider').getBoundingClientRect().height}));
+    assert.ok(forecastTargets.back>=48&&forecastTargets.theme>=48&&forecastTargets.slider>=48,`Forecast touch targets must be at least 48 CSS px: ${JSON.stringify(forecastTargets)}`);
     await page.screenshot({path:resolve(output,'390-forecast-cards.png'),fullPage:true});
     await page.locator('#navSummary').click();
     await page.locator('#homeFocus').waitFor();

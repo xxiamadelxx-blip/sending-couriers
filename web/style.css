@@ -3239,20 +3239,20 @@ html,body {
   padding-top:calc(8px + var(--safe-top));
 }
 #app.forecast-page>.page-heading {
-  display:grid; grid-template-columns:36px minmax(0,1fr) 36px; align-items:center; gap:4px;
-  min-height:36px; margin:0; padding:0;
+  display:grid; grid-template-columns:48px minmax(0,1fr) 48px; align-items:center; gap:4px;
+  min-height:48px; margin:0; padding:0;
 }
 #app.forecast-page>.page-heading h1 {
   grid-column:2; grid-row:1; justify-self:center;
   font-size:18px!important; line-height:1.2; font-weight:600;
 }
 #app.forecast-page>.page-heading .back {
-  grid-column:1; grid-row:1; width:36px!important; min-width:36px!important; height:36px!important; min-height:36px!important; margin:0;
+  grid-column:1; grid-row:1; width:48px!important; min-width:48px!important; height:48px!important; min-height:48px!important; margin:0;
   border:0!important; border-radius:50%!important; background:transparent!important; color:var(--text-primary);
 }
 #app.forecast-page>.page-heading .theme-toggle {
   grid-column:3; grid-row:1; justify-self:end;
-  width:36px!important; min-width:36px!important; height:36px!important; min-height:36px!important; margin:0;
+  width:48px!important; min-width:48px!important; height:48px!important; min-height:48px!important; margin:0;
   border:0!important; border-radius:50%!important; background:transparent!important; color:var(--text-secondary);
 }
 #app.forecast-page>.forecast-intro {
@@ -3295,7 +3295,7 @@ html,body {
 }
 #app.forecast-page .forecast-simple-plan .duration-track button:last-child { padding:0 16px 0 0; }
 #app.forecast-page .forecast-simple-plan .duration-slider {
-  height:44px; min-height:44px; padding:0!important; border:0!important; border-radius:0!important;
+  height:48px; min-height:48px; padding:0!important; border:0!important; border-radius:0!important;
   background:transparent!important; box-shadow:none!important; accent-color:var(--accent);
 }
 #app.forecast-page .forecast-simple-plan .duration-slider::-webkit-slider-runnable-track {

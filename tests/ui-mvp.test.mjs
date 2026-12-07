@@ -256,6 +256,11 @@ test('UI M2: sliders and header controls retain 48dp targets after page styles a
  assert.match(css,/#app\.form-page \.slot-editor-heading \{ grid-template-columns:minmax\(76px,1fr\) minmax\(0,auto\) 48px;/);
  assert.match(css,/#app\.form-page \.slot-editor-heading \.theme-toggle \{ width:48px; min-width:48px; height:48px; min-height:48px;/);
  assert.match(css,/#app\.forecast-page \.duration-slider \{ width:100%; height:48px; min-height:48px;/);
+ const finalHeader=css.slice(css.lastIndexOf('#app.forecast-page>.page-heading {'));
+ assert.match(finalHeader,/#app\.forecast-page>\.page-heading \{[^}]*grid-template-columns:48px minmax\(0,1fr\) 48px;[^}]*min-height:48px/);
+ assert.match(finalHeader,/#app\.forecast-page>\.page-heading \.back \{[^}]*width:48px!important; min-width:48px!important; height:48px!important; min-height:48px!important/);
+ assert.match(finalHeader,/#app\.forecast-page>\.page-heading \.theme-toggle \{[^}]*width:48px!important; min-width:48px!important; height:48px!important; min-height:48px!important/);
+ assert.match(finalHeader,/#app\.forecast-page \.forecast-simple-plan \.duration-slider \{\s*height:48px; min-height:48px;/);
 });
 test('Android large-text top-scroll gate targets the current Forecast header',()=>{
  assert.match(forecast,/function simpleView[\s\S]*?shell\('Прогноз',/);
