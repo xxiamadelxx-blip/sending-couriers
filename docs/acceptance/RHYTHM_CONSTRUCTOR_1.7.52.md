@@ -8,7 +8,7 @@ Add an offline scenario builder inside the existing Home rhythm card. Fact mode,
 
 | Criterion | Result |
 | --- | --- |
-| Fact / Constructor switch stays in the existing Home rhythm card | Browser PASS; prior Android WebView matrix passed on source 1.7.51. The 1.7.52 Android matrix did not reach its constructor assertions because JSON file selection failed first. |
+| Fact / Constructor switch stays in the existing Home rhythm card | Browser and Android 35 WebView PASS. Run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494) verified the Fact baseline, visible simulation label, +30 minute/+1 order controls, unchanged Fact values, scenario restoration after switching modes, and reset. |
 | Constructor starts from current period facts and the configured target | PASS in unit and browser checks |
 | Hours and orders support exact editing and bounded step controls | PASS in unit and browser checks; 30-minute and one-order steps |
 | Pace, goal percentage, excess/deficit, time reserve, and future-slot needs recalculate immediately | PASS using the existing period pace and reserve formulas |
@@ -17,7 +17,7 @@ Add an offline scenario builder inside the existing Home rhythm card. Fact mode,
 | Home/Forecast card colors | PASS; both use `#171e23`; page background is `#10151a`, controls `#202b32`, income surface gold |
 | Settings reference details | Browser PASS: label «Ставка за час» and a 48×48 dp outlined theme button |
 | Local suites | PASS: JavaScript 355/355; Python 162/162 |
-| Android 35 UI rerun for 1.7.52 | Run [#47884359256](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47884359256) built the test APK and passed the QA-signed transfer smoke, but the UI matrix stopped at a stale «Ставка» selector before exercising the constructor. The selector now expects «Ставка за час»; another Android run is required. Earlier run [#47878826623](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47878826623) stopped at DocumentsUI after launcher ANRs. |
+| Android 35 UI / real WebView | Constructor, field labels, XLSX import, large-font form, and QA-signed transfer smoke PASS in run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494). The full workflow failed at a separate Settings accessibility check: «Остальные условия» did not meet the 48 dp touch-target requirement. |
 
 ## Release status
 
