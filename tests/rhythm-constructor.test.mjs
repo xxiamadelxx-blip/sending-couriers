@@ -57,6 +57,13 @@ test('constructor distinguishes excess, deficit, and exact target without changi
   assert.equal(exact.paceDelta,0);
 });
 
+test('only an exact pace is neutral when fractional time has zero whole-order surplus',()=>{
+  const result=calculateRhythmMetrics({hoursSeconds:6*60,orders:1,targetPace:2.1});
+  assert.equal(result.requiredOrders,1);
+  assert.equal(result.ordersDifference,0);
+  assert.equal(result.targetState,'above');
+});
+
 test('zero hours are valid and do not invent a factual pace',()=>{
   const result=calculateRhythmMetrics({hoursSeconds:0,orders:0,targetPace:2.1,factualHoursSeconds:0,factualOrders:0});
   assert.equal(result.pace,null);

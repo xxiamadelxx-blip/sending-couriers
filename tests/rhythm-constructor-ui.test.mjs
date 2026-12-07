@@ -66,6 +66,11 @@ test('Home constructor stays virtual, recalculates live, and leaves Fact and nav
     await page.getByRole('button',{name:'Уменьшить на 30 минут'}).click();
     assert.equal(await page.locator('#paceSlotHours').inputValue(),'4');
     await page.screenshot({path:resolve(output,'390-constructor.png'),fullPage:true});
+    await page.locator('#simHours').fill('0:06');
+    await page.locator('#simOrders').fill('1');
+    assert.equal(await page.locator('.constructor-metrics .norm-row').getAttribute('data-state'),'above');
+    assert.equal((await page.locator('.constructor-metrics .norm-row').innerText()).split('\n')[0],'Цель выполнена');
+    await page.locator('#constructorReset').click();
     await page.locator('#simHours').scrollIntoViewIfNeeded();
     const headingGeometry=await page.locator('.constructor-input-row').first().evaluate(row=>{
       const label=row.querySelector('label').getBoundingClientRect(), step=row.querySelector('.constructor-input-heading span').getBoundingClientRect();

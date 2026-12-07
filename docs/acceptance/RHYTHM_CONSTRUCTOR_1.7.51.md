@@ -14,15 +14,16 @@ Add an offline scenario builder inside the existing Home rhythm card. It must le
 | Hours change in 30-minute steps and allow exact manual entry | Pass; 10:20 and seconds formatting covered |
 | Orders change in one-order steps, allow direct entry, and never go negative | Pass |
 | Live pace, target percentage, order surplus/deficit, time reserve/overrun, factual pace difference, and extra-order need | Pass in pure math and browser checks |
+| Neutral state is used only at the exact configured tempo, including fractional hours with zero whole-order surplus | Pass in unit and Chromium UI checks |
 | Future-slot orders use the entire current period's accumulated order balance | Pass; checked at multiple selected slot lengths |
 | No-order time is limited by the slot length and accumulated target-pace time balance | Pass |
 | New facts rebase the virtual scenario and keep the user's delta; switching period resets it | Pass in state unit tests and browser flow |
 | Simulation leaves entries, settings, forecast journal, and closures unchanged | Pass in browser storage comparison |
 | Calendar icon is visibly orange | Pass after direct SVG color fix; UI test compares icon color to selected SHIFT CONTROL accent |
 | Home/Forecast card palette | Home rhythm and primary Forecast surfaces share the same `--surface` token (`#171e23` in dark theme); page background (`#10151a`), controls (`#202b32`), and gold income highlight have distinct roles |
-| Local automated regression gates | `npm test` 353/353 and Python unittest 144/144 pass; exact `ЧЧ:ММ` field hint and placeholder are asserted in Chromium |
+| Local automated regression gates | `npm test` 354/354 and Python unittest 144/144 pass; exact `ЧЧ:ММ` field hint and placeholder are asserted in Chromium |
 | Android live-capture lifecycle regression | M4 workflow #47814454263 passed Android 35 screen-off/wake on source `72f1156`; this is the capture-lifecycle test, not proof of the original signer or constructor data retention |
-| Android 35 UI audit | Workflow [#47814454235](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47814454235) passed source, browser, build, and QA-signed transfer-retention gates. Android 35 found the existing Forecast video-import target at 46 dp with 200% text. CSS is corrected to 48 px and guarded by a source regression; corrected UI run [#47822353707](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47822353707) and M4 run [#47822353689](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47822353689) are running on `fa9ee08`. |
+| Android 35 UI audit | Workflow [#47814454235](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47814454235) passed source, browser, build, and QA-signed transfer-retention gates. Android 35 found the existing Forecast video-import target at 46 dp with 200% text. CSS is corrected to 48 px and guarded by a source regression; corrected UI run [#47822353707](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47822353707) is running on `fa9ee08`. M4 [#47822353689](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47822353689) passed with `OVERLAY_RESUMED_SAME_PROJECTION`. |
 
 ## Release status
 
