@@ -182,6 +182,16 @@ test('UI M2: period choice has at least 48dp hitbox in native 360/390 theme matr
  assert.match(qa,/pb\[3\]-pb\[1\] >= 144/);
 });
 
+test('Home period calendar and target icons use the Shift Control orange accent',()=>{
+ assert.match(css,/\.overview-top \.period-button svg:first-child\{color:var\(--accent\)\}/);
+ assert.match(css,/#homeDeck \.norm-row svg\{[^}]*color:var\(--accent\)/,
+  'The target icon should use the same orange accent as the period calendar');
+ assert.match(app,/\['forecast','Прогноз','chart-bar','navForecast'\]/);
+ assert.match(app,/\['settings','Настройки','settings','navSettings'\]/);
+ assert.match(css,/#bottomNav\[data-active=forecast\] \.nav-item\.active,[\s\S]*?#bottomNav\[data-active=settings\] \.nav-item\.active \{ color:var\(--accent\); \}/,
+  'Forecast and settings use the same orange selected state');
+});
+
 test('UI M2: native history return waits for the rendered heading text',()=>{
  assert.ok(app.includes("heading('История')"));
  assert.match(qa,/device\.wait_node\('История', 20\)/);
