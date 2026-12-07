@@ -1,16 +1,19 @@
-# 1.7.52 candidate and delivery status
+# 1.7.53 candidate and delivery status
 
 | Gate | Status | Evidence / limitation |
 | --- | --- | --- |
-| Source base and package | Prepared | Inherits signed 1.7.50/code 64 source (`86f8fdd`); candidate is 1.7.52/code 66 with the existing `ru.courier.finance.transfer` application ID and unchanged database identity. |
-| Home rhythm constructor | Browser and unit PASS | Fact/Constructor remain in the existing Home card. Additional-hour and order controls start at zero; displayed scenario totals equal period facts plus those additions. Simulation uses the configured target and existing pace formulas, and does not change facts, earnings, forecast state, or exports. Screenshot: [`390-constructor.png`](verification/rhythm-constructor/390-constructor.png). |
-| Orange period/goal icons and shared surfaces | Browser PASS | Calendar SVG and above-target icon use the orange accent. Home and primary Forecast cards share `#171e23`; page background is `#10151a`, controls `#202b32`, income card gold. |
-| Settings reference fixes | Local browser PASS | Rate label is now «Ставка за час»; Settings theme button is 48×48 dp with the reference outline. Screenshot: [`390-settings.png`](verification/rhythm-constructor/390-settings.png). |
-| Local regression suites | PASS | `CHROME_PATH=/usr/bin/chromium npm test`: 355/355; Python unittest: 162/162. The real-browser run checks Settings text/target, constructor math and isolation, orange icons, and shared surfaces. |
-| Android 35 UI / real WebView | Retest pending | Run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494) passed the previous constructor behavior. This follow-up changes controls to zero-based additions, so the exact current source needs a fresh Android WebView check. That prior run also had a separate Settings accessibility failure for «Остальные условия» and passed field labels, XLSX, large-font form, and QA-signed update gates. |
-| Original signing key | BLOCKED | `python3 build.py --check-signing` reports missing production signing files. The exact archive name returned no Google Drive match; this Cloud environment exposes no signing secrets, private-Library file access, or Adele signer computer. No key was generated or copied. |
-| Signed update and user-data retention | PARTIAL | The QA-signed 1.7.50→1.7.52 transfer smoke passed; it validates only test-signer state retention. An authentic in-place update from the user's installed APK with the original certificate and retained production data remains unverified. |
-| Release APK | BLOCKED | No 1.7.52 APK signed with the original key is available to deliver. Do not treat a QA-signed or unsigned transfer APK as a release. |
+| Source base and package | Prepared | Builds on the signed 1.7.52/code 66 source; candidate is 1.7.53/code 67. `ru.courier.finance.transfer` and local database identity remain unchanged. |
+| Home rhythm constructor | Local browser/unit PASS | Constructor inputs are additions and start at `0:00` hours and `0` orders. The displayed scenario is actual period facts plus additions; 10 actual hours + 12 added hours = 22 simulated hours. State stays in memory and does not alter facts, money, forecast history, calibration, or exports. |
+| Local regression suites | PASS | `CHROME_PATH=/usr/bin/chromium npm test`: 355/355; Python unittest: 162/162. Preview data is synthetic and proves behavior/layout only. |
+| Android 35 WebView and update flow | Pending | Must verify the zero-based controls and 1.7.52→1.7.53 test-signed data-retention flow on Android 35. The previous Android run verified only the pre-correction constructor. |
+| Original release signature | Pending handoff | No release key or password is mounted in this environment. Follow `signing/README.md`; no replacement key or test signature will be represented as a release. |
+| Signed APK / production update | BLOCKED | No signed 1.7.53 APK or original-signer installation over 1.7.52 has been verified yet. |
+
+## Current signed release: 1.7.52 / code 66
+
+- Exact source `064f1ae977214e96ebbb64eb2e8844e97e42d8c8`; Android UI CI run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494), unsigned artifact `16091695586`.
+- Original certificate, package, code 66, 16 KiB alignment and packaged web assets were verified. Signed APK SHA-256: `98029e347d1bb6f386014350ce021906e4d6c44748634d4fdf67350c71e415d6`.
+- Signed 1.7.50→1.7.52 in-place upgrade passed on an offline Android 34 guest; installed SHA, UID and saved backup bytes matched before first launch. Delivered privately.
 
 ## 1.7.51 candidate and delivery status (historical)
 

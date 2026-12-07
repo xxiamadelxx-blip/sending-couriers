@@ -8,6 +8,20 @@
 - Android 35 run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494) passed the previous WebView constructor flow before controls were changed to zero-based additions. A new Android run is required for this exact source. The prior run also passed field labels, XLSX import, large-font form, and QA-signed 1.7.50→1.7.52 transfer retention; its separate accessibility check failed on the Settings «Остальные условия» target.
 - `git diff --check`: rerun after this documentation edit. No production APK built: `python3 build.py --check-signing` reports missing original signing files. The exact archive-name search returned no Google Drive match, private-Library connector search returned no matching Page, and the workspace has no signing secrets or runtime bindings. Original-signed update acceptance remains blocked.
 
+## 1.7.53 rhythm constructor · 7 Dec 2026
+
+- Candidate metadata: 1.7.53 / code 67, upgrading signed 1.7.52 / code 66; application ID remains `ru.courier.finance.transfer`.
+- Constructor fields are additions: on first open they display `0:00` and `0`. Example verified in tests: 12 added hours + 10 actual hours = 22 simulated hours; order additions are added to factual orders. Reset clears additions only.
+- `CHROME_PATH=/usr/bin/chromium npm test`: 355/355 passed; `python3 -m unittest discover -s tests -v`: 162/162 passed. Chromium captures use synthetic data for UI and arithmetic only.
+- Android 35 WebView verification and update retention on the exact candidate are pending. The existing run #47887977494 exercised the prior input behavior.
+- No release APK has been built or signed for 1.7.53 in this environment. Original-signer handoff instructions are in `signing/README.md`; production signature and installation over 1.7.52 must be verified before delivery.
+
+## 1.7.52 signed release · 7 Dec 2026
+
+- Signed original-key APK: SHA-256 `98029e347d1bb6f386014350ce021906e4d6c44748634d4fdf67350c71e415d6`; source `064f1ae977214e96ebbb64eb2e8844e97e42d8c8`; unsigned build artifact `16091695586` from run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494).
+- The signed 1.7.50→1.7.52 update installed in place on an offline Android 34 guest; installed APK SHA, UID, and saved backup bytes were retained. Delivered privately.
+- That run tested the pre-correction constructor behavior. Android 35 also had a separate Settings accessibility failure on «Остальные условия».
+
 ## 1.7.51 rhythm constructor · previous candidate
 
 - `CHROME_PATH=/usr/bin/chromium npm test`: 355 JavaScript tests passed. The focused real-browser run checks Fact/Constructor, actual setting target, period calendar and above-target icon accents, slot slider, exact HH:MM and order input, zero bounds, reset, persistence isolation, and actual-fact rebasing. It also checks that only an exactly matched pace uses the neutral status when the integer order difference is zero, and that Forecast and Home card backgrounds resolve to the same surface color.
