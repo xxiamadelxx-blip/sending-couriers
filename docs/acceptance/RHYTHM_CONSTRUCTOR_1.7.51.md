@@ -22,9 +22,9 @@ Add an offline scenario builder inside the existing Home rhythm card. It must le
 | Calendar and above-target goal icons are visibly orange | Pass; browser checks compare both drawn SVGs to the selected SHIFT CONTROL accent |
 | Home/Forecast card palette | Home rhythm and primary Forecast surfaces resolve to the same `--surface` token (`#171e23` in dark theme); page background (`#10151a`), controls (`#202b32`), and gold income highlight have distinct roles. Chromium asserts the computed colors match |
 | Local automated regression gates | `npm test` 355/355 and Python unittest 152/152 pass; exact `ЧЧ:ММ` field hint and placeholder are asserted in Chromium |
-| Android 35 WebView constructor flow | Run #47840776975 captured and verified the baseline, simulation label, virtual 30-minute/1-order updates, unchanged Fact values, scenario restore, and reset. The matrix then stopped on the next export-dialog check because the Home toolbar was off-screen. Commit `4c82750` scrolls the page back before tapping; full rerun #47845572497 is in progress. |
+| Android 35 WebView constructor flow | Run #47845572497 passed the constructor baseline, simulation label, virtual 30-minute/1-order updates, unchanged Fact values, scenario restore/reset, and export dialog. The run's independent accessibility gates are tracked below. |
 | Android live-capture lifecycle regression | M4 workflow #47840776921 passed Android 35 screen-off/wake on the current product source and logged `OVERLAY_RESUMED_SAME_PROJECTION`; this is separate from original-signer acceptance. |
-| Android 35 UI audit | Run [#47845572497](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47845572497) is in progress on commit `4c82750`. Earlier audit #47840776975 reached the constructor checks and transfer-upgrade gate; only the later export-modal tap failed due to test scroll position. |
+| Android 35 UI audit | Run [#47845572497](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47845572497) passed the full UI matrix, XLSX import, large-font form, and QA-signed transfer. Independent action-layout and field-label gates failed because Settings `Назад` and `Сохранить условия` were below 48 dp. Current CSS expands those touch targets to 48 dp without changing their visible treatment; rerun required. |
 
 ## Release status
 

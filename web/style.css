@@ -3141,7 +3141,7 @@ html,body {
 }
 #app.settings-page>.page-heading h1 { font-size:20px!important; line-height:1.2; font-weight:600; }
 #app.settings-page>.page-heading .back {
-  width:34px!important; min-width:34px!important; height:36px!important; margin:0;
+  width:48px!important; min-width:48px!important; height:48px!important; min-height:48px!important; margin:0;
   border:0!important; border-radius:50%!important; background:transparent!important; color:var(--text-primary);
 }
 #app.settings-page>.page-heading .theme-toggle {
@@ -3193,7 +3193,7 @@ html,body {
 #app.settings-page .payment-more>summary::after { width:7px; height:7px; margin-left:0; border-width:1.5px; border-color:var(--text-secondary); }
 #app.settings-page .payment-more .form-grid { padding:8px 0 4px; row-gap:8px; }
 #app.settings-page .payment-settings .button.primary {
-  min-height:46px; margin:0; border-radius:10px!important;
+  min-height:48px; margin:0; border-radius:10px!important;
   background:var(--accent); color:var(--primary-ink); font-size:14px; font-weight:650;
 }
 #app.settings-page .payment-history { margin:0; padding:0; }
