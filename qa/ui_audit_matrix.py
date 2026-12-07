@@ -478,7 +478,7 @@ def main():
         changed = capture('rhythm-constructor-virtual-values')
         changed_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in changed.iter('node')))
         assert '9 ч 30 мин' in changed_text and '19 заказов' in changed_text, changed_text
-        device.tap_visible_node('Факт')
+        device.tap_visible_node('Факт', direction='up')
         fact_after = capture('rhythm-constructor-fact-unchanged')
         fact_after_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in fact_after.iter('node')))
         assert '9 ч' in fact_after_text and '18 заказов' in fact_after_text, fact_after_text

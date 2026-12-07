@@ -153,13 +153,17 @@ def tap_node(name):
 
 
 
-def tap_visible_node(name, attempts=16):
+def tap_visible_node(name, attempts=16, direction="down"):
     """Scroll a requested control above the fixed navigation before tapping it.
 
     Android exposes off-screen WebView controls in UiAutomator's tree. Tapping
     their stale/off-screen bounds can hit the fixed FAB, so only tap after the
     control is fully inside the viewport and above the bottom navigation.
+    ``direction`` describes page movement, allowing a caller to return to a
+    control near the top after moving down to lower controls.
     """
+    if direction not in ("up", "down"):
+        raise ValueError(f"Unsupported scroll direction: {direction}")
     dimensions = re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))
     if not dimensions:
         raise AssertionError("Unable to read emulator screen size")
@@ -181,6 +185,8 @@ def tap_visible_node(name, attempts=16):
         end_y = int(height * .30)
         if start_y <= end_y:
             start_y, end_y = int(height * .72), int(height * .25)
+        if direction == "up":
+            start_y, end_y = end_y, start_y
         adb("shell", "input", "swipe", str(width // 2), str(start_y),
             str(width // 2), str(end_y), "350")
     raise AssertionError(f"UI node did not enter the visible area above bottom navigation: {name}")
