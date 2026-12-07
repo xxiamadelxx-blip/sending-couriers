@@ -22,7 +22,7 @@ parser.add_argument('--phase', choices=['before', 'after'], required=True)
 parser.add_argument('--focus', choices=['full', 'delta', 'content', 'forecast'], default='full')
 args = parser.parse_args()
 # Keep before snapshots compatible with the older Settings copy.
-SETTINGS_RATE_LABEL = 'Ставка' if args.phase == 'after' else 'Ставка за час'
+SETTINGS_RATE_LABEL = 'Ставка за час'
 out = device.ROOT / 'qa-results' / ('ui-' + args.phase)
 out.mkdir(parents=True, exist_ok=True)
 device.OUT = out
