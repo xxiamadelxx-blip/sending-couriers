@@ -105,7 +105,7 @@ def transfer_version(tools, apk):
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--sdk', default=os.environ.get('ANDROID_SDK_ROOT') or os.environ.get('ANDROID_HOME') or str(ROOT.parent / 'tools/android-sdk'))
-parser.add_argument('--output', default=str(ROOT.parent / 'artifacts/Courier-Finance-1.7.49.apk'))
+parser.add_argument('--output', default=str(ROOT.parent / 'artifacts/Courier-Finance-1.7.50.apk'))
 parser.add_argument('--variant', choices=('release', 'transferRelease'))
 parser.add_argument('--test-signing', action='store_true', help='Use an isolated QA key; never suitable for app updates.')
 parser.add_argument('--signing-archive', help='Private copy of the original signer archive (or COURIER_SIGNING_ARCHIVE).')

@@ -87,8 +87,8 @@ class AndroidReleaseContractTest(unittest.TestCase):
 
     def test_m4_workflow_checks_the_current_transfer_candidate(self):
         workflow = (ROOT / ".github/workflows/m4-offline-video-ocr.yml").read_text(encoding="utf-8")
-        self.assertIn("name='ru.courier.finance.transfer' versionCode='63' versionName='1.7.49'", workflow)
-        self.assertIn("Courier-Finance-Transfer-1.7.49-unsigned.apk", workflow)
+        self.assertIn("name='ru.courier.finance.transfer' versionCode='64' versionName='1.7.50'", workflow)
+        self.assertIn("Courier-Finance-Transfer-1.7.50-unsigned.apk", workflow)
         self.assertNotIn("versionCode='61' versionName='1.7.47'", workflow)
 
     def test_m4_screen_off_run_enables_kvm_on_the_candidate_branch(self):
