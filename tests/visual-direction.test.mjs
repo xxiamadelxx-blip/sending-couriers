@@ -86,3 +86,10 @@ test('all nine Unslop passes have concrete CSS and product copy signals',()=>{
   assert.doesNotMatch(css,/transition\s*:\s*all|animate-pulse/);
   assert.match(js,/function orderWord\(value\) \{ return plural\(value,/);
 });
+
+test('Forecast and Settings use the application palette in both themes',()=>{
+  const palette=css.slice(css.indexOf('/* Reference fidelity pass'));
+  assert.match(palette,/#app\.settings-page,\s*#app\.forecast-page\s*\{\s*--screen-panel:var\(--surface\);\s*--screen-control:var\(--field\);\s*--screen-rule:var\(--line\);\s*\}/);
+  const localPaint=/:root:not\(\[data-theme="light"\]\)[^{]*#app\.(?:settings|forecast)-page[^{]*\{[^}]*(?:--bg|--screen-panel|--screen-control|--screen-rule)\s*:/;
+  assert.doesNotMatch(palette,localPaint);
+});
