@@ -3,10 +3,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from qa.run_ui_gates import execute_pipeline
+from qa.run_ui_gates import execute_pipeline, gate_commands
 
 
 class IndependentAndroidGateTests(unittest.TestCase):
+    def test_transfer_gate_uses_latest_signed_release_as_baseline(self):
+        command = gate_commands('candidate.apk', 'prior.apk', 'new.apk')['transfer_upgrade'][0]
+        self.assertIn('--release-pair', command)
+        self.assertEqual(command[-1], '1.7.50-to-1.7.51')
+
     def test_failed_accessibility_and_form_do_not_skip_xlsx_or_upgrade(self):
         seen = []
 

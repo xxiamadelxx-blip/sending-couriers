@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdir, readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { chromium, executablePath } from './browser-runtime.mjs';
+
+const root=fileURLToPath(new URL('../web/',import.meta.url)).replace(/\/$/,'');
+const output=fileURLToPath(new URL('../verification/rhythm-constructor/',import.meta.url));
+const types={'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.js':'text/javascript','.ttf':'font/ttf'};
+
+test('Home constructor stays virtual, recalculates live, and leaves Fact and navigation intact',async()=>{
+  const server=createServer(async(req,res)=>{
+    try{
+      const pathname=new URL(req.url,'http://local').pathname;
+      const path=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+      if(!path.startsWith(root+sep))throw new Error('Outside web root');
+      res.setHeader('content-type',types[extname(path)]||'application/octet-stream');
+      res.end(await readFile(path));
+    }catch{res.writeHead(404);res.end('Not found');}
+  }).listen(0,'127.0.0.1');
+  await once(server,'listening');
+  let browser;
+  try{
+    await mkdir(output,{recursive:true});
+    browser=await chromium.launch({executablePath,args:['--no-sandbox','--disable-dev-shm-usage']});
+    const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:'Europe/Moscow',locale:'ru-RU',hasTouch:true});
+    const page=await context.newPage();
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.route('https://**',route=>route.abort());
+    await page.clock.setFixedTime(new Date('2026-12-07T12:00:00Z'));
+    const fixture={schemaVersion:6,settings:{theme:'dark',paymentRules:[{effectivePeriodStart:'2026-11-27',hourlyRate:440,basePace:2.1,premiumPace:3,paceBonusPercent:5,cycleBonusPercent:5}]},closures:{},entries:[
+      {id:'base-slot',date:'2026-12-07',dailyHours:10,dailyOrders:22,reward:0,tips:0,separateBonus:0,tax:0,parkCommission:0}
+    ]};
+    await page.addInitScript(value=>localStorage.setItem('courier-finance-v1',JSON.stringify(value)),fixture);
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.locator('#homeFocus').waitFor();
+    await page.evaluate(()=>document.fonts.ready);
+    assert.equal(await page.locator('#bottomNav button').count(),5);
+    assert.equal(await page.locator('#rhythmFact').getAttribute('aria-pressed'),'true');
+    const calendarColor=await page.locator('.period-calendar-icon svg').evaluate(el=>getComputedStyle(el).color);
+    const selectedModeColor=await page.locator('#rhythmFact').evaluate(el=>getComputedStyle(el).backgroundColor);
+    assert.equal(calendarColor,selectedModeColor,'period calendar SVG should use the Shift Control orange accent');
+    await page.screenshot({path:resolve(output,'390-fact.png'),fullPage:true});
+
+    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('courier-finance-v1')));
+    const savedFacts=JSON.stringify(saved.entries), savedSettings=JSON.stringify(saved.settings), savedClosures=JSON.stringify(saved.closures), savedForecast=JSON.stringify(saved.forecast);
+    await page.getByRole('button',{name:'Конструктор'}).click();
+    assert.equal(await page.locator('#rhythmConstructor').getAttribute('aria-pressed'),'true');
+    assert.match(await page.locator('.simulation-banner').innerText(),/СИМУЛЯЦИЯ.*не изменяет фактические данные/);
+    assert.equal(await page.locator('#constructorPace strong').innerText(),'2,20');
+    assert.equal(await page.locator('#constructorHours').innerText(),'10 ч');
+    assert.equal(await page.locator('#constructorOrders').innerText(),'22');
+    assert.equal(await page.locator('#paceSlotResult').innerText(),'8 заказов',JSON.stringify(await page.locator('#paceSlotHours').evaluate(el=>({value:el.value,duration:document.querySelector('#paceSlotDuration')?.textContent}))));
+    assert.equal(await page.locator('#paceSlotFactResult').innerText(),'9 заказов');
+    assert.equal(await page.locator('#paceSlotIdle').innerText(),'28 мин');
+    await page.getByRole('button',{name:'Увеличить на 30 минут'}).click();
+    assert.equal(await page.locator('#paceSlotHours').inputValue(),'4.5');
+    assert.equal(await page.locator('#paceSlotResult').innerText(),'9 заказов');
+    assert.equal(await page.locator('#paceSlotFactResult').innerText(),'10 заказов');
+    await page.getByRole('button',{name:'Уменьшить на 30 минут'}).click();
+    assert.equal(await page.locator('#paceSlotHours').inputValue(),'4');
+    await page.screenshot({path:resolve(output,'390-constructor.png'),fullPage:true});
+    await page.locator('#simHours').scrollIntoViewIfNeeded();
+    const headingGeometry=await page.locator('.constructor-input-row').first().evaluate(row=>{
+      const label=row.querySelector('label').getBoundingClientRect(), step=row.querySelector('.constructor-input-heading span').getBoundingClientRect();
+      return {labelBottom:label.bottom,stepTop:step.top};
+    });
+    assert.ok(headingGeometry.labelBottom<=headingGeometry.stepTop,'hour label and step hint should not overlap');
+    await page.screenshot({path:resolve(output,'390-constructor-controls.png')});
+
+    await page.getByRole('button',{name:'Увеличить часы на 30 минут'}).click();
+    assert.equal(await page.locator('#simHours').inputValue(),'10:30');
+    assert.equal(await page.locator('#constructorHours').innerText(),'10 ч 30 мин');
+    assert.equal(await page.locator('#constructorAdditionalOrders').innerText(),'Для цели периода нужно ещё 1 заказ');
+    await page.locator('#simHours').fill('10:20');
+    assert.equal(await page.locator('#constructorHours').innerText(),'10 ч 20 мин');
+    await page.locator('#simOrders').fill('21');
+    assert.equal(await page.locator('#constructorOrders').innerText(),'21');
+    assert.match(await page.locator('#simHoursHelp').innerText(),/Изменение \+20 мин/);
+    await page.locator('#constructorReset').click();
+    assert.equal(await page.locator('#simHours').inputValue(),'10:00');
+    assert.equal(await page.locator('#simOrders').inputValue(),'22');
+
+    await page.locator('#simHours').fill('0');
+    await page.locator('#simOrders').fill('0');
+    await page.getByRole('button',{name:'Уменьшить часы на 30 минут'}).click();
+    await page.getByRole('button',{name:'Уменьшить заказы на 1'}).click();
+    assert.equal(await page.locator('#simHours').inputValue(),'0:00');
+    assert.equal(await page.locator('#simOrders').inputValue(),'0');
+    assert.equal(await page.locator('#constructorPace strong').innerText(),'—');
+    assert.equal(await page.locator('#constructorTimeMargin').innerText(),'Запас времени нельзя оценить без отработанных часов');
+    await page.locator('#constructorReset').click();
+
+    await page.getByRole('button',{name:'Увеличить часы на 30 минут'}).click();
+    await page.getByRole('button',{name:'Увеличить заказы на 1'}).click();
+    await page.locator('#rhythmFact').click();
+    assert.equal(await page.locator('#summaryHours').innerText(),'10 ч');
+    assert.equal(await page.locator('#summaryOrders').innerText(),'22');
+    await page.locator('#rhythmConstructor').click();
+    assert.equal(await page.locator('#simHours').inputValue(),'10:30');
+    assert.equal(await page.locator('#simOrders').inputValue(),'23');
+    const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('courier-finance-v1')));
+    assert.equal(JSON.stringify(after.entries),savedFacts,'constructor must not modify actual slots');
+    assert.equal(JSON.stringify(after.settings),savedSettings,'constructor must not modify settings');
+    assert.equal(JSON.stringify(after.closures),savedClosures,'constructor must not modify period closures');
+    assert.equal(JSON.stringify(after.forecast),savedForecast,'constructor must not alter forecast history or calibration');
+
+    await page.locator('#navAddSlot').click();
+    await page.locator('#dailyHours').fill('1');
+    await page.locator('#dailyOrders').fill('2');
+    await page.locator('#reward').fill('0');
+    await page.locator('#saveDay').click();
+    await page.locator('#navSummary').click();
+    assert.equal(await page.locator('#rhythmConstructor').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#constructorHours').innerText(),'11 ч 30 мин','new actual hours must refresh the base while preserving +30 virtual minutes');
+    assert.equal(await page.locator('#constructorOrders').innerText(),'25','new actual orders must refresh the base while preserving +1 virtual order');
+    await page.locator('#navSettings').click();
+    await page.locator('#basePace').fill('2.3');
+    await page.locator('#savePaymentTerms').click();
+    await page.locator('#navSummary').click();
+    assert.equal(await page.locator('#constructorAdditionalOrders').innerText(),'Для цели периода нужно ещё 2 заказа','constructor must follow the configured target after it changes');
+    assert.deepEqual(errors,[]);
+    await context.close();
+  }finally{
+    await browser?.close();
+    await new Promise(resolve=>server.close(resolve));
+  }
+});

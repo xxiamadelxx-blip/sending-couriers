@@ -4,7 +4,8 @@ import {
   upsertEntry, mergeImport, parseCycleIncomeReport, parseMoney, parseHours, markdownReport, deductionChecks,
   TAX_PERCENT_MIN, TAX_PERCENT_MAX, PARK_COMMISSION_PERCENT,
   calculatePremiumCycle, updateSettings, setPaymentTerms, paymentTermsFor, paymentSettingsDraft, applyPaymentTermsFromDate,
-  goalText, percentText, APP_VERSION, slotOrdersAtPace
+  goalText, percentText, APP_VERSION, slotOrdersAtPace, parseRhythmDurationSeconds, formatRhythmDuration,
+  calculateRhythmMetrics, calculateRhythmSlotPlan
 } from './core.mjs';
 import { icon } from './icons.mjs';
 import {periodDayMarkup} from './period-day-view.mjs';
@@ -17,6 +18,7 @@ import { intervalField, bindIntervals, intervalValue } from './interval-control.
 import { withSlotWorkingTime } from './slot-work.mjs';
 import { trackSlotTextSelection } from './slot-resume.mjs';
 import {importLiveCapture, prepareLiveCaptureCorrection} from './live-capture.mjs';
+import {createRhythmSimulationState} from './rhythm-simulation.mjs';
 
 const $ = selector => document.querySelector(selector);
 const app = $('#app');
@@ -35,6 +37,8 @@ document.addEventListener('click', event => {
 }, true);
 const SLOT_PACE = 2.1;
 const PACE_SLOT_HOURS_KEY = 'shift-control:slot-target-hours';
+const rhythmSimulation = createRhythmSimulationState();
+let rhythmMode = 'fact';
 let paceSlotHours = 4;
 try {
   const savedHours = Number(localStorage.getItem(PACE_SLOT_HOURS_KEY));
@@ -71,6 +75,7 @@ function persist(next, quiet = false) {
   applyAppearance();
   if (!quiet) feedback('success');
   warmForecast();
+  if (view === 'summary' && rhythmMode === 'constructor') refreshConstructorCard();
 }
 function warmForecast() {
   if(!state)return;let key;try{key=forecastKey(state.forecast);}catch(error){if(oldNightPlan(error))return;throw error;}if(key===requestedModel)return;requestedModel=key;
@@ -459,10 +464,11 @@ function summary() {
   if(!leaveForecast())return;
   app.className = 'overview'; view = 'summary'; editingId = null;
   const s = calculate(state, selectedPeriod), payout = calculatePeriodPayout(state, selectedPeriod), cycle = calculatePremiumCycle(state, cycleDate());
+  rhythmSimulation.valuesFor(selectedPeriod,rhythmFacts(s));
   const gap = s.pace == null ? null : s.requiredOrders - s.orders;
   app.innerHTML=summaryMarkup(s,payout,cycle,gap,selectedPeriod);
   bottomNav('summary'); drawPaceGauge(s.pace, s.terms.basePace,s.paymentConditions.paceMet);
-  bindPaceSlot();
+  bindHomeRhythm(s,gap);
   $('#homeEmptyAdd')?.addEventListener('click',()=>form());
   $('#choosePeriod').addEventListener('click', history);
   $('#export').addEventListener('click', openExportDialog); resetScroll();
@@ -486,6 +492,105 @@ function summary() {
   });refreshWeather();
 }
 
+function bindHomeRhythm(s,gap) {
+  $('#rhythmFact')?.addEventListener('click',()=>{if(rhythmMode!=='fact'){rhythmMode='fact';refreshConstructorCard();}});
+  $('#rhythmConstructor')?.addEventListener('click',()=>{if(rhythmMode!=='constructor'){rhythmMode='constructor';refreshConstructorCard();}});
+  bindPaceSlot();
+  if (rhythmMode==='constructor') bindRhythmConstructor(s);
+}
+function refreshConstructorCard() {
+  if (view!=='summary'||!state) return;
+  const s=calculate(state,selectedPeriod), gap=s.pace==null?null:s.requiredOrders-s.orders;
+  const host=$('#homeFocus');
+  if (!host) return;
+  host.outerHTML=homeRhythmMarkup(s,gap);
+  if (rhythmMode==='fact') drawPaceGauge(s.pace,s.terms.basePace,s.paymentConditions.paceMet);
+  bindHomeRhythm(s,gap);
+}
+function constructorScenario(s) {
+  const scenario=rhythmScenario(s);
+  if (!scenario.values.known) return scenario;
+  scenario.slotPlan=calculateRhythmSlotPlan({
+    hoursSeconds:scenario.values.hoursSeconds,orders:scenario.values.orders,slotHours:paceSlotHours,
+    targetPace:s.terms.basePace,factualHoursSeconds:scenario.facts.hoursSeconds,factualOrders:scenario.facts.orders,
+    hiddenMinutes:s.hiddenMinutes
+  });
+  return scenario;
+}
+function updateConstructorCard(s) {
+  const scenario=constructorScenario(s), metricsHost=$('#constructorMetrics');
+  if (metricsHost) metricsHost.outerHTML=constructorMetricsMarkup(s,scenario);
+  const hoursInput=$('#simHours'), ordersInput=$('#simOrders');
+  if (scenario.values.known) {
+    const hoursDelta=scenario.values.hoursSeconds-scenario.facts.hoursSeconds;
+    const ordersDelta=scenario.values.orders-scenario.facts.orders;
+    if (hoursInput && document.activeElement!==hoursInput) hoursInput.value=rhythmInputTime(scenario.values.hoursSeconds);
+    if (ordersInput && document.activeElement!==ordersInput) ordersInput.value=String(scenario.values.orders);
+    const hoursHelp=$('#simHoursHelp'), ordersHelp=$('#simOrdersHelp');
+    if (hoursHelp) hoursHelp.textContent=`Факт ${formatRhythmDuration(scenario.facts.hoursSeconds)} · Изменение ${signedRhythmDuration(hoursDelta)} · формат ЧЧ:ММ`;
+    if (ordersHelp) ordersHelp.textContent=`Факт ${scenario.facts.orders} ${orderWord(scenario.facts.orders)} · Изменение ${ordersDelta===0?'без изменений':`${ordersDelta>0?'+':''}${ordersDelta} ${orderWord(Math.abs(ordersDelta))}`}`;
+    drawPaceGauge(scenario.metrics.pace,s.terms.basePace,scenario.metrics.targetState!=='below');
+  }
+  updateConstructorSlotPlan(s,scenario);
+}
+function updateConstructorSlotPlan(s,scenario=constructorScenario(s)) {
+  const slider=$('#paceSlotHours');
+  if (!slider) return;
+  const hours=slider.valueAsNumber;
+  const duration=formatRhythmDuration(Math.round(hours*3600));
+  $('#paceSlotDuration').textContent=duration;
+  slider.setAttribute('aria-valuetext',duration);
+  const target=$('#paceSlotResult'), factual=$('#paceSlotFactResult'), idle=$('#paceSlotIdle');
+  if (!scenario.values.known) {
+    if (target) target.value='—';
+    if (factual) factual.textContent='—';
+    if (idle) idle.textContent='—';
+    return;
+  }
+  const plan=calculateRhythmSlotPlan({
+    hoursSeconds:scenario.values.hoursSeconds,orders:scenario.values.orders,slotHours:hours,
+    targetPace:s.terms.basePace,factualHoursSeconds:scenario.facts.hoursSeconds,factualOrders:scenario.facts.orders,
+    hiddenMinutes:s.hiddenMinutes
+  });
+  if (target) target.value=`${plan.targetOrdersNeeded} ${orderWord(plan.targetOrdersNeeded)}`;
+  if (factual) factual.textContent=plan.factualPaceOrdersNeeded==null?'—':`${plan.factualPaceOrdersNeeded} ${orderWord(plan.factualPaceOrdersNeeded)}`;
+  if (idle) idle.textContent=formatRhythmDuration(plan.noOrderMinutes*60);
+}
+function bindRhythmConstructor(s) {
+  const hoursInput=$('#simHours'), ordersInput=$('#simOrders');
+  if (!hoursInput || !ordersInput) return;
+  const current=()=>rhythmSimulation.valuesFor(selectedPeriod,rhythmFacts(s));
+  const commit=(hoursSeconds,orders)=>{
+    const facts=rhythmFacts(s);
+    if (!facts.known) return;
+    rhythmSimulation.setValues(selectedPeriod,facts,{hoursSeconds:Math.max(0,hoursSeconds),orders:Math.max(0,orders)});
+    updateConstructorCard(s);
+  };
+  const clearError=(input,error)=>{input.removeAttribute('aria-invalid');if(error){error.hidden=true;error.textContent='';}};
+  const setError=(input,error,message)=>{input.setAttribute('aria-invalid','true');if(error){error.hidden=false;error.textContent=message;}};
+  const hoursError=$('#simHoursError'), ordersError=$('#simOrdersError');
+  hoursInput.addEventListener('input',()=>{
+    try {const seconds=parseRhythmDurationSeconds(hoursInput.value);const values=current();commit(seconds,values.orders);clearError(hoursInput,hoursError);}
+    catch(error){setError(hoursInput,hoursError,error.message);}
+  });
+  hoursInput.addEventListener('change',()=>{
+    if (hoursInput.getAttribute('aria-invalid')==='true') {const values=current();hoursInput.value=values.known?rhythmInputTime(values.hoursSeconds):'';clearError(hoursInput,hoursError);}
+  });
+  ordersInput.addEventListener('input',()=>{
+    const raw=ordersInput.value.trim();
+    if (!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw))||Number(raw)>1_000_000) {setError(ordersInput,ordersError,'Введите целое число заказов от 0 до 1 000 000.');return;}
+    const values=current();commit(values.hoursSeconds,Number(raw));clearError(ordersInput,ordersError);
+  });
+  ordersInput.addEventListener('change',()=>{
+    if (ordersInput.getAttribute('aria-invalid')==='true') {const values=current();ordersInput.value=values.known?String(values.orders):'';clearError(ordersInput,ordersError);}
+  });
+  $('#simHoursLess')?.addEventListener('click',()=>{const v=current();if(v.known)commit(Math.max(0,v.hoursSeconds-1800),v.orders);});
+  $('#simHoursMore')?.addEventListener('click',()=>{const v=current();if(v.known)commit(Math.min(35_999_999,v.hoursSeconds+1800),v.orders);});
+  $('#simOrdersLess')?.addEventListener('click',()=>{const v=current();if(v.known)commit(v.hoursSeconds,Math.max(0,v.orders-1));});
+  $('#simOrdersMore')?.addEventListener('click',()=>{const v=current();if(v.known)commit(v.hoursSeconds,Math.min(1_000_000,v.orders+1));});
+  $('#constructorReset')?.addEventListener('click',()=>{rhythmSimulation.reset(selectedPeriod);updateConstructorCard(s);});
+  updateConstructorCard(s);
+}
 function bindPaceSlot() {
   const slider = $('#paceSlotHours');
   if (!slider) return;
@@ -503,7 +608,8 @@ function bindPaceSlot() {
     const orders = slotOrdersAtPace(paceSlotHours, SLOT_PACE);
     durationLabel.textContent = duration;
     slider.setAttribute('aria-valuetext', duration);
-    result.value = `${orders} ${orderWord(orders)}`;
+    if (rhythmMode==='constructor') updateConstructorSlotPlan(calculate(state,selectedPeriod));
+    else result.value = `${orders} ${orderWord(orders)}`;
     less.disabled = paceSlotHours === minimum;
     more.disabled = paceSlotHours === maximum;
   };
@@ -537,7 +643,7 @@ function bindPaceSlot() {
 
 function summaryMarkup(s,payout,cycle,gap,selectedPeriod) {
   const emptyDashboard=!s.entries.length&&!s.closure;
-  return `<header class="overview-top"><div class="overview-toolbar">${weatherWidget()}<div class="header-tools"><button class="export-icon" id="export" type="button" aria-label="Экспорт для ChatGPT" title="Экспорт для ChatGPT">${icons.share}</button>${themeButton()}</div></div><h1>Рабочий ритм</h1><button class="period-button" id="choosePeriod" type="button" aria-label="Выбрать расчётный период">${icon.calendar}${esc(periodLabel(selectedPeriod))}${icons.down}</button>${s.closure?'<p class="summary-close-status">Период закрыт</p>':''}</header>
+  return `<header class="overview-top"><div class="overview-toolbar">${weatherWidget()}<div class="header-tools"><button class="export-icon" id="export" type="button" aria-label="Экспорт для ChatGPT" title="Экспорт для ChatGPT">${icons.share}</button>${themeButton()}</div></div><h1>Рабочий ритм</h1><button class="period-button" id="choosePeriod" type="button" aria-label="Выбрать расчётный период"><span class="period-calendar-icon" aria-hidden="true">${icon.calendar}</span>${esc(periodLabel(selectedPeriod))}${icons.down}</button>${s.closure?'<p class="summary-close-status">Период закрыт</p>':''}</header>
     <div id="homeDeck" class="home-stack">${emptyDashboard ? homeEmptyMarkup() : homeFilledMarkup(s,payout,cycle,gap)}</div>`;
 }
 
@@ -551,23 +657,59 @@ function homeEmptyMarkup() {
   </section>`;
 }
 
+function rhythmFacts(s) {
+  if (!s.entries.length && s.hours == null && s.orders == null) return {known:true,hoursSeconds:0,orders:0,empty:true};
+  const known = s.hours != null && s.orders != null;
+  return {known,hoursSeconds:known ? Math.round(s.hours * 3600) : null,orders:known ? s.orders : null,empty:false};
+}
+function rhythmScenario(s) {
+  const facts = rhythmFacts(s);
+  const values = rhythmSimulation.valuesFor(selectedPeriod,facts);
+  const metrics = values.known ? calculateRhythmMetrics({
+    hoursSeconds:values.hoursSeconds,orders:values.orders,targetPace:s.terms.basePace,
+    factualHoursSeconds:facts.hoursSeconds,factualOrders:facts.orders,hiddenMinutes:s.hiddenMinutes
+  }) : null;
+  return {facts,values,metrics};
+}
+function rhythmInputTime(seconds) {
+  const hours=Math.floor(seconds/3600), minutes=Math.floor(seconds%3600/60), remainder=seconds%60;
+  return `${hours}:${String(minutes).padStart(2,'0')}${remainder?':'+String(remainder).padStart(2,'0'):''}`;
+}
+function signedRhythmDuration(seconds) {
+  if (seconds === 0) return 'без изменений';
+  return `${seconds > 0 ? '+' : '−'}${formatRhythmDuration(Math.abs(seconds))}`;
+}
+function rhythmPercent(metrics) { return metrics?.targetPercent == null ? '—' : `${Math.round(metrics.targetPercent)}%`; }
+function constructorMetricsMarkup(s,scenario=rhythmScenario(s)) {
+  if (!scenario.values.known) return '<div class="constructor-metrics" id="constructorMetrics"><p class="constructor-incomplete" role="status">Фактические часы или заказы периода не заполнены. Симуляция начнётся, когда оба показателя будут известны.</p></div>';
+  const {values,metrics}=scenario, difference=metrics.ordersDifference;
+  const status=difference>0?'Сверх нормы':difference<0?'До нормы':metrics.targetState==='exact'?'Цель соблюдена':metrics.targetState==='unknown'?'Темп не оценён':'Норма достигнута';
+  const timeStatus=metrics.targetState==='unknown'?'Запас времени нельзя оценить без отработанных часов':metrics.targetState==='exact'?'Темп точно на целевом уровне':metrics.timeMarginMinutes>0?'Запас времени без заказов: '+reserveText(metrics.timeMarginMinutes):metrics.timeMarginMinutes<0?'Превышено допустимое время: '+reserveText(-metrics.timeMarginMinutes):metrics.targetState==='below'?'Превышение допустимого времени: менее 1 мин':'Запас времени без заказов: менее 1 мин';
+  const paceDelta=metrics.paceDelta==null?'Нет фактического темпа для сравнения':`Изменение темпа к факту: ${metrics.paceDelta>0?'+':metrics.paceDelta<0?'−':''}${paceText(Math.abs(metrics.paceDelta))} заказа/ч`;
+  return `<div class="constructor-metrics" id="constructorMetrics" aria-live="polite"><div class="pace-hero"><div><h2 id="paceTitle">Расчётный темп</h2><p id="constructorPace" class="hero-pace"><strong>${paceText(metrics.pace)}</strong> заказа/ч</p></div><div class="gauge"><canvas id="paceGauge" role="img" aria-label="${metrics.pace==null?'Пока нет данных о темпе':`Выполнение нормы: ${Math.round(metrics.targetPercent)}%`}"></canvas><div class="gauge-label" data-state="${metrics.targetState==='below'?'below':'other'}"><strong>${rhythmPercent(metrics)}</strong><span>Цель ${goalText(s.terms.basePace)}<br>заказа/ч</span></div></div></div><div class="meters" aria-label="Моделируемые часы и заказы"><div class="meter">${icon.clock}<div><p class="meter-value" id="constructorHours">${formatRhythmDuration(values.hoursSeconds)}</p><p class="meter-label">отработано · симуляция</p></div></div><div class="meter">${icon.package}<div><p class="meter-value"><span id="constructorOrders">${values.orders}</span><span class="orders-unit"> ${orderWord(values.orders)}</span></p><p class="meter-label">выполнено · симуляция</p></div></div></div><div class="pace-block"><div class="norm-row" data-state="${difference===0?'exact':difference>0?'above':'below'}">${icon.target}<span>${status}</span><div><strong>${difference>0?'+':''}${Math.abs(difference)} ${orderWord(Math.abs(difference))}</strong></div></div><p class="reserve-line" id="constructorTimeMargin">${timeStatus}</p><p class="constructor-pace-change" id="constructorPaceChange">${paceDelta}</p><p class="constructor-additional-orders" id="constructorAdditionalOrders">${metrics.additionalOrdersNeeded?`Для цели периода нужно ещё ${metrics.additionalOrdersNeeded} ${orderWord(metrics.additionalOrdersNeeded)}`:'Дополнительные заказы для цели периода не нужны'}</p></div></div>`;
+}
+function homeRhythmMarkup(s,gap) {
+  const fact=rhythmMode==='fact';
+  return `<section class="home-focus" aria-label="Темп периода" id="homeFocus"><div class="rhythm-mode-switch" role="group" aria-label="Режим показателей"><button id="rhythmFact" type="button" aria-pressed="${fact}">Факт</button><button id="rhythmConstructor" type="button" aria-pressed="${!fact}">Конструктор</button></div>${fact?homeFactRhythmMarkup(s,gap):homeConstructorRhythmMarkup(s)}</section>`;
+}
+function homeFactRhythmMarkup(s,gap) {
+  const difference=gap==null?null:Math.abs(gap);
+  // Keep the factual card's existing metrics, visual hierarchy, and slider intact.
+  return `<section class="rhythm" aria-labelledby="paceTitle"><div class="pace-hero"><div><h2 id="paceTitle" tabindex="-1">Темп периода</h2><p id="summaryPace" class="hero-pace" tabindex="-1"><strong class="${paceText(s.pace).length>7?'wide':paceText(s.pace).length>5?'compact':''}">${paceText(s.pace)}</strong> заказа/ч</p></div><div class="gauge"><canvas id="paceGauge" role="img" aria-label="${s.pace==null?'Пока нет данных о темпе':`Выполнение нормы: ${Math.round(s.pace/s.terms.basePace*100)}%`}"></canvas><div class="gauge-label" data-state="${s.paymentConditions.paceMet===false?'below':'other'}"><strong>${s.pace==null?'—':Math.round(s.pace/s.terms.basePace*100)+'%'}</strong><span>Цель ${goalText(s.terms.basePace)}<br>заказа/ч</span></div></div></div><div class="meters" aria-label="Сумма часов и заказов за период"><div class="meter">${icon.clock}<div><p class="meter-value${meterSize(hoursText(s.hours))}" id="summaryHours" tabindex="-1">${hoursText(s.hours)}<span class="unit"> ч</span></p><p class="meter-label">отработано</p></div></div><div class="meter">${icon.package}<div><p class="meter-value${meterSize(s.orders)}" tabindex="-1"><span id="summaryOrders">${s.orders??'—'}</span><span class="orders-unit"> ${s.orders==null?'заказов':orderWord(s.orders)}</span></p><p class="meter-label">выполнено</p></div></div></div><div class="pace-block"><div class="norm-row">${icon.target}<span>${gap<0?'Сверх нормы':'До нормы'}</span><div><strong>${gap<0?'+':''}${difference??'—'}${difference==null?'':' '+orderWord(difference)}</strong></div></div>${s.reserve!=null&&s.reserve>0?'<p class="reserve-line" id="summaryReserve">Запас времени без заказов: '+reserveText(s.reserve)+'</p>':''}${s.pace!=null&&!s.matchedCounters?'<p class="hint" id="paceNote">Неполные данные · темп по введённым итогам</p>':''}<div class="pace-slot"><div class="pace-slot-row"><label for="paceSlotHours">Длительность слота</label><div class="pace-slot-adjust"><button id="paceSlotLess" type="button" aria-label="Уменьшить на 30 минут">−</button><strong id="paceSlotDuration"></strong><button id="paceSlotMore" type="button" aria-label="Увеличить на 30 минут">+</button></div></div><div class="pace-slot-track"><input id="paceSlotHours" type="range" min="0.5" max="24" step="0.5" value="${paceSlotHours}" aria-describedby="paceSlotTarget"></div><div class="pace-slot-row"><span id="paceSlotTarget">Для темпа ${goalText(SLOT_PACE)}</span><output id="paceSlotResult" for="paceSlotHours"></output></div></div></div></section>`;
+}
+function homeConstructorRhythmMarkup(s) {
+  const scenario=rhythmScenario(s), {facts,values}=scenario, disabled=!values.known;
+  const hoursValue=values.known?rhythmInputTime(values.hoursSeconds):'';
+  const ordersValue=values.known?String(values.orders):'';
+  const hoursDelta=values.known?signedRhythmDuration(values.hoursSeconds-facts.hoursSeconds):'—';
+  const ordersDelta=values.known?(values.orders-facts.orders===0?'без изменений':`${values.orders-facts.orders>0?'+':''}${values.orders-facts.orders} ${orderWord(Math.abs(values.orders-facts.orders))}`):'—';
+  const actualFacts=facts.empty?'Записей в периоде нет · расчёт начинается с 0':`Факт периода: ${facts.known?formatRhythmDuration(facts.hoursSeconds)+' · '+facts.orders+' '+orderWord(facts.orders):'данные неполные'}`;
+  return `<section class="rhythm constructor-rhythm" aria-label="Конструктор рабочего ритма"><p class="simulation-banner" role="note">СИМУЛЯЦИЯ · не изменяет фактические данные</p>${constructorMetricsMarkup(s,scenario)}<div class="constructor-inputs"><div class="constructor-input-row"><div class="constructor-input-heading"><label for="simHours">Отработанные часы</label><span>Шаг 30 минут</span></div><div class="constructor-input-control"><button id="simHoursLess" type="button" aria-label="Уменьшить часы на 30 минут" ${disabled?'disabled':''}>−</button><input id="simHours" type="text" inputmode="decimal" autocomplete="off" value="${esc(hoursValue)}" aria-describedby="simHoursHelp" ${disabled?'disabled':''}><button id="simHoursMore" type="button" aria-label="Увеличить часы на 30 минут" ${disabled?'disabled':''}>+</button></div><small id="simHoursHelp">${disabled?'Недостаточно исходных фактов.':'Факт '+(facts.known?formatRhythmDuration(facts.hoursSeconds):'—')+' · Изменение '+hoursDelta+' · формат ЧЧ:ММ'}</small><small class="constructor-input-error" id="simHoursError" role="alert" hidden></small></div><div class="constructor-input-row"><div class="constructor-input-heading"><label for="simOrders">Количество заказов</label><span>Шаг 1 заказ</span></div><div class="constructor-input-control"><button id="simOrdersLess" type="button" aria-label="Уменьшить заказы на 1" ${disabled?'disabled':''}>−</button><input id="simOrders" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${esc(ordersValue)}" aria-describedby="simOrdersHelp" ${disabled?'disabled':''}><button id="simOrdersMore" type="button" aria-label="Увеличить заказы на 1" ${disabled?'disabled':''}>+</button></div><small id="simOrdersHelp">${disabled?'Недостаточно исходных фактов.':'Факт '+facts.orders+' '+orderWord(facts.orders)+' · Изменение '+ordersDelta}</small><small class="constructor-input-error" id="simOrdersError" role="alert" hidden></small></div></div><div class="constructor-reset-row"><span>${esc(actualFacts)}</span><button id="constructorReset" type="button" ${disabled?'disabled':''}>Сбросить к факту</button></div><div class="pace-slot constructor-slot"><div class="pace-slot-row"><label for="paceSlotHours">Длительность будущего слота</label><div class="pace-slot-adjust"><button id="paceSlotLess" type="button" aria-label="Уменьшить на 30 минут">−</button><strong id="paceSlotDuration"></strong><button id="paceSlotMore" type="button" aria-label="Увеличить на 30 минут">+</button></div></div><div class="pace-slot-track"><input id="paceSlotHours" type="range" min="0.5" max="24" step="0.5" value="${paceSlotHours}" aria-describedby="paceSlotTarget"></div><div class="pace-slot-row"><span id="paceSlotTarget">После слота · цель ${goalText(s.terms.basePace)}</span><output id="paceSlotResult" for="paceSlotHours"></output></div><div class="constructor-slot-details"><div><span>Для сохранения фактического темпа</span><strong id="paceSlotFactResult">—</strong></div><div><span>Можно без заказов в слоте</span><strong id="paceSlotIdle">—</strong></div></div></div></section>`;
+}
 function homeFilledMarkup(s,payout,cycle,gap) {
-  const difference = gap == null ? null : Math.abs(gap);
-  // WebView 124 prunes passive readouts without tabindex. Keep them accessible
-  // without adding stops to keyboard navigation.
-  return `<section class="home-focus" aria-label="Темп периода"><section class="rhythm" aria-labelledby="paceTitle"><div class="pace-hero"><div><h2 id="paceTitle" tabindex="-1">Темп периода</h2><p id="summaryPace" class="hero-pace" tabindex="-1"><strong class="${paceText(s.pace).length > 7 ? 'wide' : paceText(s.pace).length > 5 ? 'compact' : ''}">${paceText(s.pace)}</strong> заказа/ч</p></div><div class="gauge"><canvas id="paceGauge" role="img" aria-label="${s.pace == null ? 'Пока нет данных о темпе' : `Выполнение нормы: ${Math.round(s.pace / s.terms.basePace * 100)}%`}"></canvas><div class="gauge-label" data-state="${s.paymentConditions.paceMet === false ? 'below' : 'other'}"><strong>${s.pace == null ? '—' : Math.round(s.pace / s.terms.basePace * 100) + '%'}</strong><span>Цель ${goalText(s.terms.basePace)}<br>заказа/ч</span></div></div></div>
-    <div class="meters" aria-label="Сумма часов и заказов за период"><div class="meter">${icon.clock}<div><p class="meter-value${meterSize(hoursText(s.hours))}" id="summaryHours" tabindex="-1">${hoursText(s.hours)}<span class="unit"> ч</span></p><p class="meter-label">отработано</p></div></div><div class="meter">${icon.package}<div><p class="meter-value${meterSize(s.orders)}" tabindex="-1"><span id="summaryOrders">${s.orders ?? '—'}</span><span class="orders-unit"> ${s.orders == null ? 'заказов' : orderWord(s.orders)}</span></p><p class="meter-label">выполнено</p></div></div></div>
-    <div class="pace-block"><div class="norm-row">${icon.target}<span>${gap < 0 ? 'Сверх нормы' : 'До нормы'}</span><div><strong>${gap < 0 ? '+' : ''}${difference ?? '—'}${difference == null ? '' : ' ' + orderWord(difference)}</strong></div></div>${s.reserve != null && s.reserve > 0 ? '<p class="reserve-line" id="summaryReserve">Запас времени без заказов: ' + reserveText(s.reserve) + '</p>' : ''}${s.pace != null && !s.matchedCounters ? '<p class="hint" id="paceNote">Неполные данные · темп по введённым итогам</p>' : ''}<div class="pace-slot">
-      <div class="pace-slot-row"><label for="paceSlotHours">Длительность слота</label><div class="pace-slot-adjust">
-        <button id="paceSlotLess" type="button" aria-label="Уменьшить на 30 минут">−</button>
-        <strong id="paceSlotDuration"></strong>
-        <button id="paceSlotMore" type="button" aria-label="Увеличить на 30 минут">+</button>
-      </div></div>
-      <div class="pace-slot-track"><input id="paceSlotHours" type="range" min="0.5" max="24" step="0.5" value="${paceSlotHours}" aria-describedby="paceSlotTarget"></div>
-      <div class="pace-slot-row"><span id="paceSlotTarget">Для темпа ${goalText(SLOT_PACE)}</span><output id="paceSlotResult" for="paceSlotHours"></output></div>
-    </div></div></section></section>${paymentStatus(s)}
-    <section class="income-hero" aria-labelledby="incomeTitle"><h2 id="incomeTitle">Общий доход</h2><div id="summaryGross">${amount(s.grossUserIncome, true)}</div><div class="income-parts"><div><span>За часы</span><strong>${esc(money(s.hourlyBase))}</strong></div><div><span>Чаевые</span><strong>${esc(money(s.tips))}</strong></div><div><span>Бонусы отдельно</span><strong>${esc(money(s.separateBonus))}</strong></div><div><span>Удержания</span><strong>${esc(money(s.deductions))}</strong></div></div><section class="payouts" aria-label="Выплаты"><div id="summaryPaid"><h2>Выплачено</h2>${amount(s.paidReward)}</div><div class="payout-owed"><div class="payout-owed-heading"><h2>Осталось выплатить</h2><div id="summaryOwed">${amount(payout.amount)}</div></div>${payout.premiumTotal > 0 && payout.amount != null ? `<div class="payout-premium-breakdown" id="summaryOwedPremium"><div><span>В том числе расчётные премии</span><strong>${esc(money(payout.premiumTotal))}</strong></div><small>За темп: ${esc(money(payout.pacePremium))}</small><small>За 12 недель: ${esc(money(payout.cyclePremium))}</small></div>` : ''}</div></section></section>
-    <section class="home-premiums detail-card"><div class="premiums-card"><span class="card-heading" role="heading" aria-level="2" tabindex="-1">Расчётные премии</span><span class="premium-teasers"><span>${icon['chart-bar']}<span>За темп · ${percentText(s.terms.paceBonusPercent)}%<strong id="summaryPacePremium" tabindex="-1">${esc(money(s.pacePremium))}</strong>${s.pace != null && s.pace < s.terms.premiumPace ? '<small class="premium-reason">Темп ниже цели ' + goalText(s.terms.premiumPace) + ' заказа/ч</small>' : ''}</span></span><span>${icon.gift}<span>${esc(cycleBonusLabel(cycle, s.terms))}<strong id="summaryCyclePremium" tabindex="-1">${esc(money(cycle.premium))}</strong></span></span></span></div>${cycle.boundaryNote ? `<details class="calculation boundary-note"><summary>Есть старые интервалы</summary><p>${esc(cycle.boundaryNote)}</p></details>` : ''}</section>
+  return `${homeRhythmMarkup(s,gap)}${paymentStatus(s)}
+    <section class="income-hero" aria-labelledby="incomeTitle"><h2 id="incomeTitle">Общий доход</h2><div id="summaryGross">${amount(s.grossUserIncome,true)}</div><div class="income-parts"><div><span>За часы</span><strong>${esc(money(s.hourlyBase))}</strong></div><div><span>Чаевые</span><strong>${esc(money(s.tips))}</strong></div><div><span>Бонусы отдельно</span><strong>${esc(money(s.separateBonus))}</strong></div><div><span>Удержания</span><strong>${esc(money(s.deductions))}</strong></div></div><section class="payouts" aria-label="Выплаты"><div id="summaryPaid"><h2>Выплачено</h2>${amount(s.paidReward)}</div><div class="payout-owed"><div class="payout-owed-heading"><h2>Осталось выплатить</h2><div id="summaryOwed">${amount(payout.amount)}</div></div>${payout.premiumTotal>0&&payout.amount!=null?`<div class="payout-premium-breakdown" id="summaryOwedPremium"><div><span>В том числе расчётные премии</span><strong>${esc(money(payout.premiumTotal))}</strong></div><small>За темп: ${esc(money(payout.pacePremium))}</small><small>За 12 недель: ${esc(money(payout.cyclePremium))}</small></div>`:''}</div></section></section>
+    <section class="home-premiums detail-card"><div class="premiums-card"><span class="card-heading" role="heading" aria-level="2" tabindex="-1">Расчётные премии</span><span class="premium-teasers"><span>${icon['chart-bar']}<span>За темп · ${percentText(s.terms.paceBonusPercent)}%<strong id="summaryPacePremium" tabindex="-1">${esc(money(s.pacePremium))}</strong>${s.pace!=null&&s.pace<s.terms.premiumPace?'<small class="premium-reason">Темп ниже цели '+goalText(s.terms.premiumPace)+' заказа/ч</small>':''}</span></span><span>${icon.gift}<span>${esc(cycleBonusLabel(cycle,s.terms))}<strong id="summaryCyclePremium" tabindex="-1">${esc(money(cycle.premium))}</strong></span></span></span></div>${cycle.boundaryNote?`<details class="calculation boundary-note"><summary>Есть старые интервалы</summary><p>${esc(cycle.boundaryNote)}</p></details>`:''}</section>
     <details class="calculation"><summary>Расчёт дохода</summary><p class="hint" id="financeHint">${esc(financeHint(s,payout))}</p></details>`;
 }
 

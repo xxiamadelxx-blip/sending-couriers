@@ -3,7 +3,7 @@
 This reflects the source at the current checkpoint; exact verification is in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
 ## Runtime
-- **Web (`web/`)**: `index.html` loads `app.mjs`; UI/navigation and storage coordination live in the app layer. `core.mjs` owns financial calculations. Forecasting, count-model preparation, import/reconciliation, period screens, weather and other UI areas are split into focused modules.
+- **Web (`web/`)**: `index.html` loads `app.mjs`; UI/navigation and storage coordination live in the app layer. `core.mjs` owns financial calculations and the shared pace/reserve rules. `rhythm-simulation.mjs` holds the Home constructor's virtual deltas in memory only. Forecasting, count-model preparation, import/reconciliation, period screens, weather and other UI areas are split into focused modules.
 - **Android (`android/src/ru/courier/finance/`)**: `MainActivity` hosts the WebView and `CourierNative` bridge, and handles platform file, export, theme, feedback and weather operations. `CourierDatabase` owns SQLite and fact mirroring. Forecast maintenance uses local WorkManager jobs.
 - **Build and checks**: `build.py` packages the app; `.github/workflows/ui-audit.yml` provides Android 35 gates. `preview.mjs` serves the same web files. `forecast-count.mjs` generates `forecast-worker-bundle.js` via `tools/generate_forecast_worker.py`; `npm test` rejects stale bundles.
 
@@ -13,6 +13,7 @@ This reflects the source at the current checkpoint; exact verification is in [PR
 3. Edits and accepted imports normalize facts, update state and recalculate. Android persists through the bridge; preview saves locally.
 4. XLSX, JSON and video imports pass through their parsers and reconciliation before updating facts. Export uses the native file/share bridge.
 5. Weather is optional external input. Failures leave saved financial data intact.
+6. Home's Fact/Constructor switch is presentation state. Constructor values are current period facts plus in-memory deltas; they never call persistence or the forecast journal. The slider reuses the selected target pace and whole-period order balance.
 
 ## Persistence and contracts
 - Preview storage: `courier-finance-v1`. Android legacy JSON: SharedPreferences `courier_finance/state`; form drafts and preferences are stored locally.

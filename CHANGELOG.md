@@ -1,5 +1,12 @@
 # Changes
 
+## 1.7.51 · Конструктор рабочего ритма (исходный кандидат)
+- В карточку рабочего ритма добавлен переключатель «Факт / Конструктор». Фактический режим сохраняет показатели и ползунок; конструктор показывает заметную пометку симуляции.
+- Виртуальные часы и заказы редактируются вручную или шагами по 30 минут / 1 заказ. Изменения пересчитывают темп, выполнение настройки цели, избыток или дефицит заказов, временной запас и требования к будущему слоту. Целевой темп берётся из действующих условий оплаты.
+- Симуляция хранит только временные разницы в памяти, не записывает факты и очищается при выборе другого периода. Новые фактические данные смещают основу сценария с сохранением виртуальной разницы.
+- Календарь в строке периода теперь оранжевый и в браузерном превью проверяется по цвету SVG. Макеты 390 px: `verification/rhythm-constructor/`.
+- Исходники подняты до 1.7.51 / code 65. JavaScript 352/352 и Python 142/142 проходят; Android 35 workflow и проверка оригинальной подписи ожидают запуска/доступа. Подписанный APK ещё не готов.
+
 ## 1.7.48 · Offline forecast and capture maintenance (candidate)
 - Refines Settings and Forecast after the owner said the first render missed the references: shared SHIFT CONTROL graphite surfaces, compact rows and switches, circular step buttons, and a non-overlapping forecast range. Removed screen-local background overrides so cards use the same theme tokens as Home and Period. The forecast always shows the video-import summary (with an explicit empty-history state) and the period-mode badge, including the actual remaining or excess order count. Keeps the five-action bottom navigation, saved hours, 30-minute slider steps, Home period row, and orange calendar/target icons. Browser screenshots use synthetic fixtures for appearance only; no APK was built.
 - Verifies the production forecast route in mobile Chromium: the visible screen calls the local count model, and the linked diagnostics show model version, saved forecast evaluations, walk-forward metrics, and JSON export. Synthetic route checks do not prove accuracy on real shifts.

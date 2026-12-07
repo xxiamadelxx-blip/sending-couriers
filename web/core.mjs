@@ -2,7 +2,7 @@ import { emptyForecast, normalizeForecast, mergeForecast, forecastReport, weekPl
 export const RATE = 360;
 export const THRESHOLD = 1.8;
 export const SCHEMA_VERSION = 6;
-export const APP_VERSION = '1.7.50';
+export const APP_VERSION = '1.7.51';
 export const MIN_PAYMENT_HOURS = 80;
 export const PREMIUM_PACE = 2.8;
 export const PREMIUM_PERCENT = 5;
@@ -64,6 +64,30 @@ export function parseHours(raw) {
   if (Number(s) > 1000000) throw new Error('Часы за день: число слишком велико.');
   return Math.round(Number(s) * 100) / 100;
 }
+export function parseRhythmDurationSeconds(raw) {
+  const value = String(raw ?? '').trim().replace(',', '.');
+  if (!value) throw new Error('Введите время в формате ЧЧ:ММ.');
+  const clock = /^(\d{1,5}):([0-5]\d)(?::([0-5]\d))?$/.exec(value);
+  let seconds;
+  if (clock) seconds = Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3] ?? 0);
+  else if (/^\d+(?:\.\d{1,6})?$/.test(value)) {
+    const decimalSeconds = Number(value) * 3600;
+    if (!Number.isSafeInteger(Math.round(decimalSeconds)) || Math.abs(decimalSeconds - Math.round(decimalSeconds)) > 1e-7)
+      throw new Error('Укажите точные часы и минуты в формате ЧЧ:ММ.');
+    seconds = Math.round(decimalSeconds);
+  } else throw new Error('Введите часы и минуты в формате ЧЧ:ММ.');
+  if (!Number.isSafeInteger(seconds) || seconds < 0 || seconds > 35_999_999) throw new Error('Продолжительность должна быть от 0 до 9 999 ч 59 мин 59 сек.');
+  return seconds;
+}
+export function formatRhythmDuration(seconds) {
+  if (!Number.isSafeInteger(seconds) || seconds < 0) return '—';
+  const parts = [];
+  const hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds % 3600 / 60), remainingSeconds = seconds % 60;
+  if (hours) parts.push(`${hours} ч`);
+  if (minutes) parts.push(`${minutes} мин`);
+  if (remainingSeconds) parts.push(`${remainingSeconds} сек`);
+  return parts.join(' ') || '0 ч';
+}
 export function ruNumber(value, options = {}) {
   if (value == null || !Number.isFinite(Number(value))) return '—';
   return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2, ...options }).format(Number(value)).replace(/\u202f/g, '\u00a0');
@@ -120,9 +144,13 @@ export function deductionChecks(input) {
   return { reward, expectedTax, expectedCommission, warnings, errors };
 }
 export function paceText(pace) { return pace == null ? '—' : ruNumber(pace,{minimumFractionDigits:2,maximumFractionDigits:2}); }
+export function paceTimeMarginMinutes(hours, orders, hiddenMinutes = 0, threshold = THRESHOLD) {
+  // Keep the period reserve rule shared with the simulation, including its whole-minute floor.
+  return Math.floor((orders / threshold - hours - hiddenMinutes / 60) * 60 + 1e-8);
+}
 export function reserveMinutes(hours, orders, hiddenMinutes = 0, threshold = THRESHOLD) {
   // Only migrated cumulative readings retain their old unknown minute remainder.
-  return Math.max(0, Math.floor((orders / threshold - hours - hiddenMinutes / 60) * 60 + 1e-8));
+  return Math.max(0, paceTimeMarginMinutes(hours, orders, hiddenMinutes, threshold));
 }
 export function reserveText(minutes) {
   if (minutes == null) return '—';
@@ -203,7 +231,60 @@ function percentage(amount, percent) {
   const cents = (BigInt(Math.round(amount * 100)) * BigInt(Math.round(percent * 100)) + 5000n) / 10000n;
   return Number(cents) / 100;
 }
-function requiredOrderCount(hundredths, pace) { return Number((BigInt(hundredths) * BigInt(Math.round(pace*1000)) + 99999n) / 100000n); }
+export function requiredOrderCountForSeconds(seconds, pace) {
+  if (!Number.isSafeInteger(seconds) || seconds < 0 || !Number.isFinite(pace) || pace <= 0)
+    throw new Error('Проверьте часы и целевой темп.');
+  const numerator = BigInt(seconds) * BigInt(Math.round(pace * 1000));
+  return Number((numerator + 3_599_999n) / 3_600_000n);
+}
+function requiredOrdersAtRate(seconds, orderNumerator, timeDenominator) {
+  const numerator = BigInt(seconds) * BigInt(orderNumerator);
+  const denominator = BigInt(timeDenominator);
+  return Number((numerator + denominator - 1n) / denominator);
+}
+function requiredOrderCount(hundredths, pace) { return requiredOrderCountForSeconds(hundredths * 36, pace); }
+export function calculateRhythmMetrics({hoursSeconds,orders,targetPace,factualHoursSeconds=null,factualOrders=null,hiddenMinutes=0}) {
+  if (!Number.isSafeInteger(hoursSeconds) || hoursSeconds < 0 || !Number.isSafeInteger(orders) || orders < 0 ||
+      !Number.isFinite(targetPace) || targetPace <= 0 || !Number.isSafeInteger(hiddenMinutes) || hiddenMinutes < 0 ||
+      (factualHoursSeconds != null && (!Number.isSafeInteger(factualHoursSeconds) || factualHoursSeconds < 0)) ||
+      (factualOrders != null && (!Number.isSafeInteger(factualOrders) || factualOrders < 0)))
+    throw new Error('Проверьте часы, заказы и целевой темп.');
+  const pace = hoursSeconds > 0 ? orders / (hoursSeconds / 3600) : null;
+  const factualPace = factualHoursSeconds > 0 && factualOrders != null ? factualOrders / (factualHoursSeconds / 3600) : null;
+  const requiredOrders = requiredOrderCountForSeconds(hoursSeconds,targetPace);
+  const paceMilli = BigInt(Math.round(targetPace * 1000));
+  const targetComparison = BigInt(orders) * 3_600_000n - BigInt(hoursSeconds) * paceMilli;
+  return {
+    pace,
+    factualPace,
+    paceDelta:pace == null || factualPace == null ? null : pace - factualPace,
+    requiredOrders,
+    ordersDifference:orders - requiredOrders,
+    additionalOrdersNeeded:Math.max(0,requiredOrders - orders),
+    targetPercent:pace == null ? null : pace / targetPace * 100,
+    targetState:hoursSeconds===0&&orders===0?'unknown':targetComparison > 0n ? 'above' : targetComparison < 0n ? 'below' : 'exact',
+    timeMarginMinutes:paceTimeMarginMinutes(hoursSeconds / 3600,orders,hiddenMinutes,targetPace)
+  };
+}
+export function calculateRhythmSlotPlan({hoursSeconds,orders,slotHours,targetPace,factualHoursSeconds=null,factualOrders=null,hiddenMinutes=0}) {
+  if (!Number.isSafeInteger(hoursSeconds) || hoursSeconds < 0 || !Number.isSafeInteger(orders) || orders < 0 ||
+      !Number.isFinite(slotHours) || slotHours < 0 || !Number.isFinite(targetPace) || targetPace <= 0 || !Number.isSafeInteger(hiddenMinutes) || hiddenMinutes < 0 ||
+      (factualHoursSeconds != null && (!Number.isSafeInteger(factualHoursSeconds) || factualHoursSeconds < 0)) ||
+      (factualOrders != null && (!Number.isSafeInteger(factualOrders) || factualOrders < 0)))
+    throw new Error('Проверьте параметры будущего слота.');
+  const slotSeconds = Math.round(slotHours * 3600);
+  const periodAfterSlotSeconds = hoursSeconds + slotSeconds;
+  const targetOrdersNeeded = Math.max(0,requiredOrderCountForSeconds(periodAfterSlotSeconds,targetPace) - orders);
+  const factualPaceOrdersNeeded = factualHoursSeconds > 0 && factualOrders != null
+    ? Math.max(0,requiredOrdersAtRate(periodAfterSlotSeconds,factualOrders,factualHoursSeconds) - orders)
+    : null;
+  const accumulatedReserve = Math.max(0,paceTimeMarginMinutes(hoursSeconds / 3600,orders,hiddenMinutes,targetPace));
+  return {
+    targetOrdersNeeded,
+    factualPaceOrdersNeeded,
+    noOrderMinutes:Math.min(Math.floor(slotSeconds / 60),accumulatedReserve)
+  };
+}
 export function slotOrdersAtPace(hours, pace) {
   return requiredOrderCount(Math.round(hours * 100), pace);
 }

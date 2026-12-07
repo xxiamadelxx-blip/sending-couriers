@@ -1,4 +1,19 @@
-# 1.7.48 candidate and delivery status
+# 1.7.51 candidate and delivery status
+
+| Gate | Status | Evidence / limitation |
+| --- | --- | --- |
+| Source base and package | Prepared | Inherited branch includes the signed 1.7.50/code 64 source (`86f8fdd`). Candidate metadata is 1.7.51/code 65; `ru.courier.finance.transfer` and schema identity are unchanged. |
+| Home Fact / Constructor | Browser PASS | Constructor is inside the existing rhythm card, with no navigation item. The original Fact presentation is retained; Constructor uses the configured target and a visible simulation label. 390 px Chromium checks cover both mode switching and the unchanged five-action navigation. |
+| Virtual state isolation | Unit and browser PASS | Tests cover step and exact manual values, clamp at zero, reset, period reset, actual-fact rebasing while preserving deltas, target changes, slider calculations, and unchanged saved entries/settings/forecast/closures after simulation. Runtime state stays in memory. |
+| Shared pace math | Unit PASS | Uses the existing order ceiling and reserve rule; tests cover excess, deficit, exact target, zero-hour unknown pace, fractional hours, whole-period slot needs, and no-order time capped by the slot. |
+| Orange period calendar | Browser PASS | Test compares the actual SVG color with the selected SHIFT CONTROL accent. The initial wrapper-only color failed visual inspection because a button rule kept the SVG gray; the final selector fixes the drawn icon. |
+| Local regression suites | PASS | `CHROME_PATH=/usr/bin/chromium npm test`: 352/352; `python3 -m unittest discover -s tests -v`: 144/144 after the added Android upgrade-base contract. `git diff --check` passed on the final source and documentation changes. |
+| Android 35 UI / real WebView | NOT RUN | This checkout has no Android SDK, emulator, or `adb`. The branch's GitHub UI audit is set to build current source and a QA-signed 1.7.50 baseline; it has not yet run on the committed candidate. Browser tests do not prove Android WebView behavior. |
+| Original signing key | BLOCKED | `python3 build.py --check-signing` reports that production signing files are missing and refuses replacement-key generation. No key or password was searched for or copied. |
+| Signed update and user-data retention | NOT RUN | No candidate APK was built, installed, or tested over the authentic 1.7.50. QA-signer workflow retention is only a separate test gate. |
+| Release APK | BLOCKED | No signed 1.7.51 APK is available to deliver. Preserve the current source commit and run the original signer/Android installation gates in the authorized signing environment. |
+
+## 1.7.48 candidate and delivery status (historical)
 
 | Gate | Status | Evidence / limitation |
 | --- | --- | --- |

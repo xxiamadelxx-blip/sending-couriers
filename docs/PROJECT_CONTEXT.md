@@ -1,5 +1,13 @@
 # Project context
 
+## Current development candidate: 1.7.51 / code 65
+- The inherited feature branch now includes the approved Home rhythm constructor on top of signed 1.7.50/code 64. `applicationId` stays `ru.courier.finance.transfer`; the production identity and database migrations are unchanged.
+- “Факт / Конструктор” live in the existing Home rhythm card. The simulator uses a separate in-memory delta state and the configured period target; it does not persist actual entries, payment terms, revenue, forecast snapshots/evaluations, or exports. On new facts it reapplies the same virtual deltas; switching period resets them. The future-slot requirements use the full period balance and the existing ceiling/time-reserve formulas.
+- The period calendar wrapper and its SVG are both explicitly styled with the shared orange accent. This corrects the case where the wrapper was orange but a higher-specificity button rule left the drawn icon gray.
+- Source checks at the current implementation stage: `CHROME_PATH=/usr/bin/chromium npm test` — 352/352 pass; `python3 -m unittest discover -s tests -v` — 142/142 pass; focused Chromium UI/math pass — 20/20. Browser captures are in `verification/rhythm-constructor/`; test values are synthetic and are used only for behavior/layout, never forecast accuracy.
+- Android SDK, emulator, and `adb` are absent in this checkout. `python3 build.py --check-signing` explicitly failed with “Production signing files are missing”; it refused to make a replacement key. Thus the original-signed build, Android 35 runtime checks, installed-app update, database/settings retention on Android, and final APK are NOT RUN/BLOCKED. UI audit workflow is prepared to use the exact signed 1.7.50 source as its temporary-signer baseline; that only tests QA-signer retention and still cannot prove the production signing update.
+- Candidate source version is 1.7.51/code 65; no signed APK or Android verification is claimed. See [`RHYTHM_CONSTRUCTOR_1.7.51.md`](acceptance/RHYTHM_CONSTRUCTOR_1.7.51.md) and [MILESTONES](../MILESTONES.md).
+
 ## Current signed release: 1.7.50 / code 64
 - Settings and Forecast now use the shared SHIFT CONTROL colors: remove only the page-local dark palette introduced in the design pass. No changes to layouts, data, capture, or forecast logic.
 - Exact production source `86f8fdd042d85f748aeca1a659d0e89ddcc9827c`; unsigned build [Android UI CI #47800154946](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47800154946), artifact 16051106016. The original signer, `ru.courier.finance.transfer`, versionCode 64, 16 KiB alignment and all 34 packaged web files were verified. Signed APK SHA-256 `5e51ca4838f0995212ee1631fc0853065e9427805db8ad1cdec8a17a613f3d36`.

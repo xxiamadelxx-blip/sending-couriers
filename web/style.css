@@ -2687,6 +2687,73 @@ html,body {
   outline: none;
 }
 
+/* Home rhythm constructor: compact controls inside the existing card only. */
+#app.overview .overview-top #choosePeriod .period-calendar-icon { display:inline-flex; align-items:center; color:var(--accent); }
+#app.overview .overview-top #choosePeriod .period-calendar-icon svg { display:block; color:var(--accent); }
+#homeDeck .home-focus .rhythm-mode-switch {
+  display:flex; width:max-content; max-width:calc(100% - 32px); gap:4px; margin:16px 16px 0;
+  padding:4px; border:1px solid var(--line); border-radius:999px; background:var(--field);
+}
+#homeDeck .home-focus .rhythm-mode-switch button {
+  min-width:88px; min-height:40px; margin:0; padding:8px 12px; border:0; border-radius:999px!important;
+  background:transparent; color:var(--text-secondary); font-size:13px; font-weight:650; line-height:1.2;
+}
+#homeDeck .home-focus .rhythm-mode-switch button[aria-pressed="true"] {
+  background:var(--accent); color:var(--primary-ink); font-weight:750;
+}
+#homeDeck .home-focus .constructor-rhythm { padding-top:12px; }
+#homeDeck .home-focus .simulation-banner {
+  display:inline-flex; align-items:center; min-height:28px; margin:0 16px 12px; padding:4px 8px;
+  border:1px solid var(--line); border-radius:999px; background:var(--field); color:var(--accent);
+  font-size:11px; font-weight:750; letter-spacing:.035em;
+}
+#homeDeck .home-focus .constructor-metrics .pace-hero { padding-top:0; }
+#homeDeck .home-focus .constructor-metrics .meters { margin-top:0; }
+#homeDeck .home-focus .constructor-metrics .norm-row[data-state="above"] svg { color:var(--gold); }
+#homeDeck .home-focus .constructor-metrics .norm-row[data-state="below"] svg { color:var(--error); }
+#homeDeck .home-focus .constructor-metrics .norm-row[data-state="exact"] svg { color:var(--text-secondary); }
+#homeDeck .home-focus .constructor-metrics .reserve-line,
+#homeDeck .home-focus .constructor-pace-change,
+#homeDeck .home-focus .constructor-additional-orders { margin:8px 0 0; color:var(--text-secondary); font-size:13px; line-height:1.4; }
+#homeDeck .home-focus .constructor-additional-orders { color:var(--text-primary); font-weight:600; }
+#homeDeck .home-focus .constructor-incomplete { margin:0 16px 12px; color:var(--text-secondary); font-size:13px; line-height:1.45; }
+#homeDeck .home-focus .constructor-inputs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:0 16px; }
+#homeDeck .home-focus .constructor-input-row { min-width:0; padding:8px; border:1px solid var(--line); border-radius:var(--card-radius); background:var(--surface); }
+#homeDeck .home-focus .constructor-input-heading { display:grid; justify-content:initial; align-items:start; gap:4px; min-width:0; margin-bottom:8px; }
+#homeDeck .home-focus .constructor-input-heading label { color:var(--text-primary); font-size:12px; font-weight:650; }
+#homeDeck .home-focus .constructor-input-heading span { flex:0 0 auto; color:var(--text-secondary); font-size:10px; }
+#homeDeck .home-focus .constructor-input-control { display:grid; grid-template-columns:36px minmax(0,1fr) 36px; align-items:center; gap:4px; min-width:0; }
+#homeDeck .home-focus .constructor-input-control button {
+  width:36px; min-width:36px; min-height:40px; margin:0; padding:0; border:1px solid var(--line); border-radius:50%!important;
+  background:var(--field); color:var(--text-primary); font-size:18px; font-weight:500; line-height:1;
+}
+#homeDeck .home-focus .constructor-input-control input {
+  min-width:0; width:100%; min-height:40px; margin:0; padding:4px; border:1px solid var(--line)!important;
+  border-radius:var(--control-radius)!important; background:var(--field)!important; color:var(--text-primary);
+  font-size:13px; font-weight:650; text-align:center; font-variant-numeric:tabular-nums;
+}
+#homeDeck .home-focus .constructor-input-control #simHours { font-size:12px; }
+#homeDeck .home-focus .constructor-input-control input[type="number"] { appearance:textfield; -moz-appearance:textfield; }
+#homeDeck .home-focus .constructor-input-control input[type="number"]::-webkit-inner-spin-button,
+#homeDeck .home-focus .constructor-input-control input[type="number"]::-webkit-outer-spin-button { margin:0; -webkit-appearance:none; }
+#homeDeck .home-focus .constructor-input-row small { display:block; margin-top:8px; color:var(--text-secondary); font-size:10px; line-height:1.35; overflow-wrap:anywhere; }
+#homeDeck .home-focus .constructor-input-row .constructor-input-error { color:var(--error); }
+#homeDeck .home-focus .constructor-input-control button:disabled,
+#homeDeck .home-focus .constructor-input-control input:disabled { opacity:.5; }
+#homeDeck .home-focus .constructor-reset-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 16px 0; }
+#homeDeck .home-focus .constructor-reset-row>span { min-width:0; color:var(--text-secondary); font-size:10px; line-height:1.35; }
+#homeDeck .home-focus .constructor-reset-row button { flex:0 0 auto; min-height:40px; margin:0; padding:4px 0 4px 8px; border:0; background:transparent; color:var(--accent); font-size:12px; font-weight:650; }
+#homeDeck .home-focus .constructor-reset-row button:disabled { opacity:.5; }
+#homeDeck .home-focus .constructor-slot { margin:12px 16px 0; }
+#homeDeck .home-focus .constructor-slot-details { display:grid; gap:8px; margin-top:8px; padding-top:8px; border-top:1px solid var(--line); }
+#homeDeck .home-focus .constructor-slot-details>div { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+#homeDeck .home-focus .constructor-slot-details span { min-width:0; color:var(--text-secondary); font-size:11px; line-height:1.35; }
+#homeDeck .home-focus .constructor-slot-details strong { flex:0 0 auto; color:var(--text-primary); font-size:13px; text-align:right; }
+@media(max-width:380px) {
+  #homeDeck .home-focus .constructor-inputs { grid-template-columns:minmax(0,1fr); }
+  #homeDeck .home-focus .constructor-input-row { padding:8px; }
+}
+
 /* Secondary-screen redesign: warmer, quieter surfaces; the Home dashboard
    and its coral pace signal remain on the original palette. */
 #app.period-page,

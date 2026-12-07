@@ -17,7 +17,8 @@ test('Home empty state keeps the existing package glyph after the staircase icon
 });
 test('pace and payout decision are separate cards in reading order',()=>{
   assert.match(app,/class="home-focus" aria-label="Темп периода"/);
-  assert.match(app,/<\/section><\/section>\$\{paymentStatus\(s\)\}/);
+  assert.match(app,/function homeFilledMarkup[\s\S]*?\$\{homeRhythmMarkup\(s,gap\)\}\$\{paymentStatus\(s\)\}/);
+  assert.match(app,/function homeRhythmMarkup[\s\S]*?homeFactRhythmMarkup\(s,gap\):homeConstructorRhythmMarkup\(s\)/);
   assert.match(app,/class="income-hero"/);
   assert.match(css,/#homeDeck \.payment-status\s*\{[^}]*border-radius:var\(--card-radius\)/);
 });
