@@ -21,6 +21,8 @@ parser.add_argument('--apk', type=Path, required=True)
 parser.add_argument('--phase', choices=['before', 'after'], required=True)
 parser.add_argument('--focus', choices=['full', 'delta', 'content', 'forecast'], default='full')
 args = parser.parse_args()
+# Keep before snapshots compatible with the older Settings copy.
+SETTINGS_RATE_LABEL = 'Ставка' if args.phase == 'after' else 'Ставка за час'
 out = device.ROOT / 'qa-results' / ('ui-' + args.phase)
 out.mkdir(parents=True, exist_ok=True)
 device.OUT = out
@@ -430,10 +432,10 @@ def main():
         # Preserve the design-review screenshots even if a later form-entry
         # smoke check fails in the Android IME interaction.
         device.tap_node('Настройки')
-        device.wait_node('Ставка за час', 20)
+        device.wait_node(SETTINGS_RATE_LABEL, 20)
         settings_review = capture('design-review-settings-main-360-dark')
         assert device.find_node(settings_review, 'Действует с даты') is not None
-        assert device.find_node(settings_review, 'Ставка за час') is not None
+        assert device.find_node(settings_review, SETTINGS_RATE_LABEL) is not None
         device.tap_node('Остальные условия')
         details_review = capture('design-review-settings-more-360-dark')
         assert device.find_node(details_review, 'Цель темпа для выплаты') is not None
@@ -546,7 +548,7 @@ def main():
                     raise AssertionError('Payment-settings action is not reachable above fixed navigation')
                 capture('home-payment-action-visible')
                 device.tap_node(action)
-                device.wait_node('Ставка за час', 20)
+                device.wait_node(SETTINGS_RATE_LABEL, 20)
                 settings_root = capture('payment-settings-action-opened')
                 assert device.find_node(settings_root, 'Действует с даты') is not None, (
                     'Payment-settings action did not open the dated tariff settings'
@@ -598,7 +600,7 @@ def main():
             device.tap_node('Настройки')
             root = capture(f'settings-main-{suffix}')
             assert device.find_node(root, 'Действует с даты') is not None
-            assert device.find_node(root, 'Ставка за час') is not None, 'Date and rate must share the same screen'
+            assert device.find_node(root, SETTINGS_RATE_LABEL) is not None, 'Date and rate must share the same screen'
             if args.focus != 'delta':
                 device.tap_node('Остальные условия')
                 root = capture(f'settings-more-{suffix}')
