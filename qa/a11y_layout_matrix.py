@@ -38,6 +38,19 @@ def role(node):
     return node.get('class', '').rsplit('.', 1)[-1]
 
 
+def edit_text_value(node):
+    """Return editable text without Android's localized hint appended to numbers.
+
+    Some WebView number inputs are exposed by UiAutomator as e.g.
+    ``"0, Дополнительные заказы"``. The first token is the input value; the
+    comma and following words are spoken accessibility context, not user data.
+    Preserve decimal commas when they are part of the number itself.
+    """
+    value = (node.get('text') or '').strip()
+    match = re.match(r'^(.+?),\s+\D.*$', value)
+    return match.group(1).strip() if match else value
+
+
 def inspect(root, screen):
     result = {'named': 0, 'unnamed': 0, 'editTextsNotSpeechVerified': 0}
     for node in root.iter('node'):

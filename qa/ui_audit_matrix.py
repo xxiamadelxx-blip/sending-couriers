@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 import emulator_smoke as device
 from empty_state_contract import assert_empty_home, assert_empty_history, assert_empty_backup
 from xlsx_import_smoke import choose_download, exported_state
-from a11y_layout_matrix import action_above_navigation
+from a11y_layout_matrix import action_above_navigation, edit_text_value
 
 FORECAST_STEP_MINUTES = 30
 
@@ -470,7 +470,7 @@ def main():
         assert '9 ч' in constructor_text and '18 заказов' in constructor_text, constructor_text
         assert device.find_node(constructor, 'Дополнительные часы') is not None, constructor_text
         assert device.find_node(constructor, 'Дополнительные заказы') is not None, constructor_text
-        initial_fields = [node.get('text', '') for node in constructor.iter('node')
+        initial_fields = [edit_text_value(node) for node in constructor.iter('node')
                           if node.get('class') == 'android.widget.EditText']
         assert '0:00' in initial_fields and '0' in initial_fields, constructor_text
         assert 'Факт 9 ч + добавка 0 ч = 9 ч' in constructor_text, constructor_text
@@ -480,7 +480,7 @@ def main():
         changed = capture('rhythm-constructor-virtual-values')
         changed_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in changed.iter('node')))
         assert '9 ч 30 мин' in changed_text and '19 заказов' in changed_text, changed_text
-        changed_fields = [node.get('text', '') for node in changed.iter('node')
+        changed_fields = [edit_text_value(node) for node in changed.iter('node')
                           if node.get('class') == 'android.widget.EditText']
         assert '0:30' in changed_fields and '1' in changed_fields, changed_text
         assert 'Факт 9 ч + добавка 30 мин = 9 ч 30 мин' in changed_text, changed_text
@@ -497,7 +497,7 @@ def main():
         reset = capture('rhythm-constructor-reset')
         reset_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in reset.iter('node')))
         assert '9 ч' in reset_text and '18 заказов' in reset_text, reset_text
-        reset_fields = [node.get('text', '') for node in reset.iter('node')
+        reset_fields = [edit_text_value(node) for node in reset.iter('node')
                         if node.get('class') == 'android.widget.EditText']
         assert '0:00' in reset_fields and '0' in reset_fields, reset_text
         checks.append({'check': 'Home rhythm constructor on Android WebView', 'status': 'PASS',
