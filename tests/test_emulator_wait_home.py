@@ -252,7 +252,7 @@ class LostAndroidInputTests(TestCase):
                                            (True, 'other.app', 1)]:
             with self.subTest(anr=anr, package=package):
                 picker = ET.fromstring(f'<hierarchy><node package="{package}" '
-                                       'text="fixture.json" resource-id="android:id/title" /></hierarchy>')
+                                       'text="fixture.json" resource-id="android:id/title" enabled="true" /></hierarchy>')
                 result = ET.fromstring('<hierarchy><node text="Импорт данных" /></hierarchy>')
                 calls = iter([0, 1])
                 def wait(_label, _seconds):

@@ -212,12 +212,7 @@ def durations(root):
 
 
 def theme(name):
-    root = device.dump('theme-current')
-    label = 'Включить дневную тему' if name == 'light' else 'Включить ночную тему'
-    if device.find_node(root, label) is not None:
-        device.tap_node(label)
-    expected = 'Включить ночную тему' if name == 'light' else 'Включить дневную тему'
-    assert device.find_node(device.dump('theme-verified'), expected) is not None, 'Theme was not applied: ' + name
+    device.ensure_theme(name)
 
 
 def tap_payment_tab(label, previous):

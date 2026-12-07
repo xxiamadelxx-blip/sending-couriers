@@ -65,6 +65,31 @@ def find_node(root, name):
     return None
 
 
+def ensure_theme(name):
+    """Set and verify the app theme, retrying only a tap lost to launcher ANR."""
+    if name not in ("light", "dark"):
+        raise ValueError(f"Unsupported theme: {name}")
+    toggle = "Включить дневную тему" if name == "light" else "Включить ночную тему"
+    expected = "Включить ночную тему" if name == "light" else "Включить дневную тему"
+    root = dump("theme-current")
+    before_tap = launcher_anr_generation
+    if find_node(root, toggle) is not None:
+        tap_node(toggle)
+    verified = dump("theme-verified")
+    if find_node(verified, expected) is None:
+        if launcher_anr_generation == before_tap:
+            raise AssertionError(f"Theme was not applied: {name}")
+        current_toggle = find_node(verified, toggle)
+        if (current_toggle is None or current_toggle.get("package") != PACKAGE
+                or current_toggle.get("enabled") != "true"):
+            raise AssertionError(f"Launcher ANR changed the screen before theme retry: {name}")
+        print("Retrying theme toggle lost under the Android launcher dialog", flush=True)
+        tap_node(toggle)
+        verified = dump("theme-verified-after-launcher-retry")
+    if find_node(verified, expected) is None:
+        raise AssertionError(f"Theme was not applied: {name}")
+
+
 def dismiss_launcher_anr(root):
     """Wait for the Android launcher; never interact with an app error dialog."""
     global launcher_anr_generation
@@ -315,23 +340,28 @@ def fill_field(index, value):
 
 
 def pick_document(name, result, seconds=30):
-    """Retry a lost tap only on the same system file row after a launcher ANR."""
-    before_tap = launcher_anr_generation
+    """Retry at most twice, only on the same system file row after launcher ANR."""
     tap_node(name)
-    try:
-        return wait_node(result, seconds)
-    except AssertionError:
-        if launcher_anr_generation == before_tap:
-            raise
-        picker = dump("document-selection-retry")
-        title = find_node(picker, name)
-        if (title is None or title.get("package") not in
-                ("com.android.documentsui", "com.google.android.documentsui")
-                or title.get("resource-id") != "android:id/title"):
-            raise
-        print("Retrying document selection lost under the Android launcher dialog", flush=True)
-        tap_node(name)
-        return wait_node(result, seconds)
+    before_wait = launcher_anr_generation
+    for attempt in range(3):
+        try:
+            return wait_node(result, seconds)
+        except AssertionError:
+            if launcher_anr_generation == before_wait:
+                raise
+            picker = dump("document-selection-retry")
+            title = find_node(picker, name)
+            if (title is None or title.get("package") not in
+                    ("com.android.documentsui", "com.google.android.documentsui")
+                    or title.get("resource-id") != "android:id/title"
+                    or title.get("enabled") != "true"):
+                raise
+            if attempt == 2:
+                raise
+            print(f"Retrying document selection lost under the Android launcher dialog ({attempt + 1}/2)",
+                  flush=True)
+            before_wait = launcher_anr_generation
+            tap_node(name)
 
 
 def add_slot(hours=None, orders=None, reward=0):

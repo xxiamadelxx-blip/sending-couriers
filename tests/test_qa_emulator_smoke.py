@@ -1,0 +1,155 @@
+"""Bounded QA retries are allowed only after the exact Android launcher ANR."""
+import unittest
+from unittest.mock import call, patch
+import xml.etree.ElementTree as ET
+
+from qa import emulator_smoke
+
+
+def hierarchy(text, package="ru.courier.finance", **attrs):
+    values = {"text": text, "package": package}
+    values.update(attrs)
+    node = ET.Element("node", values)
+    root = ET.Element("hierarchy")
+    root.append(node)
+    return root
+
+
+class AndroidQaRetryTests(unittest.TestCase):
+    def test_theme_retries_once_only_after_launcher_anr_and_same_toggle_remains(self):
+        def dump(name):
+            if name == "theme-current":
+                return hierarchy("Включить ночную тему", enabled="true")
+            if name == "theme-verified":
+                emulator_smoke.launcher_anr_generation += 1
+                return hierarchy("Включить ночную тему", enabled="true")
+            return hierarchy("Включить дневную тему", enabled="true")
+
+        with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
+                patch("qa.emulator_smoke.dump", side_effect=dump), \
+                patch("qa.emulator_smoke.tap_node") as tap:
+            emulator_smoke.ensure_theme("dark")
+
+        self.assertEqual(tap.call_args_list, [call("Включить ночную тему")] * 2)
+
+    def test_theme_does_not_retry_without_observed_launcher_anr(self):
+        with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
+                patch("qa.emulator_smoke.dump", side_effect=[
+                    hierarchy("Включить ночную тему", enabled="true"),
+                    hierarchy("Включить ночную тему", enabled="true")
+                ]), patch("qa.emulator_smoke.tap_node") as tap:
+            with self.assertRaisesRegex(AssertionError, "Theme was not applied: dark"):
+                emulator_smoke.ensure_theme("dark")
+
+        tap.assert_called_once_with("Включить ночную тему")
+
+    def test_theme_does_not_retry_when_launcher_anr_changes_the_visible_screen(self):
+        def dump(name):
+            if name == "theme-current":
+                return hierarchy("Включить ночную тему", enabled="true")
+            emulator_smoke.launcher_anr_generation += 1
+            return hierarchy("История", package="ru.courier.finance", enabled="true")
+
+        with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
+                patch("qa.emulator_smoke.dump", side_effect=dump), \
+                patch("qa.emulator_smoke.tap_node") as tap:
+            with self.assertRaisesRegex(AssertionError, "Launcher ANR changed the screen"):
+                emulator_smoke.ensure_theme("dark")
+
+        tap.assert_called_once_with("Включить ночную тему")
+
+    def test_tap_visible_node_can_scroll_back_to_a_control_above_current_position(self):
+        root = ET.fromstring(
+            '<hierarchy>'
+            '<node text="Факт" clickable="true" bounds="[0,0][0,0]" />'
+            '<node text="Главная" bounds="[0,2045][1080,2258]" />'
+            '</hierarchy>')
+        calls = []
+
+        def adb(*args, **_kwargs):
+            if args == ("shell", "wm", "size"):
+                return "Physical size: 1080x2400"
+            calls.append(args)
+            return ""
+
+        with patch("qa.emulator_smoke.adb", side_effect=adb), \
+                patch("qa.emulator_smoke.dump", return_value=root):
+            with self.assertRaisesRegex(AssertionError, "did not enter the visible area"):
+                emulator_smoke.tap_visible_node("Факт", attempts=1, direction="up")
+
+        self.assertIn(("shell", "input", "swipe", "540", "720", "540", "1872", "350"), calls)
+
+    def test_document_selection_retries_twice_only_on_same_enabled_documentsui_row(self):
+        row = hierarchy("Courier-QA.json", package="com.android.documentsui",
+                        **{"resource-id": "android:id/title", "enabled": "true"})
+        waits = 0
+
+        def wait_node(*_args):
+            nonlocal waits
+            waits += 1
+            if waits <= 2:
+                emulator_smoke.launcher_anr_generation += 1
+                raise AssertionError("launcher interrupted document launch")
+            return "loaded screen", "Импорт данных"
+
+        with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
+                patch("qa.emulator_smoke.dump", return_value=row) as dump, \
+                patch("qa.emulator_smoke.tap_node") as tap, \
+                patch("qa.emulator_smoke.wait_node", side_effect=wait_node):
+            result = emulator_smoke.pick_document("Courier-QA.json", "Импорт данных")
+
+        self.assertEqual(result, ("loaded screen", "Импорт данных"))
+        self.assertEqual(waits, 3)
+        self.assertEqual(tap.call_count, 3)
+        self.assertEqual(dump.call_count, 2)
+
+    def test_document_selection_never_retries_without_launcher_anr(self):
+        with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
+                patch("qa.emulator_smoke.dump") as dump, \
+                patch("qa.emulator_smoke.tap_node") as tap, \
+                patch("qa.emulator_smoke.wait_node", side_effect=AssertionError("no result")):
+            with self.assertRaisesRegex(AssertionError, "no result"):
+                emulator_smoke.pick_document("Courier-QA.json", "Импорт данных")
+
+        tap.assert_called_once_with("Courier-QA.json")
+        dump.assert_not_called()
+
+    def test_document_selection_stops_after_two_launcher_retries(self):
+        row = hierarchy("Courier-QA.json", package="com.android.documentsui",
+                        **{"resource-id": "android:id/title", "enabled": "true"})
+
+        def interrupted(*_args):
+            emulator_smoke.launcher_anr_generation += 1
+            raise AssertionError("launcher interrupted document launch")
+
+        with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
+                patch("qa.emulator_smoke.dump", return_value=row) as dump, \
+                patch("qa.emulator_smoke.tap_node") as tap, \
+                patch("qa.emulator_smoke.wait_node", side_effect=interrupted) as wait:
+            with self.assertRaisesRegex(AssertionError, "launcher interrupted"):
+                emulator_smoke.pick_document("Courier-QA.json", "Импорт данных")
+
+        self.assertEqual(wait.call_count, 3)
+        self.assertEqual(tap.call_count, 3)
+        self.assertEqual(dump.call_count, 3)
+
+    def test_document_selection_never_retries_a_different_picker_row(self):
+        different = hierarchy("Different.json", package="com.android.documentsui",
+                              **{"resource-id": "android:id/title", "enabled": "true"})
+
+        def interrupted(*_args):
+            emulator_smoke.launcher_anr_generation += 1
+            raise AssertionError("launcher interrupted document launch")
+
+        with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
+                patch("qa.emulator_smoke.dump", return_value=different), \
+                patch("qa.emulator_smoke.tap_node") as tap, \
+                patch("qa.emulator_smoke.wait_node", side_effect=interrupted):
+            with self.assertRaisesRegex(AssertionError, "launcher interrupted"):
+                emulator_smoke.pick_document("Courier-QA.json", "Импорт данных")
+
+        tap.assert_called_once_with("Courier-QA.json")
+
+
+if __name__ == "__main__":
+    unittest.main()
