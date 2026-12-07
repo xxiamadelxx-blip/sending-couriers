@@ -94,19 +94,29 @@ test('signed time margin shares the same rule used by period reserve',()=>{
   assert.equal(paceTimeMarginMinutes(10,20,0,2.1),-29);
 });
 
-test('virtual adjustments follow new facts in the same period and reset on period change',()=>{
+test('constructor starts with zero additions and adds virtual hours/orders to period facts',()=>{
   const simulation=createRhythmSimulationState();
   const first={known:true,hoursSeconds:10*3600,orders:22};
-  simulation.setValues('2026-11-27',first,{hoursSeconds:11*3600,orders:25});
-  assert.deepEqual(simulation.valuesFor('2026-11-27',{known:true,hoursSeconds:11*3600,orders:24}),{known:true,hoursSeconds:12*3600,orders:27});
+  assert.deepEqual(simulation.deltasFor('2026-11-27',first),{known:true,hoursSeconds:0,orders:0});
+  assert.deepEqual(simulation.valuesFor('2026-11-27',first),first);
+  assert.equal(simulation.setDeltas('2026-11-27',first,{hoursSeconds:12*3600,orders:3}),true);
+  assert.deepEqual(simulation.deltasFor('2026-11-27',first),{known:true,hoursSeconds:12*3600,orders:3});
+  assert.deepEqual(simulation.valuesFor('2026-11-27',first),{known:true,hoursSeconds:22*3600,orders:25});
+  assert.deepEqual(simulation.valuesFor('2026-11-27',{known:true,hoursSeconds:11*3600,orders:24}),{known:true,hoursSeconds:23*3600,orders:27});
   assert.deepEqual(simulation.valuesFor('2026-12-11',{known:true,hoursSeconds:3*3600,orders:5}),{known:true,hoursSeconds:3*3600,orders:5});
+  assert.deepEqual(simulation.deltasFor('2026-12-11',{known:true,hoursSeconds:3*3600,orders:5}),{known:true,hoursSeconds:0,orders:0});
 });
 
-test('virtual values clamp at zero without changing the remembered delta or facts',()=>{
+test('constructor additions stay nonnegative and never mutate factual values',()=>{
   const simulation=createRhythmSimulationState();
   const facts={known:true,hoursSeconds:1800,orders:2};
-  simulation.setValues('2026-11-27',facts,{hoursSeconds:0,orders:0});
-  assert.deepEqual(simulation.valuesFor('2026-11-27',facts),{known:true,hoursSeconds:0,orders:0});
+  assert.equal(simulation.setDeltas('2026-11-27',facts,{hoursSeconds:-1800,orders:-2}),false);
+  assert.equal(simulation.setDeltas('2026-11-27',facts,{hoursSeconds:30*60,orders:1}),true);
+  assert.deepEqual(simulation.valuesFor('2026-11-27',facts),{known:true,hoursSeconds:3600,orders:3});
+  assert.deepEqual(simulation.deltasFor('2026-11-27',facts),{known:true,hoursSeconds:1800,orders:1});
   assert.deepEqual(facts,{known:true,hoursSeconds:1800,orders:2});
-  assert.deepEqual(simulation.valuesFor('2026-11-27',{known:true,hoursSeconds:3600,orders:4}),{known:true,hoursSeconds:1800,orders:2});
+  assert.deepEqual(simulation.valuesFor('2026-11-27',{known:true,hoursSeconds:3600,orders:4}),{known:true,hoursSeconds:5400,orders:5});
+  simulation.reset('2026-11-27');
+  assert.deepEqual(simulation.deltasFor('2026-11-27',facts),{known:true,hoursSeconds:0,orders:0});
+  assert.deepEqual(simulation.valuesFor('2026-11-27',facts),facts);
 });

@@ -522,13 +522,12 @@ function updateConstructorCard(s) {
   if (metricsHost) metricsHost.outerHTML=constructorMetricsMarkup(s,scenario);
   const hoursInput=$('#simHours'), ordersInput=$('#simOrders');
   if (scenario.values.known) {
-    const hoursDelta=scenario.values.hoursSeconds-scenario.facts.hoursSeconds;
-    const ordersDelta=scenario.values.orders-scenario.facts.orders;
-    if (hoursInput && document.activeElement!==hoursInput) hoursInput.value=rhythmInputTime(scenario.values.hoursSeconds);
-    if (ordersInput && document.activeElement!==ordersInput) ordersInput.value=String(scenario.values.orders);
+    const {deltas}=scenario;
+    if (hoursInput && document.activeElement!==hoursInput) hoursInput.value=rhythmInputTime(deltas.hoursSeconds);
+    if (ordersInput && document.activeElement!==ordersInput) ordersInput.value=String(deltas.orders);
     const hoursHelp=$('#simHoursHelp'), ordersHelp=$('#simOrdersHelp');
-    if (hoursHelp) hoursHelp.textContent=`Факт ${formatRhythmDuration(scenario.facts.hoursSeconds)} · Изменение ${signedRhythmDuration(hoursDelta)} · формат ЧЧ:ММ`;
-    if (ordersHelp) ordersHelp.textContent=`Факт ${scenario.facts.orders} ${orderWord(scenario.facts.orders)} · Изменение ${ordersDelta===0?'без изменений':`${ordersDelta>0?'+':''}${ordersDelta} ${orderWord(Math.abs(ordersDelta))}`}`;
+    if (hoursHelp) hoursHelp.textContent=`Факт ${formatRhythmDuration(scenario.facts.hoursSeconds)} + добавка ${formatRhythmDuration(deltas.hoursSeconds)} = ${formatRhythmDuration(scenario.values.hoursSeconds)}`;
+    if (ordersHelp) ordersHelp.textContent=`Факт ${scenario.facts.orders} + добавка ${deltas.orders} = ${scenario.values.orders} ${orderWord(scenario.values.orders)}`;
     drawPaceGauge(scenario.metrics.pace,s.terms.basePace,scenario.metrics.targetState!=='below');
   }
   updateConstructorSlotPlan(s,scenario);
@@ -559,30 +558,30 @@ function updateConstructorSlotPlan(s,scenario=constructorScenario(s)) {
 function bindRhythmConstructor(s) {
   const hoursInput=$('#simHours'), ordersInput=$('#simOrders');
   if (!hoursInput || !ordersInput) return;
-  const current=()=>rhythmSimulation.valuesFor(selectedPeriod,rhythmFacts(s));
+  const current=()=>rhythmSimulation.deltasFor(selectedPeriod,rhythmFacts(s));
   const commit=(hoursSeconds,orders)=>{
     const facts=rhythmFacts(s);
     if (!facts.known) return;
-    rhythmSimulation.setValues(selectedPeriod,facts,{hoursSeconds:Math.max(0,hoursSeconds),orders:Math.max(0,orders)});
+    rhythmSimulation.setDeltas(selectedPeriod,facts,{hoursSeconds:Math.min(35_999_999,Math.max(0,hoursSeconds)),orders:Math.min(1_000_000,Math.max(0,orders))});
     updateConstructorCard(s);
   };
   const clearError=(input,error)=>{input.removeAttribute('aria-invalid');if(error){error.hidden=true;error.textContent='';}};
   const setError=(input,error,message)=>{input.setAttribute('aria-invalid','true');if(error){error.hidden=false;error.textContent=message;}};
   const hoursError=$('#simHoursError'), ordersError=$('#simOrdersError');
   hoursInput.addEventListener('input',()=>{
-    try {const seconds=parseRhythmDurationSeconds(hoursInput.value);const values=current();commit(seconds,values.orders);clearError(hoursInput,hoursError);}
+    try {const seconds=parseRhythmDurationSeconds(hoursInput.value);const deltas=current();commit(seconds,deltas.orders);clearError(hoursInput,hoursError);}
     catch(error){setError(hoursInput,hoursError,error.message);}
   });
   hoursInput.addEventListener('change',()=>{
-    if (hoursInput.getAttribute('aria-invalid')==='true') {const values=current();hoursInput.value=values.known?rhythmInputTime(values.hoursSeconds):'';clearError(hoursInput,hoursError);}
+    if (hoursInput.getAttribute('aria-invalid')==='true') {const deltas=current();hoursInput.value=deltas.known?rhythmInputTime(deltas.hoursSeconds):'';clearError(hoursInput,hoursError);}
   });
   ordersInput.addEventListener('input',()=>{
     const raw=ordersInput.value.trim();
     if (!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw))||Number(raw)>1_000_000) {setError(ordersInput,ordersError,'Введите целое число заказов от 0 до 1 000 000.');return;}
-    const values=current();commit(values.hoursSeconds,Number(raw));clearError(ordersInput,ordersError);
+    const deltas=current();commit(deltas.hoursSeconds,Number(raw));clearError(ordersInput,ordersError);
   });
   ordersInput.addEventListener('change',()=>{
-    if (ordersInput.getAttribute('aria-invalid')==='true') {const values=current();ordersInput.value=values.known?String(values.orders):'';clearError(ordersInput,ordersError);}
+    if (ordersInput.getAttribute('aria-invalid')==='true') {const deltas=current();ordersInput.value=deltas.known?String(deltas.orders):'';clearError(ordersInput,ordersError);}
   });
   $('#simHoursLess')?.addEventListener('click',()=>{const v=current();if(v.known)commit(Math.max(0,v.hoursSeconds-1800),v.orders);});
   $('#simHoursMore')?.addEventListener('click',()=>{const v=current();if(v.known)commit(Math.min(35_999_999,v.hoursSeconds+1800),v.orders);});
@@ -665,11 +664,12 @@ function rhythmFacts(s) {
 function rhythmScenario(s) {
   const facts = rhythmFacts(s);
   const values = rhythmSimulation.valuesFor(selectedPeriod,facts);
+  const deltas = rhythmSimulation.deltasFor(selectedPeriod,facts);
   const metrics = values.known ? calculateRhythmMetrics({
     hoursSeconds:values.hoursSeconds,orders:values.orders,targetPace:s.terms.basePace,
     factualHoursSeconds:facts.hoursSeconds,factualOrders:facts.orders,hiddenMinutes:s.hiddenMinutes
   }) : null;
-  return {facts,values,metrics};
+  return {facts,values,deltas,metrics};
 }
 function rhythmInputTime(seconds) {
   const hours=Math.floor(seconds/3600), minutes=Math.floor(seconds%3600/60), remainder=seconds%60;
@@ -698,13 +698,13 @@ function homeFactRhythmMarkup(s,gap) {
   return `<section class="rhythm" aria-labelledby="paceTitle"><div class="pace-hero"><div><h2 id="paceTitle" tabindex="-1">Темп периода</h2><p id="summaryPace" class="hero-pace" tabindex="-1"><strong class="${paceText(s.pace).length>7?'wide':paceText(s.pace).length>5?'compact':''}">${paceText(s.pace)}</strong> заказа/ч</p></div><div class="gauge"><canvas id="paceGauge" role="img" aria-label="${s.pace==null?'Пока нет данных о темпе':`Выполнение нормы: ${Math.round(s.pace/s.terms.basePace*100)}%`}"></canvas><div class="gauge-label" data-state="${s.paymentConditions.paceMet===false?'below':'other'}"><strong>${s.pace==null?'—':Math.round(s.pace/s.terms.basePace*100)+'%'}</strong><span>Цель ${goalText(s.terms.basePace)}<br>заказа/ч</span></div></div></div><div class="meters" aria-label="Сумма часов и заказов за период"><div class="meter">${icon.clock}<div><p class="meter-value${meterSize(hoursText(s.hours))}" id="summaryHours" tabindex="-1">${hoursText(s.hours)}<span class="unit"> ч</span></p><p class="meter-label">отработано</p></div></div><div class="meter">${icon.package}<div><p class="meter-value${meterSize(s.orders)}" tabindex="-1"><span id="summaryOrders">${s.orders??'—'}</span><span class="orders-unit"> ${s.orders==null?'заказов':orderWord(s.orders)}</span></p><p class="meter-label">выполнено</p></div></div></div><div class="pace-block"><div class="norm-row">${icon.target}<span>${gap<0?'Сверх нормы':'До нормы'}</span><div><strong>${gap<0?'+':''}${difference??'—'}${difference==null?'':' '+orderWord(difference)}</strong></div></div>${s.reserve!=null&&s.reserve>0?'<p class="reserve-line" id="summaryReserve">Запас времени без заказов: '+reserveText(s.reserve)+'</p>':''}${s.pace!=null&&!s.matchedCounters?'<p class="hint" id="paceNote">Неполные данные · темп по введённым итогам</p>':''}<div class="pace-slot"><div class="pace-slot-row"><label for="paceSlotHours">Длительность слота</label><div class="pace-slot-adjust"><button id="paceSlotLess" type="button" aria-label="Уменьшить на 30 минут">−</button><strong id="paceSlotDuration"></strong><button id="paceSlotMore" type="button" aria-label="Увеличить на 30 минут">+</button></div></div><div class="pace-slot-track"><input id="paceSlotHours" type="range" min="0.5" max="24" step="0.5" value="${paceSlotHours}" aria-describedby="paceSlotTarget"></div><div class="pace-slot-row"><span id="paceSlotTarget">Для темпа ${goalText(SLOT_PACE)}</span><output id="paceSlotResult" for="paceSlotHours"></output></div></div></div></section>`;
 }
 function homeConstructorRhythmMarkup(s) {
-  const scenario=rhythmScenario(s), {facts,values}=scenario, disabled=!values.known;
-  const hoursValue=values.known?rhythmInputTime(values.hoursSeconds):'';
-  const ordersValue=values.known?String(values.orders):'';
-  const hoursDelta=values.known?signedRhythmDuration(values.hoursSeconds-facts.hoursSeconds):'—';
-  const ordersDelta=values.known?(values.orders-facts.orders===0?'без изменений':`${values.orders-facts.orders>0?'+':''}${values.orders-facts.orders} ${orderWord(Math.abs(values.orders-facts.orders))}`):'—';
+  const scenario=rhythmScenario(s), {facts,values,deltas}=scenario, disabled=!values.known;
+  const hoursValue=values.known?rhythmInputTime(deltas.hoursSeconds):'';
+  const ordersValue=values.known?String(deltas.orders):'';
   const actualFacts=facts.empty?'Записей в периоде нет · расчёт начинается с 0':`Факт периода: ${facts.known?formatRhythmDuration(facts.hoursSeconds)+' · '+facts.orders+' '+orderWord(facts.orders):'данные неполные'}`;
-  return `<section class="rhythm constructor-rhythm" aria-label="Конструктор рабочего ритма"><p class="simulation-banner" role="note">СИМУЛЯЦИЯ · не изменяет фактические данные</p>${constructorMetricsMarkup(s,scenario)}<div class="constructor-inputs"><div class="constructor-input-row"><div class="constructor-input-heading"><label for="simHours">Отработанные часы</label><span>Шаг 30 минут</span></div><div class="constructor-input-control"><button id="simHoursLess" type="button" aria-label="Уменьшить часы на 30 минут" ${disabled?'disabled':''}>−</button><input id="simHours" type="text" inputmode="text" autocomplete="off" placeholder="ЧЧ:ММ" value="${esc(hoursValue)}" aria-describedby="simHoursHelp" ${disabled?'disabled':''}><button id="simHoursMore" type="button" aria-label="Увеличить часы на 30 минут" ${disabled?'disabled':''}>+</button></div><small id="simHoursHelp">${disabled?'Недостаточно исходных фактов.':'Факт '+(facts.known?formatRhythmDuration(facts.hoursSeconds):'—')+' · Изменение '+hoursDelta+' · формат ЧЧ:ММ'}</small><small class="constructor-input-error" id="simHoursError" role="alert" hidden></small></div><div class="constructor-input-row"><div class="constructor-input-heading"><label for="simOrders">Количество заказов</label><span>Шаг 1 заказ</span></div><div class="constructor-input-control"><button id="simOrdersLess" type="button" aria-label="Уменьшить заказы на 1" ${disabled?'disabled':''}>−</button><input id="simOrders" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${esc(ordersValue)}" aria-describedby="simOrdersHelp" ${disabled?'disabled':''}><button id="simOrdersMore" type="button" aria-label="Увеличить заказы на 1" ${disabled?'disabled':''}>+</button></div><small id="simOrdersHelp">${disabled?'Недостаточно исходных фактов.':'Факт '+facts.orders+' '+orderWord(facts.orders)+' · Изменение '+ordersDelta}</small><small class="constructor-input-error" id="simOrdersError" role="alert" hidden></small></div></div><div class="constructor-reset-row"><span>${esc(actualFacts)}</span><button id="constructorReset" type="button" ${disabled?'disabled':''}>Сбросить к факту</button></div><div class="pace-slot constructor-slot"><div class="pace-slot-row"><label for="paceSlotHours">Длительность будущего слота</label><div class="pace-slot-adjust"><button id="paceSlotLess" type="button" aria-label="Уменьшить на 30 минут">−</button><strong id="paceSlotDuration"></strong><button id="paceSlotMore" type="button" aria-label="Увеличить на 30 минут">+</button></div></div><div class="pace-slot-track"><input id="paceSlotHours" type="range" min="0.5" max="24" step="0.5" value="${paceSlotHours}" aria-describedby="paceSlotTarget"></div><div class="pace-slot-row"><span id="paceSlotTarget">После слота · цель ${goalText(s.terms.basePace)}</span><output id="paceSlotResult" for="paceSlotHours"></output></div><div class="constructor-slot-details"><div><span>Для сохранения фактического темпа</span><strong id="paceSlotFactResult">—</strong></div><div><span>Можно без заказов в слоте</span><strong id="paceSlotIdle">—</strong></div></div></div></section>`;
+  const hoursFormula=facts.known?`Факт ${formatRhythmDuration(facts.hoursSeconds)} + добавка ${formatRhythmDuration(deltas.hoursSeconds)} = ${formatRhythmDuration(values.hoursSeconds)}`:'Недостаточно исходных фактов.';
+  const ordersFormula=facts.known?`Факт ${facts.orders} + добавка ${deltas.orders} = ${values.orders} ${orderWord(values.orders)}`:'Недостаточно исходных фактов.';
+  return `<section class="rhythm constructor-rhythm" aria-label="Конструктор рабочего ритма"><p class="simulation-banner" role="note">СИМУЛЯЦИЯ · не изменяет фактические данные</p>${constructorMetricsMarkup(s,scenario)}<div class="constructor-inputs"><div class="constructor-input-row"><div class="constructor-input-heading"><label for="simHours">Дополнительные часы</label><span>Шаг 30 минут</span></div><div class="constructor-input-control"><button id="simHoursLess" type="button" aria-label="Уменьшить добавочные часы на 30 минут" ${disabled?'disabled':''}>−</button><input id="simHours" type="text" inputmode="text" autocomplete="off" placeholder="ЧЧ:ММ" value="${esc(hoursValue)}" aria-describedby="simHoursHelp" ${disabled?'disabled':''}><button id="simHoursMore" type="button" aria-label="Увеличить добавочные часы на 30 минут" ${disabled?'disabled':''}>+</button></div><small id="simHoursHelp">${disabled?'Недостаточно исходных фактов.':hoursFormula}</small><small class="constructor-input-error" id="simHoursError" role="alert" hidden></small></div><div class="constructor-input-row"><div class="constructor-input-heading"><label for="simOrders">Дополнительные заказы</label><span>Шаг 1 заказ</span></div><div class="constructor-input-control"><button id="simOrdersLess" type="button" aria-label="Уменьшить добавочные заказы на 1" ${disabled?'disabled':''}>−</button><input id="simOrders" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${esc(ordersValue)}" aria-describedby="simOrdersHelp" ${disabled?'disabled':''}><button id="simOrdersMore" type="button" aria-label="Увеличить добавочные заказы на 1" ${disabled?'disabled':''}>+</button></div><small id="simOrdersHelp">${disabled?'Недостаточно исходных фактов.':ordersFormula}</small><small class="constructor-input-error" id="simOrdersError" role="alert" hidden></small></div></div><div class="constructor-reset-row"><span>${esc(actualFacts)}</span><button id="constructorReset" type="button" ${disabled?'disabled':''}>Сбросить добавки</button></div><div class="pace-slot constructor-slot"><div class="pace-slot-row"><label for="paceSlotHours">Длительность будущего слота</label><div class="pace-slot-adjust"><button id="paceSlotLess" type="button" aria-label="Уменьшить на 30 минут">−</button><strong id="paceSlotDuration"></strong><button id="paceSlotMore" type="button" aria-label="Увеличить на 30 минут">+</button></div></div><div class="pace-slot-track"><input id="paceSlotHours" type="range" min="0.5" max="24" step="0.5" value="${paceSlotHours}" aria-describedby="paceSlotTarget"></div><div class="pace-slot-row"><span id="paceSlotTarget">После слота · цель ${goalText(s.terms.basePace)}</span><output id="paceSlotResult" for="paceSlotHours"></output></div><div class="constructor-slot-details"><div><span>Для сохранения фактического темпа</span><strong id="paceSlotFactResult">—</strong></div><div><span>Можно без заказов в слоте</span><strong id="paceSlotIdle">—</strong></div></div></div></section>`;
 }
 function homeFilledMarkup(s,payout,cycle,gap) {
   return `${homeRhythmMarkup(s,gap)}${paymentStatus(s)}

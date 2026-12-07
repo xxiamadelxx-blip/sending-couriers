@@ -468,11 +468,23 @@ def main():
         constructor_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in constructor.iter('node')))
         assert 'СИМУЛЯЦИЯ' in constructor_text and 'не изменяет фактические данные' in constructor_text, constructor_text
         assert '9 ч' in constructor_text and '18 заказов' in constructor_text, constructor_text
-        device.tap_visible_node('Увеличить часы на 30 минут')
-        device.tap_visible_node('Увеличить заказы на 1')
+        assert device.find_node(constructor, 'Дополнительные часы') is not None, constructor_text
+        assert device.find_node(constructor, 'Дополнительные заказы') is not None, constructor_text
+        initial_fields = [node.get('text', '') for node in constructor.iter('node')
+                          if node.get('class') == 'android.widget.EditText']
+        assert '0:00' in initial_fields and '0' in initial_fields, constructor_text
+        assert 'Факт 9 ч + добавка 0 ч = 9 ч' in constructor_text, constructor_text
+        assert 'Факт 18 + добавка 0 = 18 заказов' in constructor_text, constructor_text
+        device.tap_visible_node('Увеличить добавочные часы на 30 минут')
+        device.tap_visible_node('Увеличить добавочные заказы на 1')
         changed = capture('rhythm-constructor-virtual-values')
         changed_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in changed.iter('node')))
         assert '9 ч 30 мин' in changed_text and '19 заказов' in changed_text, changed_text
+        changed_fields = [node.get('text', '') for node in changed.iter('node')
+                          if node.get('class') == 'android.widget.EditText']
+        assert '0:30' in changed_fields and '1' in changed_fields, changed_text
+        assert 'Факт 9 ч + добавка 30 мин = 9 ч 30 мин' in changed_text, changed_text
+        assert 'Факт 18 + добавка 1 = 19 заказов' in changed_text, changed_text
         device.tap_visible_node('Факт', direction='up')
         fact_after = capture('rhythm-constructor-fact-unchanged')
         fact_after_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in fact_after.iter('node')))
@@ -481,10 +493,13 @@ def main():
         restored_scenario = capture('rhythm-constructor-switch-restored')
         restored_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in restored_scenario.iter('node')))
         assert '9 ч 30 мин' in restored_text and '19 заказов' in restored_text, restored_text
-        device.tap_visible_node('Сбросить к факту')
+        device.tap_visible_node('Сбросить добавки')
         reset = capture('rhythm-constructor-reset')
         reset_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in reset.iter('node')))
         assert '9 ч' in reset_text and '18 заказов' in reset_text, reset_text
+        reset_fields = [node.get('text', '') for node in reset.iter('node')
+                        if node.get('class') == 'android.widget.EditText']
+        assert '0:00' in reset_fields and '0' in reset_fields, reset_text
         checks.append({'check': 'Home rhythm constructor on Android WebView', 'status': 'PASS',
                        'device': 'Android 35 WebView UI', 'synthetic': True,
                        'accuracyEvaluated': False,

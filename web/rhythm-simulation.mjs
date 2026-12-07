@@ -15,22 +15,32 @@ export function createRhythmSimulationState() {
     ordersDelta = 0;
   }
 
-  function valuesFor(periodId, facts) {
+  function deltasFor(periodId, facts) {
     selectPeriod(periodId);
     if (!validFacts(facts)) return {known:false,hoursSeconds:null,orders:null};
     return {
       known:true,
-      hoursSeconds:Math.max(0,facts.hoursSeconds + hoursDeltaSeconds),
-      orders:Math.max(0,facts.orders + ordersDelta)
+      hoursSeconds:hoursDeltaSeconds,
+      orders:ordersDelta
     };
   }
 
-  function setValues(periodId, facts, values) {
+  function valuesFor(periodId, facts) {
+    const deltas=deltasFor(periodId,facts);
+    if (!deltas.known) return deltas;
+    return {
+      known:true,
+      hoursSeconds:facts.hoursSeconds + deltas.hoursSeconds,
+      orders:facts.orders + deltas.orders
+    };
+  }
+
+  function setDeltas(periodId, facts, deltas) {
     selectPeriod(periodId);
-    if (!validFacts(facts) || !Number.isSafeInteger(values?.hoursSeconds) || values.hoursSeconds < 0 ||
-        !Number.isSafeInteger(values?.orders) || values.orders < 0) return false;
-    hoursDeltaSeconds = values.hoursSeconds - facts.hoursSeconds;
-    ordersDelta = values.orders - facts.orders;
+    if (!validFacts(facts) || !Number.isSafeInteger(deltas?.hoursSeconds) || deltas.hoursSeconds < 0 ||
+        !Number.isSafeInteger(deltas?.orders) || deltas.orders < 0) return false;
+    hoursDeltaSeconds = deltas.hoursSeconds;
+    ordersDelta = deltas.orders;
     return true;
   }
 
@@ -40,5 +50,5 @@ export function createRhythmSimulationState() {
     ordersDelta = 0;
   }
 
-  return Object.freeze({valuesFor,setValues,reset});
+  return Object.freeze({valuesFor,deltasFor,setDeltas,reset});
 }
