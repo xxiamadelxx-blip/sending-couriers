@@ -23,6 +23,6 @@ Add an offline scenario builder inside the existing Home rhythm card. Fact mode,
 
 Candidate source: **1.7.52 / versionCode 66**, application ID `ru.courier.finance.transfer`. Branch lineage is preserved from the signed 1.7.50/code 64 source; no database identity or migration was changed.
 
-The original signing key is not available in this Cloud environment. `python3 build.py --check-signing` reports missing production signing files. The exact archive-name search returned no Google Drive match; private-Library file access and Adele's signer computer are unavailable here. No new key was generated and no production key/password was copied.
+Exact source `064f1ae977214e96ebbb64eb2e8844e97e42d8c8` was built in run [#47887977494](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47887977494), unsigned artifact 16091695586. Original certificate, package, code 66, 16 KiB alignment and 35 packaged web files were verified. Signed APK SHA-256 `98029e347d1bb6f386014350ce021906e4d6c44748634d4fdf67350c71e415d6`. The exact signed 1.7.50 → 1.7.52 in-place upgrade passed in an offline Android 34 guest; installed SHA, UID and saved backup bytes matched before first launch. Delivered privately. This is not a full native WebView or forecast-accuracy acceptance.
 
-No production-signed APK was built. The latest QA-signed 1.7.50→1.7.52 transfer smoke passed, but cannot establish compatibility with the installed 1.7.47 certificate. The current constructor Android check and original-signer in-place update remain open; do not label this candidate a release.
+The full Android 35 suite retains a separate 48 dp Settings touch-target failure for «Остальные условия». The signed update verdict does not replace that accessibility acceptance.
