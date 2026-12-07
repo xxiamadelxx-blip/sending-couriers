@@ -38,7 +38,7 @@ The current mobile Chromium captures in `verification/approved-design/` use synt
 ## Visual correction after owner review — 2026-12-07
 
 - Reworked only the Settings and Forecast presentation after the owner said the first render did not resemble the references.
-- Settings now uses the reference's near-black graphite background, flat sections, compact dark input rows, centered “Остальные условия”/history actions, small theme selector, and pill switches. The date explanation remains screen-reader accessible.
+- Settings now uses the reference's compact flat sections, dark input rows, centered “Остальные условия”/history actions, small theme selector, and pill switches while retaining the shared SHIFT CONTROL graphite palette. It shares card, field and border colors with Home and Period. The date explanation remains screen-reader accessible.
 - Forecast now uses the compact centered header/date, a graphite plan card, short circular step controls and narrow slider/thumb, compact result and range, and denser facts/import cards. The range label no longer crowds the order count.
 - Kept the five-action bottom navigation, Home layout, Home period/calendar/target accents, forecast calculations, persistence, and 30-minute drag/step behavior unchanged. No APK was built; the generated previews are Chromium screenshots only.
 

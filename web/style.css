@@ -3058,13 +3058,6 @@ html,body {
   --screen-control:var(--field);
   --screen-rule:var(--line);
 }
-:root:not([data-theme="light"]) #app.settings-page,
-:root:not([data-theme="light"]) #app.forecast-page {
-  --bg:#0b0b0b;
-  --screen-panel:#17191b;
-  --screen-control:#202225;
-  --screen-rule:#303438;
-}
 
 #app.settings-page {
   display:flex;
