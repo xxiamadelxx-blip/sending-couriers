@@ -2709,7 +2709,7 @@ html,body {
 }
 #homeDeck .home-focus .constructor-metrics .pace-hero { padding-top:0; }
 #homeDeck .home-focus .constructor-metrics .meters { margin-top:0; }
-#homeDeck .home-focus .constructor-metrics .norm-row[data-state="above"] svg { color:var(--gold); }
+#homeDeck .home-focus .constructor-metrics .norm-row[data-state="above"] svg { color:var(--accent); }
 #homeDeck .home-focus .constructor-metrics .norm-row[data-state="below"] svg { color:var(--error); }
 #homeDeck .home-focus .constructor-metrics .norm-row[data-state="exact"] svg { color:var(--text-secondary); }
 #homeDeck .home-focus .constructor-metrics .reserve-line,

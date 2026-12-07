@@ -2,7 +2,7 @@
 
 ## 1.7.51 rhythm constructor · 7 Dec 2026
 
-- `CHROME_PATH=/usr/bin/chromium npm test`: 354 JavaScript tests passed. The focused real-browser run checks Fact/Constructor, actual setting target, period calendar SVG accent, slot slider, exact HH:MM and order input, zero bounds, reset, persistence isolation, and actual-fact rebasing. It also checks that only an exactly matched pace uses the neutral status when the integer order difference is zero.
+- `CHROME_PATH=/usr/bin/chromium npm test`: 354 JavaScript tests passed. The focused real-browser run checks Fact/Constructor, actual setting target, period calendar and above-target icon accents, slot slider, exact HH:MM and order input, zero bounds, reset, persistence isolation, and actual-fact rebasing. It also checks that only an exactly matched pace uses the neutral status when the integer order difference is zero.
 - `python3 -m unittest discover -s tests -v`: 144 Python tests passed, including the current 1.7.50/code 64 QA baseline → 1.7.51/code 65 upgrade-gate contract.
 - Visual preview screenshots use local Chromium at 390 px with external network requests blocked. Their inputs are synthetic and validate only UI behavior/layout.
 - `git diff --check`: PASS on the final source and documentation diff before staging.

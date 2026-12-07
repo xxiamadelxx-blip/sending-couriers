@@ -19,7 +19,7 @@ Add an offline scenario builder inside the existing Home rhythm card. It must le
 | No-order time is limited by the slot length and accumulated target-pace time balance | Pass |
 | New facts rebase the virtual scenario and keep the user's delta; switching period resets it | Pass in state unit tests and browser flow |
 | Simulation leaves entries, settings, forecast journal, and closures unchanged | Pass in browser storage comparison |
-| Calendar icon is visibly orange | Pass after direct SVG color fix; UI test compares icon color to selected SHIFT CONTROL accent |
+| Calendar and above-target goal icons are visibly orange | Pass; browser checks compare both drawn SVGs to the selected SHIFT CONTROL accent |
 | Home/Forecast card palette | Home rhythm and primary Forecast surfaces share the same `--surface` token (`#171e23` in dark theme); page background (`#10151a`), controls (`#202b32`), and gold income highlight have distinct roles |
 | Local automated regression gates | `npm test` 354/354 and Python unittest 144/144 pass; exact `ЧЧ:ММ` field hint and placeholder are asserted in Chromium |
 | Android live-capture lifecycle regression | M4 workflow #47814454263 passed Android 35 screen-off/wake on source `72f1156`; this is the capture-lifecycle test, not proof of the original signer or constructor data retention |

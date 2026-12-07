@@ -54,6 +54,7 @@ test('Home constructor stays virtual, recalculates live, and leaves Fact and nav
     assert.equal(await page.locator('#constructorPace strong').innerText(),'2,20');
     assert.equal(await page.locator('#constructorHours').innerText(),'10 ч');
     assert.equal(await page.locator('#constructorOrders').innerText(),'22');
+    assert.equal(await page.locator('.constructor-metrics .norm-row svg').evaluate(el=>getComputedStyle(el).color),selectedModeColor,'above-target icon should keep the Home orange accent');
     assert.equal(await page.locator('#simHours').getAttribute('inputmode'),'text','HH:MM entry should expose a keyboard with the colon key');
     assert.equal(await page.locator('#simHours').getAttribute('placeholder'),'ЧЧ:ММ');
     assert.equal(await page.locator('#paceSlotResult').innerText(),'8 заказов',JSON.stringify(await page.locator('#paceSlotHours').evaluate(el=>({value:el.value,duration:document.querySelector('#paceSlotDuration')?.textContent}))));
