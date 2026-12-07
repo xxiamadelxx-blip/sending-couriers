@@ -463,6 +463,39 @@ def main():
     device.add_slot(hours=4, orders=8, reward=1200)
     device.add_slot(hours=5, orders=10, reward=2000)
     if args.phase == 'after' and args.focus == 'full':
+        # Exercise the new constructor in the Android WebView itself. These
+        # fixture facts verify UI behavior only, never forecast accuracy.
+        fact = capture('rhythm-constructor-fact')
+        fact_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in fact.iter('node')))
+        assert '9 ч' in fact_text and '18 заказов' in fact_text, fact_text
+        device.tap_visible_node('Конструктор')
+        constructor = capture('rhythm-constructor-baseline')
+        constructor_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in constructor.iter('node')))
+        assert 'СИМУЛЯЦИЯ' in constructor_text and 'не изменяет фактические данные' in constructor_text, constructor_text
+        assert '9 ч' in constructor_text and '18 заказов' in constructor_text, constructor_text
+        device.tap_visible_node('Увеличить часы на 30 минут')
+        device.tap_visible_node('Увеличить заказы на 1')
+        changed = capture('rhythm-constructor-virtual-values')
+        changed_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in changed.iter('node')))
+        assert '9 ч 30 мин' in changed_text and '19 заказов' in changed_text, changed_text
+        device.tap_visible_node('Факт')
+        fact_after = capture('rhythm-constructor-fact-unchanged')
+        fact_after_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in fact_after.iter('node')))
+        assert '9 ч' in fact_after_text and '18 заказов' in fact_after_text, fact_after_text
+        device.tap_visible_node('Конструктор')
+        restored_scenario = capture('rhythm-constructor-switch-restored')
+        restored_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in restored_scenario.iter('node')))
+        assert '9 ч 30 мин' in restored_text and '19 заказов' in restored_text, restored_text
+        device.tap_visible_node('Сбросить к факту')
+        reset = capture('rhythm-constructor-reset')
+        reset_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in reset.iter('node')))
+        assert '9 ч' in reset_text and '18 заказов' in reset_text, reset_text
+        checks.append({'check': 'Home rhythm constructor on Android WebView', 'status': 'PASS',
+                       'device': 'Android 35 WebView UI', 'synthetic': True,
+                       'accuracyEvaluated': False,
+                       'verified': ['fact baseline', 'simulation label', '30-minute and 1-order controls',
+                                    'Fact remains unchanged', 'scenario survives mode switch', 'reset']})
+    if args.phase == 'after' and args.focus == 'full':
         # Exercise export modal. Cancel must never mutate the fixture.
         device.tap_node('Экспорт для ChatGPT')
         device.wait_node('Резервная копия JSON')

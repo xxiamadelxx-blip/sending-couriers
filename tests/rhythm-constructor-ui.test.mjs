@@ -44,6 +44,16 @@ test('Home constructor stays virtual, recalculates live, and leaves Fact and nav
     const calendarColor=await page.locator('.period-calendar-icon svg').evaluate(el=>getComputedStyle(el).color);
     const selectedModeColor=await page.locator('#rhythmFact').evaluate(el=>getComputedStyle(el).backgroundColor);
     assert.equal(calendarColor,selectedModeColor,'period calendar SVG should use the Shift Control orange accent');
+    const rhythmSurface=await page.locator('#homeDeck .home-focus').evaluate(el=>getComputedStyle(el).backgroundColor);
+    await page.locator('#navForecast').click();
+    await page.locator('#app.forecast-page .forecast-simple-plan').waitFor();
+    const forecastPlanSurface=await page.locator('#app.forecast-page .forecast-simple-plan').evaluate(el=>getComputedStyle(el).backgroundColor);
+    const forecastResultSurface=await page.locator('#app.forecast-page .forecast-simple-hero').evaluate(el=>getComputedStyle(el).backgroundColor);
+    assert.equal(forecastPlanSurface,rhythmSurface,'Forecast plan should use the same card surface as Home rhythm');
+    assert.equal(forecastResultSurface,rhythmSurface,'Forecast result should use the same card surface as Home rhythm');
+    await page.screenshot({path:resolve(output,'390-forecast-cards.png'),fullPage:true});
+    await page.locator('#navSummary').click();
+    await page.locator('#homeFocus').waitFor();
     await page.screenshot({path:resolve(output,'390-fact.png'),fullPage:true});
 
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('courier-finance-v1')));

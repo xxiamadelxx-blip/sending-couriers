@@ -314,6 +314,16 @@ test('Android smoke returns from XLSX picker and verifies saved facts and curren
  assert.doesNotMatch(form,/Вознаграждение/);
 });
 
+test('Android 35 WebView audit exercises the Home rhythm constructor without changing facts',()=>{
+ assert.match(qa,/rhythm-constructor-fact/);
+ assert.match(qa,/СИМУЛЯЦИЯ[\s\S]*не изменяет фактические данные/);
+ assert.match(qa,/tap_visible_node\('Увеличить часы на 30 минут'\)/);
+ assert.match(qa,/tap_visible_node\('Увеличить заказы на 1'\)/);
+ assert.match(qa,/rhythm-constructor-fact-unchanged/);
+ assert.match(qa,/scenario survives mode switch/);
+ assert.match(qa,/tap_visible_node\('Сбросить к факту'\)/);
+});
+
 
 test('UI M2: large text forecast reserves scroll room above the fixed navigation',()=>{
  assert.match(css,/:root\[data-text-scale="large"\] #app\.forecast-page \{ padding-bottom:72px;/);
