@@ -492,7 +492,10 @@ def main():
                                     'Fact remains unchanged', 'scenario survives mode switch', 'reset']})
     if args.phase == 'after' and args.focus == 'full':
         # Exercise export modal. Cancel must never mutate the fixture.
-        device.tap_node('Экспорт для ChatGPT')
+        # Constructor inputs are below the fold. Return to the top before
+        # tapping the Home toolbar export button; stale WebView coordinates
+        # can otherwise hit the fixed bottom navigation.
+        device.tap_visible_node('Экспорт для ChatGPT', direction='up')
         device.wait_node('Резервная копия JSON')
         opened = capture('export-dialog-360-dark')
         for action in ('Поделиться отчётом', 'Сохранить отчёт', 'Резервная копия JSON', 'Закрыть'):
