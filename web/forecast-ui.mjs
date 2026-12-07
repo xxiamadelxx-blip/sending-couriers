@@ -126,7 +126,7 @@ function refreshSimpleForecastPreview(ctx,date,read) {
         const detail=result.preparing?'Расчёт по истории смен':ctx.modelFailure?'Не удалось рассчитать прогноз. Откройте экран ещё раз.':'Прогноз появится после накопления истории смен';
         band.innerHTML=`<span class="forecast-insufficient-mark" aria-hidden="true"></span><span class="forecast-insufficient-copy"><strong>${esc(title)}</strong><small>${esc(detail)}</small></span>`;
       }else {
-        const label=`Возможный диапазон: ${num(result.lower)}–${num(result.upper)} ${plural(result.upper,['заказ','заказа','заказов'])}`;
+        const label=`Диапазон ${num(result.lower)}–${num(result.upper)}`;
         const opened=band.querySelector('details')?.open;
         const reconstructed=result.estimatedExposureN;
         const quality=reconstructed>0?`У ${reconstructed} из ${result.comparableN} смен рабочие часы восстановлены приблизительно. Из-за этого разброс может быть большим. `:'';
@@ -138,13 +138,14 @@ function refreshSimpleForecastPreview(ctx,date,read) {
   }
 
 function simpleVideoReceiptMarkup(data,receipt) {
-  if(!receipt)return '';
+  if(!receipt)return '<section class="detail-card forecast-video-summary" id="videoImportReceipt" aria-label="Сводка импорта видео"><div class="forecast-video-heading"><div><h2>Импорт из видео</h2><p>Последний разбор: нет данных</p></div><details><summary>Детали импорта</summary><p>Пока нет сохранённых видеоимпортов.</p></details></div></section>';
   const videoRows=(data.days[receipt.date]?.orderEvidence??[])
     .filter(row=>row.source===`video:${receipt.sourceHash}`)
     .sort((a,b)=>(a.visibleMin??1440)-(b.visibleMin??1440)||a.id.localeCompare(b.id));
   const recoveryNote=videoRecoveryNote(receipt,globalThis.videoRecoveryStatus);
   const shownTime=value=>value==null?'не распознано':minuteLabel(value);
-  return '<section class="detail-card forecast-video-summary" id="videoImportReceipt" aria-label="Сводка импорта видео"><h2>Видео за '+esc(formatDate(receipt.date))+'</h2><p>В истории сохранено '+orderText(receipt.orders)+'.</p><p>Время принятия и завершения подтверждено у '+receipt.paired+' '+plural(receipt.paired,['заказ','заказа','заказов'])+'. '+(receipt.conflict?'Есть расхождение источников, проверьте историю.':receipt.workConfirmed?'Рабочее время подтверждено.':'Рабочее время по видео не подтверждено.')+'</p><details><summary>Детали импорта</summary><p>'+orderText(receipt.rows)+' отдельными строками в истории.</p>'+(recoveryNote?'<p role="status">'+recoveryNote+'</p>':'')+(videoRows.length?'<ol>'+videoRows.map(row=>'<li>В списке '+esc(shownTime(row.visibleMin))+' · принят '+esc(shownTime(row.acceptedMin))+' · завершён '+esc(shownTime(row.deliveredMin))+'</li>').join('')+'</ol>':'')+'</details></section>';
+  const timing=`Время принятия и завершения подтверждено у ${receipt.paired} ${plural(receipt.paired,['заказ','заказа','заказов'])}. ${receipt.conflict?'Есть расхождение источников, проверьте историю.':receipt.workConfirmed?'Рабочее время подтверждено.':'Рабочее время по видео не подтверждено.'}`;
+  return `<section class="detail-card forecast-video-summary" id="videoImportReceipt" aria-label="Сводка импорта видео"><div class="forecast-video-heading"><div><h2>Импорт из видео</h2><p>Последний разбор: ${esc(formatDate(receipt.date))}</p></div><details><summary>Детали импорта</summary><p>В истории сохранено ${orderText(receipt.orders)}. ${timing}</p><p>${orderText(receipt.rows)} отдельными строками в истории.</p>${recoveryNote?`<p role="status">${recoveryNote}</p>`:''}${videoRows.length?`<ol>${videoRows.map(row=>`<li>В списке ${esc(shownTime(row.visibleMin))} · принят ${esc(shownTime(row.acceptedMin))} · завершён ${esc(shownTime(row.deliveredMin))}</li>`).join('')}</ol>`:''}</details></div></section>`;
 }
 
 function simpleView(ctx) {
@@ -153,13 +154,10 @@ function simpleView(ctx) {
     const periodProgress=calculate(getState(),periodFor(date).id,date);
     const daysInHistory=periodProgress.dayCount??0;
     const normStatus=periodNormStatus(periodProgress);
-    const periodNorm=normStatus.orders==null
-      ?'<p class="period-norm-copy">Заполните часы и заказы в записях периода, чтобы рассчитать остаток.</p>'
-      :`<div class="period-norm-stat"><span>${normStatus.label}</span><strong class="${normStatus.excess?'is-excess':''}">${normStatus.excess?'+ ':''}${orderText(normStatus.orders)}</strong></div><p class="period-norm-copy">${orderText(periodProgress.orders)} за ${hoursText(periodProgress.hours)} · цель ${goalText(periodProgress.terms.basePace)} заказа/ч.</p>`;
     let plan;try{plan=planDay(f,date);}catch(error){if(!/Ночная работа пересекает следующий день/.test(error.message))throw error;plan={};}
     const slot=own?.slotMin??f.weekConfig?.slotMin??plan.slotMin??plan.accountedMin??840;
     const work=plan.intervals?.some(i=>i.state==='WORK')?plan.workingMin:own?.workingMin??f.weekConfig?.workingMin??plan.workingMin??480;
-    shell('Прогноз',simpleMarkup({f,date,slot,work,periodProgress,daysInHistory,periodNorm,normStatus,receipt}),'simple');
+    shell('Прогноз',simpleMarkup({f,date,slot,work,periodProgress,daysInHistory,normStatus,receipt}),'simple');
     bindSimplePlanControls(ctx,date);
     bindSimpleImportActions(ctx);
   }
@@ -175,13 +173,18 @@ export function periodNormStatus(progress) {
   :{label:'Норма достигнута',orders:0,excess:false};
 }
 
-function simpleMarkup({f,date,slot,work,periodProgress,daysInHistory,periodNorm,normStatus,receipt}) {
- return `<p class="forecast-intro">Оценка по вашей истории смен · ${esc(formatDate(date,true))}</p>
-      <section class="detail-card forecast-simple-plan" aria-labelledby="forecastPlanTitle"><div class="forecast-section-heading"><h2 id="forecastPlanTitle">Настройки</h2><span>План смены</span></div>${durationField('todayWorkHours','Активные часы',work,'',30)}${durationField('todaySlotHours','Полный слот',slot,'',30)}<p class="forecast-work-note">Активное время — работа. Полный слот включает простой. Ожидание на линии входит в активное время, офлайн — нет.</p><p class="error" id="forecastError" role="alert" hidden></p><p class="forecast-saved" id="forecastSaved" role="status" hidden>План сохранён</p></section>
+function simpleMarkup({f,date,slot,work,periodProgress,daysInHistory,normStatus,receipt}) {
+ const periodMode=normStatus.excess?'Сверх цели':normStatus.orders===0?'Норма достигнута':normStatus.orders==null?'Нет данных':'До нормы';
+ const periodModeState=normStatus.excess?'excess':normStatus.orders==null?'unknown':normStatus.orders===0?'met':'below';
+ const periodModeDetail=normStatus.orders==null
+   ?'Заполните часы и заказы, чтобы рассчитать результат периода.'
+   :`${orderText(periodProgress.orders)} за ${hoursText(periodProgress.hours)} · ${normStatus.excess?`+ ${orderText(normStatus.orders)} сверх цели`:normStatus.orders===0?'норма достигнута':`осталось ${orderText(normStatus.orders)}`}`;
+ return `<p class="forecast-intro">Оценка на ${esc(formatDate(date,true))}</p>
+      <section class="detail-card forecast-simple-plan" aria-labelledby="forecastPlanTitle"><div class="forecast-section-heading"><h2 id="forecastPlanTitle">План смены</h2></div>${durationField('todayWorkHours','Активные часы',work,'',30)}${durationField('todaySlotHours','Полный слот',slot,'',30)}<p class="forecast-work-note">Активное время — работа. Полный слот включает простой. Ожидание на линии входит в активное время, офлайн — нет.</p><p class="error" id="forecastError" role="alert" hidden></p><p class="forecast-saved" id="forecastSaved" role="status" hidden>План сохранён</p></section>
       <section class="detail-card forecast-simple-hero" aria-label="Прогноз заказов" aria-live="polite"><h2 class="forecast-result-title">Прогноз заказов</h2><p class="forecast-result-basis" id="simpleBasis">По активным часам</p><div class="forecast-result-row"><div class="forecast-number is-unknown" id="simpleCount" aria-label="Прогноз заказов неизвестен" hidden>—</div><div class="forecast-band forecast-insufficient" id="simpleRange" role="status"></div></div></section>
       ${simpleVideoReceiptMarkup(f,receipt)}
       <section class="forecast-facts" aria-label="Факты периода"><p class="forecast-section-label">Факты</p><div class="forecast-facts-grid"><div class="forecast-fact-card"><span>Темп активного времени</span><strong>${periodProgress.pace==null?'Нет данных':`${num(periodProgress.pace)} заказа/ч`}</strong></div><div class="forecast-fact-card"><span>Дней с записями</span><strong>${daysInHistory}</strong></div></div></section>
-      <section class="detail-card period-norm-card" aria-labelledby="periodNormTitle"><div><p class="forecast-eyebrow">${esc(periodLabel(periodFor(date)))}</p><h2 id="periodNormTitle">${normStatus.excess?'Сверх нормы за период':normStatus.orders===0?'Норма за период':'До нормы за период'}</h2></div>${periodNorm}</section>
+      <section class="detail-card period-norm-card" aria-labelledby="periodNormTitle"><div class="period-mode-heading"><div><p class="forecast-eyebrow">Режим периода</p><h2 id="periodNormTitle">Обычный · цель ${num(periodProgress.terms.basePace)} заказа/ч</h2></div><span class="period-mode-badge" data-state="${periodModeState}">${periodMode}</span></div><p class="period-mode-detail">${periodModeDetail}</p></section>
       <div class="forecast-import-actions"><button class="button outline forecast-import-button" id="importForecast" type="button">Импортировать отчёт</button><button class="button outline forecast-import-button" id="importForecastVideo" type="button">Импортировать видео</button></div><input id="forecastFile" type="file" accept=".xlsx,.json" hidden><div class="forecast-tools"><button type="button" data-tab="todayPlan">Рабочие окна</button><button type="button" data-tab="accuracy">Точность прогноза</button></div>`;
 }
 

@@ -2,7 +2,7 @@
 
 ## Approved implementation direction — 2026-12-07
 
-The owner approved implementing the Settings and Forecast screen references in the existing application. This supersedes the earlier preview-only status below. Continue on the inherited `feature/offline-adaptive-forecast-1.7.48` branch, screen by screen. Preserve the canonical SHIFT CONTROL style and keep the existing bottom navigation.
+The owner approved implementing the Settings and Forecast screen references in the existing application. This supersedes the earlier preview-only status below. Continue on the inherited `feature/offline-adaptive-forecast-1.7.48` branch, screen by screen. Preserve the canonical SHIFT CONTROL style and keep the existing bottom navigation. The first implementation was later rejected for weak visual fidelity; the correction below records the current appearance.
 
 ## Home screen requirements
 
@@ -29,9 +29,17 @@ The owner supplied five dark-theme app screenshots in chat: **Settings**, **Fore
 - Home keeps the period row and five-action bottom navigation. Its calendar and target icons use the orange accent; Forecast and Settings use their approved line icons and selected state.
 - Settings adopts the approved compact tariff rows, expandable conditions, coral save action, theme selector, and feedback controls. The bottom navigation remains visible.
 - Forecast adopts the approved compact 30-minute sliders, forecast/range card, import summary, period facts, norm status, and import actions. The selected slot and work durations keep their existing persistence behavior.
+- The latest forecast render keeps the video-import summary visible even when there is no saved receipt, and shows the period mode/status with the real remaining or excess order count rather than omitting that reference content.
 - “Сверх нормы” shows the actual excess order count; “До нормы” shows the remaining count.
 - Add Slot and Period remain reference screens for a later, separately scoped pass; their forms and navigation are not changed here.
 
-The mobile Chromium captures in `verification/approved-design/` use synthetic fixture values for visual review only. They are not real-history forecast evidence or Android screenshots. No APK was built for this UI/model work.
+The current mobile Chromium captures in `verification/approved-design/` use synthetic fixture values for visual review only. They are not real-history forecast evidence or Android screenshots. No APK was built for this UI/model work.
+
+## Visual correction after owner review — 2026-12-07
+
+- Reworked only the Settings and Forecast presentation after the owner said the first render did not resemble the references.
+- Settings now uses the reference's near-black graphite background, flat sections, compact dark input rows, centered “Остальные условия”/history actions, small theme selector, and pill switches. The date explanation remains screen-reader accessible.
+- Forecast now uses the compact centered header/date, a graphite plan card, short circular step controls and narrow slider/thumb, compact result and range, and denser facts/import cards. The range label no longer crowds the order count.
+- Kept the five-action bottom navigation, Home layout, Home period/calendar/target accents, forecast calculations, persistence, and 30-minute drag/step behavior unchanged. No APK was built; the generated previews are Chromium screenshots only.
 
 The three Juice previews from run `47575875734` remain design references; this approved implementation uses the existing app code and does not depend on another Juice generation.

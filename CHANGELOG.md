@@ -1,7 +1,7 @@
 # Changes
 
 ## 1.7.48 · Offline forecast and capture maintenance (candidate)
-- Applies the owner-approved Settings and Forecast screen direction on the inherited 1.7.47-based branch. Keeps the five-action bottom navigation, compact controls, 30-minute forecast slider steps, Home period row, and orange calendar/target icons. Browser previews use synthetic fixtures; no APK was built for these changes.
+- Refines Settings and Forecast after the owner said the first render missed the references: graphite surfaces, compact rows and switches, circular step buttons, and a non-overlapping forecast range. The forecast now always shows the video-import summary (with an explicit empty-history state) and the period-mode badge, including the actual remaining or excess order count. Keeps the five-action bottom navigation, saved hours, 30-minute slider steps, Home period row, and orange calendar/target icons. Browser screenshots use synthetic fixtures for appearance only; no APK was built.
 - Verifies the production forecast route in mobile Chromium: the visible screen calls the local count model, and the linked diagnostics show model version, saved forecast evaluations, walk-forward metrics, and JSON export. Synthetic route checks do not prove accuracy on real shifts.
 - Candidate source is based on the exact signed 1.7.47/code 61 production tree and retains the existing applicationId; versionCode is 62.
 - On Home, the target icon now shares the orange Shift Control accent with the period calendar. Forecast and Settings keep the orange selected state in bottom navigation.

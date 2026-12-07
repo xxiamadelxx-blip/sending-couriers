@@ -684,9 +684,9 @@ function settings() {
         <div class="settings-control-row settings-date-row">
           <div class="settings-control-stack"><label for="paymentPeriod">Действует с даты</label><span id="paymentDateVisible">${esc(formatDate(chosenDate, true))}</span></div>
           <span class="settings-row-chevron" aria-hidden="true">${settingsDoubleChevron()}</span>
-          <input id="paymentPeriod" type="date" lang="ru" value="${esc(chosenDate)}" required aria-label="Действует с даты">
+          <input id="paymentPeriod" type="date" lang="ru" value="${esc(chosenDate)}" required aria-label="Действует с даты" aria-describedby="settingsTariffHint">
         </div>
-        <p class="hint settings-tariff-hint">Выберите день, с которого действует тариф. Уже введённые часы пересчитаются с этой даты; каждый период покажет свой итог. Более поздние тарифы будут заменены.</p>
+        <p class="hint settings-tariff-hint sr-only" id="settingsTariffHint">Выберите день, с которого действует тариф. Уже введённые часы пересчитаются с этой даты; каждый период покажет свой итог. Более поздние тарифы будут заменены.</p>
         ${settingsValueControl('hourlyRate','Ставка',initial.hourlyRate,'₽/час')}
         ${settingsValueControl('basePace','Цель темпа для выплаты',initial.basePace,'заказа/ч')}
         <details class="payment-more"><summary>Остальные условия</summary><div class="form-grid">
