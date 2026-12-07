@@ -388,18 +388,18 @@ test('CI Android runner preserves XLSX and transfer gates with independent exit 
   assert.match(runner,/return 0 if json\.loads\(output\.read_text\(\)\)\['result'\] == 'PASS' else 1/);
 });
 
-test('release: transfer 1.7.51/code65 keeps the established package and upgrade gates',async()=>{
+test('release: transfer 1.7.52/code66 keeps the established package and upgrade gates',async()=>{
  const manifest=await readFile(new URL('../android/AndroidManifest.xml',import.meta.url),'utf8');
  const core=await readFile(new URL('../web/core.mjs',import.meta.url),'utf8');
  const gradle=await readFile(new URL('../app/build.gradle',import.meta.url),'utf8');
  const build=await readFile(new URL('../build.py',import.meta.url),'utf8');
  const workflow=await readFile(new URL('../.github/workflows/ui-audit.yml',import.meta.url),'utf8');
  const m4Workflow=await readFile(new URL('../.github/workflows/m4-offline-video-ocr.yml',import.meta.url),'utf8');
- assert.match(manifest,/android:versionCode="65" android:versionName="1\.7\.51"/);
- assert.match(core,/export const APP_VERSION = '1\.7\.51';/);
- assert.match(gradle,/versionCode 65\s+versionName '1\.7\.51'/);
- assert.match(build,/Courier-Finance-1\.7\.51\.apk/);
- assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='65' versionName='1.7.51'"));
+ assert.match(manifest,/android:versionCode="66" android:versionName="1\.7\.52"/);
+ assert.match(core,/export const APP_VERSION = '1\.7.52';/);
+ assert.match(gradle,/versionCode 66\s+versionName '1\.7.52'/);
+ assert.match(build,/Courier-Finance-1\.7\.52\.apk/);
+ assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='66' versionName='1.7.52'"));
  assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='64' versionName='1.7.50'"));
  assert.ok(workflow.includes('git archive 86f8fdd042d85f748aeca1a659d0e89ddcc9827c'));
  assert.match(workflow,/name: Install pinned JavaScript test dependencies\s+run: npm ci/);

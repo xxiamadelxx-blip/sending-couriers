@@ -1,4 +1,19 @@
-# 1.7.51 candidate and delivery status
+# 1.7.52 candidate and delivery status
+
+| Gate | Status | Evidence / limitation |
+| --- | --- | --- |
+| Source base and package | Prepared | Inherits signed 1.7.50/code 64 source (`86f8fdd`); candidate is 1.7.52/code 66 with the existing `ru.courier.finance.transfer` application ID and unchanged database identity. |
+| Home rhythm constructor | Browser PASS | Fact/Constructor remain in the existing Home card. Simulation is in-memory only, uses the configured target and existing pace formulas, and does not change facts, earnings, forecast state, or exports. Screenshot: [`390-constructor.png`](verification/rhythm-constructor/390-constructor.png). |
+| Orange period/goal icons and shared surfaces | Browser PASS | Calendar SVG and above-target icon use the orange accent. Home and primary Forecast cards share `#171e23`; page background is `#10151a`, controls `#202b32`, income card gold. |
+| Settings reference fixes | Local browser PASS | Rate label is now «Ставка за час»; Settings theme button is 48×48 dp with the reference outline. Screenshot: [`390-settings.png`](verification/rhythm-constructor/390-settings.png). |
+| Local regression suites | PASS | `CHROME_PATH=/usr/bin/chromium npm test`: 355/355; Python unittest: 159/159. The focused real-browser run checks the Settings label and 48 px target in addition to constructor isolation and math. |
+| Android 35 UI / real WebView | Rerun pending | Run [#47865907025](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47865907025) tested source 1.7.51: `ui_matrix`, XLSX import, large-font form, and QA-signed transfer upgrade passed. Two accessibility gates failed: Settings theme control was 36 dp and the rate label was «Ставка». Both are corrected in 1.7.52; Android rerun must confirm before acceptance. |
+| Capture after screen off | Android 35 PASS | M4 [#47865907022](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47865907022) logged `OVERLAY_RESUMED_SAME_PROJECTION`; optional emulator OCR probe was skipped. |
+| Original signing key | BLOCKED | `python3 build.py --check-signing` reports missing production signing files. The exact archive name returned no Google Drive match; this Cloud environment exposes no signing secrets, private-Library file access, or Adele signer computer. No key was generated or copied. |
+| Signed update and user-data retention | NOT RUN | QA-signed 1.7.50→1.7.51 transfer smoke passed, but does not establish original-certificate compatibility. Authentic 1.7.47 in-place installation and retained production data remain unverified. |
+| Release APK | BLOCKED | No 1.7.52 APK signed with the original key is available to deliver. Do not treat a QA-signed or unsigned transfer APK as a release. |
+
+## 1.7.51 candidate and delivery status (historical)
 
 | Gate | Status | Evidence / limitation |
 | --- | --- | --- |
@@ -9,10 +24,10 @@
 | Orange period calendar and target icon | Browser PASS | Tests compare the actual calendar SVG and the above-target goal icon with the selected SHIFT CONTROL orange accent. The wrapper-only calendar change originally left the drawn SVG gray; both icons now use the accent. |
 | Card surface palette | Source and reference captures agree | The Home rhythm card and primary Forecast cards both use `--surface` (`#171e23` in the dark theme); the page background is `#10151a`, controls use `#202b32`, and the income slab intentionally uses gold. These surface roles explain the lighter/darker nested regions without changing the app palette. |
 | Local regression suites | PASS | `CHROME_PATH=/usr/bin/chromium npm test`: 355/355; `python3 -m unittest discover -s tests -v`: 159/159. Coverage includes constructor math/UI, exact-tempo neutral state, shared Home/Forecast surface token, 48 dp targets, and guarded Android QA retries. |
-| Android 35 UI / real WebView | Initial UI pass; rerun in progress | Run [#47845572497](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47845572497) passed the constructor, unchanged Fact, restored/reset scenario, and export dialog. Independent Settings Back and Save hit-target checks were under 48 dp there. Source `a08450f` raises both hit areas to 48 dp; the next run [#47858328301](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47858328301) confirmed the Settings XML bounds, but stopped while Quickstep's system ANR dialog intercepted synthetic slot input. The transfer smoke also read 5.5 h instead of 6.5 h after blind slider taps. The run did not complete the UI/upgrade acceptance. Source commit `9fb48d9` now retries only after observing that launcher ANR and reads back every 30-minute slider step; UI run [#47865907025](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47865907025) is still running its Android 35 checks. M4 [#47865907022](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47865907022) passed `OVERLAY_RESUMED_SAME_PROJECTION`; its separate emulator OCR probe was skipped. QA signer and synthetic UI data do not prove production-signature update or real-history forecast accuracy. |
-| Original signing key | BLOCKED | `python3 build.py --check-signing` reports that production signing files are missing and refuses replacement-key generation. No key or password was searched for or copied. |
+| Android 35 UI / real WebView | Partial; accessibility gates failed | Run [#47865907025](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47865907025) completed: `ui_matrix`, XLSX import, large-font form, and QA transfer upgrade passed. `action_layout` failed because the Settings theme target measured 36 dp; `field_labels` failed because the displayed label was «Ставка», not «Ставка за час». These are corrected in 1.7.52 and require a fresh Android run. M4 [#47865907022](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47865907022) passed `OVERLAY_RESUMED_SAME_PROJECTION`; its OCR emulator probe was skipped. |
+| Original signing key | BLOCKED | `python3 build.py --check-signing` reports missing production signing files. The exact named archive search returned no Google Drive match; this environment has no private-Library file access or Adele signer computer. No key/password values were searched for or copied. |
 | Signed update and user-data retention | NOT RUN | CI has produced a transfer-signing input, but it is not signed with the original release key. Installation over authentic 1.7.50 and production-signer data retention remain unverified. |
-| Release APK | BLOCKED | No signed 1.7.51 APK is available to deliver. Preserve the current source commit and run the original signer/Android installation gates in the authorized signing environment. |
+| Release APK | BLOCKED | No signed 1.7.51 APK is available; this candidate was superseded by 1.7.52/code 66. |
 
 ## 1.7.48 candidate and delivery status (historical)
 

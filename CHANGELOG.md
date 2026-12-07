@@ -1,11 +1,17 @@
 # Changes
 
-## 1.7.51 · Конструктор рабочего ритма (исходный кандидат)
+## 1.7.52 · Конструктор рабочего ритма (кандидат)
 - В карточку рабочего ритма добавлен переключатель «Факт / Конструктор». Фактический режим сохраняет показатели и ползунок; конструктор показывает заметную пометку симуляции. Иконка цели при превышении нормы использует оранжевый акцент, как календарь периода.
 - Виртуальные часы и заказы редактируются вручную или шагами по 30 минут / 1 заказ. Изменения пересчитывают темп, выполнение настройки цели, избыток или дефицит заказов, временной запас и требования к будущему слоту. Целевой темп берётся из действующих условий оплаты.
 - Симуляция хранит только временные разницы в памяти, не записывает факты и очищается при выборе другого периода. Новые фактические данные смещают основу сценария с сохранением виртуальной разницы.
-- Календарь в строке периода теперь оранжевый и в браузерном превью проверяется по цвету SVG. Макеты 390 px: `verification/rhythm-constructor/`.
-- Исходники — 1.7.51 / code 65. Локально проходят JavaScript 355/355 и Python 159/159. Home/Forecast карточки используют общий фон `#171e23`; фон страницы темнее (`#10151a`), календарь периода и иконка цели оранжевые. Android run #47858328301 подтвердил hit-target Settings 48 dp, затем Quickstep ANR перехватил ввод тестовой формы; transfer smoke остановился на 5,5 ч вместо 6,5 ч, так как шаги ползунка не проверялись чтением. QA harness исправлен в `9fb48d9`: повторяет ввод только после наблюдаемого ANR на той же форме и считывает каждый получасовой шаг. Android run #47865907025 выполняет повторную матрицу. M4 #47865907022 подтвердил `OVERLAY_RESUMED_SAME_PROJECTION` (OCR-проба эмулятора пропущена). `python3 build.py --check-signing` не находит production signing files; приватная Библиотека и компьютер Адель здесь недоступны. Тестовый signer не считается release; production APK не подписан.
+- Календарь в строке периода и значок цели используют оранжевый акцент. Настройки соответствуют референсу: подпись «Ставка за час» и кнопка темы 48×48 dp с рамкой. Снимки 390 px: `verification/rhythm-constructor/`.
+- Кандидат — 1.7.52 / code 66, прежний applicationId сохранён. Локально проходят JavaScript 355/355 и Python 159/159. Home/Forecast карточки используют общий фон `#171e23`, фон страницы темнее (`#10151a`), поля — `#202b32`, доход намеренно выделен золотым.
+- Android run #47865907025 на исходниках 1.7.51 подтвердил Android UI matrix, XLSX, large-font и QA-signed transfer upgrade. Два accessibility gate нашли 36 dp у кнопки темы Настроек и текст «Ставка» вместо «Ставка за час»; оба исправлены в 1.7.52. Новый Android прогон ожидает push. M4 #47865907022 подтвердил `OVERLAY_RESUMED_SAME_PROJECTION`; OCR-проба эмулятора пропущена.
+- `python3 build.py --check-signing` сообщает, что production signing files отсутствуют. Поиск архива с точным именем в Google Drive не нашёл файл; приватная Библиотека и компьютер подписи Адель недоступны в этой среде. Тестовая подпись не считается релизом; подписанный APK пока отсутствует.
+
+## 1.7.51 · Предыдущий исходный кандидат
+- Реализация конструктора и оранжевых календаря/значка цели; до исправлений 1.7.52 кнопка темы Настроек была 36 dp, а поле ставки называлось «Ставка».
+- QA-прогон #47865907025 и его фактические результаты указаны выше; 1.7.51 не выдавался как подписанный релиз.
 
 ## 1.7.48 · Offline forecast and capture maintenance (candidate)
 - Refines Settings and Forecast after the owner said the first render missed the references: shared SHIFT CONTROL graphite surfaces, compact rows and switches, circular step buttons, and a non-overlapping forecast range. Removed screen-local background overrides so cards use the same theme tokens as Home and Period. The forecast always shows the video-import summary (with an explicit empty-history state) and the period-mode badge, including the actual remaining or excess order count. Keeps the five-action bottom navigation, saved hours, 30-minute slider steps, Home period row, and orange calendar/target icons. Browser screenshots use synthetic fixtures for appearance only; no APK was built.

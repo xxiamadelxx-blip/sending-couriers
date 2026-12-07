@@ -3145,8 +3145,8 @@ html,body {
   border:0!important; border-radius:50%!important; background:transparent!important; color:var(--text-primary);
 }
 #app.settings-page>.page-heading .theme-toggle {
-  width:36px!important; min-width:36px!important; height:36px!important; margin-left:auto;
-  border:0!important; border-radius:50%!important; background:transparent!important; color:var(--text-secondary);
+  width:48px!important; min-width:48px!important; height:48px!important; min-height:48px!important; margin-left:auto;
+  border:1px solid var(--screen-rule)!important; border-radius:12px!important; background:var(--screen-panel)!important; color:var(--text-secondary);
 }
 #app.settings-page>.payment-settings,
 #app.settings-page>.appearance-card,

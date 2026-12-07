@@ -139,6 +139,11 @@ test('Home constructor stays virtual, recalculates live, and leaves Fact and nav
     assert.equal(await page.locator('#constructorHours').innerText(),'11 ч 30 мин','new actual hours must refresh the base while preserving +30 virtual minutes');
     assert.equal(await page.locator('#constructorOrders').innerText(),'25','new actual orders must refresh the base while preserving +1 virtual order');
     await page.locator('#navSettings').click();
+    assert.equal(await page.locator('label[for="hourlyRate"]').innerText(),'Ставка за час','Settings rate label should match the approved screen');
+    const settingsThemeTarget=await page.locator('#app.settings-page>.page-heading .theme-toggle').evaluate(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height}));
+    assert.ok(settingsThemeTarget.width>=48&&settingsThemeTarget.height>=48,`Settings theme target must be at least 48 CSS px: ${JSON.stringify(settingsThemeTarget)}`);
+    await page.locator('#toast').waitFor({state:'hidden',timeout:5000});
+    await page.screenshot({path:resolve(output,'390-settings.png'),fullPage:true});
     await page.locator('#basePace').fill('2.3');
     await page.locator('#savePaymentTerms').click();
     await page.locator('#navSummary').click();
