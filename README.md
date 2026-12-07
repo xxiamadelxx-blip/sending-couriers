@@ -19,7 +19,7 @@ CHROME_PATH=/usr/bin/chromium npm test
 python3 -m unittest discover -s tests -v
 ```
 
-`npm run dev` запускает `preview.mjs`; он обслуживает те же файлы из `web/`, которые упаковываются в APK. Playwright/Axe/pixelmatch отчёт и артефакты аудита записываются в `docs/ui-audit/`. Android-сборка и emulator QA выполняются существующим workflow [`.github/workflows/ui-audit.yml`](.github/workflows/ui-audit.yml); проверка Android 35 для 1.7.53→1.7.54 выполняется после отправки текущего коммита.
+`npm run dev` запускает `preview.mjs`; он обслуживает те же файлы из `web/`, которые упаковываются в APK. Playwright/Axe/pixelmatch отчёт и артефакты аудита записываются в `docs/ui-audit/`. Android-сборка и emulator QA выполняются существующим workflow [`.github/workflows/ui-audit.yml`](.github/workflows/ui-audit.yml); Android 35 run #47941915856 подтвердил сборку 1.7.54 и исходной 1.7.53, а также исправность browser/code gates. Нативный UI прогон остановился из-за точных accessibility-селекторов; locator исправлен и ожидает повторной проверки.
 
 Перед сборкой обновления запусти `python3 build.py --check-signing`. Оригинальные signing files в текущей среде отсутствуют; не создавай новый ключ и не выдавай QA-подпись за выпуск. Процедура оригинальной подписи описана в [`signing/README.md`](signing/README.md).
 

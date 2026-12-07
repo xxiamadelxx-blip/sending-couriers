@@ -66,6 +66,32 @@ def find_node(root, name):
     return None
 
 
+def find_action_node(root, name):
+    """Find an actionable control by its exact label or visible title prefix.
+
+    WebView accessibility on Android can flatten a button's title and subtitle
+    into a single node text value (for example, ``Импорт JSON Восстановить
+    записи из копии``). Prefer an exact clickable label; when the title has
+    been flattened with its visible subtitle, accept only the title followed
+    by a word boundary. This keeps short selectors from matching unrelated
+    controls while reflecting the full accessible name users receive.
+    """
+    nodes = list(root.iter("node"))
+
+    def labels(node):
+        return tuple(re.sub(r"\s+", " ", node.get(key, "")).strip()
+                     for key in ("content-desc", "text") if node.get(key))
+
+    for node in nodes:
+        if node.get("clickable") == "true" and name in labels(node):
+            return node
+    prefix = name + " "
+    for node in nodes:
+        if node.get("clickable") == "true" and any(label.startswith(prefix) for label in labels(node)):
+            return node
+    return None
+
+
 def ensure_theme(name):
     """Set and verify the app theme, retrying only a tap lost to launcher ANR."""
     if name not in ("light", "dark"):
@@ -224,12 +250,26 @@ def _documentsui_diagnostic(root):
 
 
 def tap_node(name):
-    root, first_match = wait_node(name)
-    matches = [n for n in root.iter("node")
-               if n.get("text", "") == name or n.get("content-desc", "") == name]
-    # A screen heading can share a label with a navigation button. Tap the
-    # actionable control rather than the first, non-clickable text occurrence.
-    node = next((n for n in matches if n.get("clickable") == "true"), first_match)
+    end = time.monotonic() + 20
+    root = None
+    node = None
+    while time.monotonic() < end:
+        try:
+            root = dump("current")
+            if dismiss_launcher_anr(root):
+                continue
+            # Keep the older text-node fallback for Android controls whose
+            # clickable parent exposes a different label than its child.
+            node = find_action_node(root, name)
+            if node is None:
+                node = find_node(root, name)
+            if node is not None:
+                break
+        except (ET.ParseError, RuntimeError):
+            pass
+        time.sleep(1)
+    if node is None:
+        raise AssertionError(f"Clickable UI node not found: {name}")
     coords = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
     if len(coords) != 4:
         raise AssertionError(f"No bounds for {name}: {node.attrib}")
