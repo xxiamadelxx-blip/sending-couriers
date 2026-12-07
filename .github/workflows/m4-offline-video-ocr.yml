@@ -97,6 +97,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+      - name: Install pinned JavaScript test dependencies
+        run: npm ci
+      - name: Configure system Chromium for browser regressions
+        run: |
+          set -euo pipefail
+          browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$browser"
+          "$browser" --version
+          printf 'CHROME_PATH=%s\n' "$browser" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

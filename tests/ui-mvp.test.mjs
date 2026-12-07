@@ -380,6 +380,7 @@ test('release: transfer 1.7.51/code65 keeps the established package and upgrade 
  const gradle=await readFile(new URL('../app/build.gradle',import.meta.url),'utf8');
  const build=await readFile(new URL('../build.py',import.meta.url),'utf8');
  const workflow=await readFile(new URL('../.github/workflows/ui-audit.yml',import.meta.url),'utf8');
+ const m4Workflow=await readFile(new URL('../.github/workflows/m4-offline-video-ocr.yml',import.meta.url),'utf8');
  assert.match(manifest,/android:versionCode="65" android:versionName="1\.7\.51"/);
  assert.match(core,/export const APP_VERSION = '1\.7\.51';/);
  assert.match(gradle,/versionCode 65\s+versionName '1\.7\.51'/);
@@ -387,6 +388,9 @@ test('release: transfer 1.7.51/code65 keeps the established package and upgrade 
  assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='65' versionName='1.7.51'"));
  assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='64' versionName='1.7.50'"));
  assert.ok(workflow.includes('git archive 86f8fdd042d85f748aeca1a659d0e89ddcc9827c'));
+ assert.match(workflow,/name: Install pinned JavaScript test dependencies\s+run: npm ci/);
+ assert.match(workflow,/CHROME_PATH=%s/);
+ assert.match(m4Workflow,/name: Install pinned JavaScript test dependencies\s+run: npm ci/);
  assert.match(workflow,/adb shell cmd connectivity airplane-mode enable[\s\S]*adb shell svc wifi disable[\s\S]*adb shell svc data disable/);
  assert.ok(workflow.includes('cp m4-models/tessdata/rus.traineddata'));
  assert.ok(workflow.includes('cp m4-models/tessdata/eng.traineddata'));

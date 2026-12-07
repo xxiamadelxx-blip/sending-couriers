@@ -7,6 +7,7 @@
 - Visual preview screenshots use local Chromium at 390 px with external network requests blocked. Their inputs are synthetic and validate only UI behavior/layout.
 - `git diff --check`: PASS on the final source and documentation diff before staging.
 - `python3 build.py --check-signing`: BLOCKED because this environment has no production signing files. Android SDK, emulator, and `adb` are also absent. No APK, Android 35 UI result, signed in-place update, or installed user-data retention is claimed.
+- Initial pushed Android workflow runs #47813791060 and #47813791167 stopped before Android setup because CI lacked `playwright-core`; the exact blocker is fixed by adding a pinned dev dependency and installing it plus the runner's system browser. The corrected workflow rerun is pending.
 
 # Подписанная сборка переноса 1.7.15 · 25.10.2026
 

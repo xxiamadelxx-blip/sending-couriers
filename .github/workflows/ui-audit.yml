@@ -97,6 +97,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned JavaScript test dependencies
+        run: npm ci
+      - name: Configure system Chromium for browser regressions
+        run: |
+          set -euo pipefail
+          browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$browser"
+          "$browser" --version
+          printf 'CHROME_PATH=%s\n' "$browser" >> "$GITHUB_ENV"
       - name: Model and finance regressions
         run: npm test
       - name: Emulator recovery unit tests
