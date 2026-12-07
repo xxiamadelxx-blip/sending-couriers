@@ -152,26 +152,36 @@ function simpleView(ctx) {
     const f=data(),date=current().date,own=f.plans[date],receipt=videoImportReceipt(f);
     const periodProgress=calculate(getState(),periodFor(date).id,date);
     const daysInHistory=periodProgress.dayCount??0;
-    const missingNorm=periodProgress.paymentConditions.missingOrders;
-    const periodNorm=missingNorm==null
+    const normStatus=periodNormStatus(periodProgress);
+    const periodNorm=normStatus.orders==null
       ?'<p class="period-norm-copy">Заполните часы и заказы в записях периода, чтобы рассчитать остаток.</p>'
-      :`<div class="period-norm-stat"><span>${missingNorm===0?'Норма достигнута':'Заказов до нормы'}</span><strong>${orderText(missingNorm)}</strong></div><p class="period-norm-copy">${orderText(periodProgress.orders)} за ${hoursText(periodProgress.hours)} · цель ${goalText(periodProgress.terms.basePace)} заказа/ч.</p>`;
+      :`<div class="period-norm-stat"><span>${normStatus.label}</span><strong class="${normStatus.excess?'is-excess':''}">${normStatus.excess?'+ ':''}${orderText(normStatus.orders)}</strong></div><p class="period-norm-copy">${orderText(periodProgress.orders)} за ${hoursText(periodProgress.hours)} · цель ${goalText(periodProgress.terms.basePace)} заказа/ч.</p>`;
     let plan;try{plan=planDay(f,date);}catch(error){if(!/Ночная работа пересекает следующий день/.test(error.message))throw error;plan={};}
     const slot=own?.slotMin??f.weekConfig?.slotMin??plan.slotMin??plan.accountedMin??840;
     const work=plan.intervals?.some(i=>i.state==='WORK')?plan.workingMin:own?.workingMin??f.weekConfig?.workingMin??plan.workingMin??480;
-    shell('Прогноз',simpleMarkup({f,date,slot,work,periodProgress,daysInHistory,periodNorm,receipt}),'simple');
+    shell('Прогноз',simpleMarkup({f,date,slot,work,periodProgress,daysInHistory,periodNorm,normStatus,receipt}),'simple');
     bindSimplePlanControls(ctx,date);
     bindSimpleImportActions(ctx);
   }
 
+export function periodNormStatus(progress) {
+ const missing=progress?.paymentConditions?.missingOrders;
+ if(missing==null)return {label:null,orders:null,excess:false};
+ if(missing>0)return {label:'До нормы',orders:missing,excess:false};
+ const actual=progress?.orders,required=progress?.requiredOrders;
+ const surplus=Number.isFinite(actual)&&Number.isFinite(required)?Math.max(0,actual-required):0;
+ return surplus>0
+  ?{label:'Сверх нормы',orders:surplus,excess:true}
+  :{label:'Норма достигнута',orders:0,excess:false};
+}
 
-function simpleMarkup({f,date,slot,work,periodProgress,daysInHistory,periodNorm,receipt}) {
+function simpleMarkup({f,date,slot,work,periodProgress,daysInHistory,periodNorm,normStatus,receipt}) {
  return `<p class="forecast-intro">Оценка по вашей истории смен · ${esc(formatDate(date,true))}</p>
       <section class="detail-card forecast-simple-plan" aria-labelledby="forecastPlanTitle"><div class="forecast-section-heading"><h2 id="forecastPlanTitle">Настройки</h2><span>План смены</span></div>${durationField('todayWorkHours','Активные часы',work,'',30)}${durationField('todaySlotHours','Полный слот',slot,'',30)}<p class="forecast-work-note">Активное время — работа. Полный слот включает простой. Ожидание на линии входит в активное время, офлайн — нет.</p><p class="error" id="forecastError" role="alert" hidden></p><p class="forecast-saved" id="forecastSaved" role="status" hidden>План сохранён</p></section>
-      <section class="forecast-simple-hero" aria-live="polite"><p class="forecast-section-label">Результат</p><h2>Прогноз заказов</h2><p class="forecast-result-basis" id="simpleBasis">По активным часам</p><div class="forecast-number is-unknown" id="simpleCount" aria-label="Прогноз заказов неизвестен" hidden>—</div><div class="forecast-band forecast-insufficient" id="simpleRange" role="status"></div></section>
+      <section class="detail-card forecast-simple-hero" aria-label="Прогноз заказов" aria-live="polite"><h2 class="forecast-result-title">Прогноз заказов</h2><p class="forecast-result-basis" id="simpleBasis">По активным часам</p><div class="forecast-result-row"><div class="forecast-number is-unknown" id="simpleCount" aria-label="Прогноз заказов неизвестен" hidden>—</div><div class="forecast-band forecast-insufficient" id="simpleRange" role="status"></div></div></section>
       ${simpleVideoReceiptMarkup(f,receipt)}
-      <section class="forecast-facts" aria-label="Факты периода"><p class="forecast-section-label">Факты</p><div class="forecast-facts-card"><div><span>Темп активного времени</span><strong>${periodProgress.pace==null?'Нет данных':`${num(periodProgress.pace)} заказа/ч`}</strong></div><div><span>Дней с записями</span><strong>${daysInHistory}</strong></div></div></section>
-      <section class="detail-card period-norm-card" aria-labelledby="periodNormTitle"><div><p class="forecast-eyebrow">${esc(periodLabel(periodFor(date)))}</p><h2 id="periodNormTitle">До нормы за период</h2></div>${periodNorm}</section>
+      <section class="forecast-facts" aria-label="Факты периода"><p class="forecast-section-label">Факты</p><div class="forecast-facts-grid"><div class="forecast-fact-card"><span>Темп активного времени</span><strong>${periodProgress.pace==null?'Нет данных':`${num(periodProgress.pace)} заказа/ч`}</strong></div><div class="forecast-fact-card"><span>Дней с записями</span><strong>${daysInHistory}</strong></div></div></section>
+      <section class="detail-card period-norm-card" aria-labelledby="periodNormTitle"><div><p class="forecast-eyebrow">${esc(periodLabel(periodFor(date)))}</p><h2 id="periodNormTitle">${normStatus.excess?'Сверх нормы за период':normStatus.orders===0?'Норма за период':'До нормы за период'}</h2></div>${periodNorm}</section>
       <div class="forecast-import-actions"><button class="button outline forecast-import-button" id="importForecast" type="button">Импортировать отчёт</button><button class="button outline forecast-import-button" id="importForecastVideo" type="button">Импортировать видео</button></div><input id="forecastFile" type="file" accept=".xlsx,.json" hidden><div class="forecast-tools"><button type="button" data-tab="todayPlan">Рабочие окна</button><button type="button" data-tab="accuracy">Точность прогноза</button></div>`;
 }
 

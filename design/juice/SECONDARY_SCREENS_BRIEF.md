@@ -1,5 +1,7 @@
 # SHIFT CONTROL — secondary screens design set
 
+> Status: the owner approved the Settings and Forecast direction on 2026-12-07. It is being implemented screen by screen on `feature/offline-adaptive-forecast-1.7.48`. Keep the existing five-action bottom navigation. This file remains a reference for the older Juice prototypes, not a request to create a parallel app or remove navigation.
+
 Generate three distinct visual directions for the existing Russian courier app **SHIFT CONTROL**. Each direction must be a standalone HTML prototype containing the four mobile screens below as separate 390 × 844 px canvases, stacked vertically in the document. Mark each canvas with `data-screen="settings"`, `data-screen="forecast"`, `data-screen="add-slot"`, or `data-screen="period"` so Playwright can capture each screen independently. Keep each canvas responsive to 360 px width. Do not make a landing page or promotional website.
 
 These designs are previews only; do not modify or reproduce the app's business logic. Preserve current screen purposes, labels, fields, actions, and navigation patterns. Use only synthetic sample values. Keep missing amounts explicitly “Не указано”; do not invent customer details or real account history.

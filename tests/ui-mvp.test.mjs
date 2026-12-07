@@ -127,7 +127,7 @@ test('Payout info opens an explanation and the completed payout exposes both pre
 });
 test('Settings hourly-rate field keeps all three digits inside the compact input',()=>{
  assert.match(app,/rateInput\.style\.width = `calc\(/);
- assert.match(css,/#app\.settings-page \.payment-settings \.tariff-rate #hourlyRate\s*\{[^}]*padding-inline:\s*12px/);
+ assert.match(css,/#app\.settings-page \.settings-control-value input#hourlyRate\s*\{[^}]*color:var\(--gold\)/);
 });
 test('Period payout action has the same transparent accent style and 48dp target as Home',()=>{
  assert.match(css,/#app \.payment-status-action\s*\{[^}]*min-height:\s*48px[^}]*background:\s*transparent[^}]*color:\s*var\(--accent\)/);
@@ -186,7 +186,8 @@ test('Home period calendar and target icons use the Shift Control orange accent'
  assert.match(css,/\.overview-top \.period-button svg:first-child\{color:var\(--accent\)\}/);
  assert.match(css,/#homeDeck \.norm-row svg\{[^}]*color:var\(--accent\)/,
   'The target icon should use the same orange accent as the period calendar');
- assert.match(app,/\['forecast','Прогноз','chart-bar','navForecast'\]/);
+ assert.match(app,/\['forecast','Прогноз','chart-line-up','navForecast'\]/);
+ assert.match(app,/const navIcons = \{ \.\.\.icon, 'chart-line-up':'<svg[\s\S]*?stroke-width="1\.5"/);
  assert.match(app,/\['settings','Настройки','settings','navSettings'\]/);
  assert.match(css,/#bottomNav\[data-active=forecast\] \.nav-item\.active,[\s\S]*?#bottomNav\[data-active=settings\] \.nav-item\.active \{ color:var\(--accent\); \}/,
   'Forecast and settings use the same orange selected state');
@@ -199,7 +200,8 @@ test('UI M2: native history return waits for the rendered heading text',()=>{
 });
 
 test('UI M2: settings accessibility audit uses the payment target label shown by the app',()=>{
- assert.ok(app.includes("field('basePace','Цель темпа для выплаты'"));
+ assert.ok(app.includes("settingsValueControl('basePace','Цель темпа для выплаты'"));
+ assert.match(app,/function settingsValueControl\(id,label,value,unit\)[\s\S]*?aria-label="\$\{esc\(label\)\}"/);
  assert.ok(qa.includes("device.find_node(root, 'Цель темпа для выплаты')"));
  assert.ok(qa.includes("fields = ('Цель темпа для выплаты', 'Темп для премии'"));
 });
@@ -236,13 +238,13 @@ test('UI M2 native 200% font: both time bases are reachable, independently opera
   assert.match(qa,/scroll_forecast_action_into_view\(label\)/);
 });
 
-test('UI M2: narrow and large-text forecast import actions use one readable column',()=>{
- assert.match(css,/#app\.settings-page \.payment-settings form\s*\{\s*display:grid;\s*gap:16px;/);
- assert.match(css,/#app\.settings-page \.payment-more>summary::after\s*\{\s*content:"";/,'decorative chevron must not become part of the summary accessible name');
- assert.match(css,/#app\.forecast-page \.forecast-import-actions\s*\{\s*display:grid;\s*grid-template-columns:1fr;/);
- assert.match(css,/@media\(max-width:380px\)\s*\{[\s\S]*?#app\.forecast-page \.forecast-import-actions\s*\{\s*grid-template-columns:1fr;/);
- assert.match(css,/@media\(max-width:420px\)\s*\{\s*#app\.forecast-page \.forecast-import-actions\s*\{\s*grid-template-columns:1fr;/);
- assert.match(css,/:root\[data-text-scale="large"\] #app\.forecast-page \.forecast-import-actions\s*\{\s*grid-template-columns:1fr;/);
+test('UI M2: redesigned forms remain compact and stack import actions only for narrow or large text',()=>{
+ const approved=css.slice(css.lastIndexOf('/* Approved secondary screens:'));
+ assert.match(approved,/#app\.settings-page \.payment-settings form\s*\{\s*display:grid;\s*gap:8px;/);
+ assert.match(approved,/#app\.settings-page \.payment-more>summary::after\s*\{\s*border-color:var\(--accent\);/);
+ assert.match(approved,/#app\.forecast-page \.forecast-import-actions\s*\{\s*display:grid;\s*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(approved,/@media\(max-width:380px\)[\s\S]*?#app\.forecast-page \.forecast-import-actions\s*\{\s*grid-template-columns:1fr;/);
+ assert.match(approved,/:root\[data-text-scale="large"\] #app\.forecast-page \.forecast-import-actions\s*\{\s*grid-template-columns:1fr;/);
 });
 
 test('UI M2: forecast step buttons retain 48dp targets after page styles apply',()=>{

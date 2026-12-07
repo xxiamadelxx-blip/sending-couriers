@@ -54,7 +54,7 @@ test('SHIFT CONTROL finish uses one orange accent, 4px-derived cards, and one ic
 
 test('Settings exposes the payout target, a single expandable secondary section, system theme and changelog',()=>{
   const settings=app.slice(app.indexOf('function settings()'),app.indexOf('function field('));
-  assert.match(settings,/field\('basePace','Цель темпа для выплаты'/);
+  assert.match(settings,/settingsValueControl\('basePace','Цель темпа для выплаты'/);
   assert.match(settings,/<details class="payment-more"><summary>Остальные условия<\/summary>/);
   assert.match(settings,/<option value="system"/);
   assert.match(settings,/id="showChangelog"/);

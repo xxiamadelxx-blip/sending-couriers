@@ -44,7 +44,7 @@ test('native 48dp control size and 200 percent font-safety retained',()=>{
   assert.match(css,/:root\[data-text-scale="large"\] #homeDeck \.home-focus \.gauge canvas\{[\s\S]*?display:none/);
   assert.match(forecast,/durationField\('todaySlotHours','Полный слот',slot,'',30\)/);
   assert.match(forecast,/durationField\('todayWorkHours','Активные часы',work,'',30\)/);
-  assert.match(forecast,/class="forecast-facts-card"/);
+  assert.match(forecast,/class="forecast-facts-grid"/);
 });
 
 test('Period and slot editor use the reference screen hierarchy while retaining editable facts',async()=>{

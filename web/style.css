@@ -2907,3 +2907,143 @@ html,body {
 .live-capture-times { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .live-capture-editor input:not([type=checkbox]) { min-width: 0; width: 100%; }
 .live-capture-check { display: flex; gap: 8px; align-items: center; }
+
+/* Approved secondary screens: quiet controls, compact forecast, existing navigation. */
+#app.settings-page>.detail-card,
+#app.settings-page>.appearance-card {
+  padding:16px; border:1px solid var(--line); border-radius:16px!important; background:var(--surface);
+}
+#app.settings-page .payment-settings>h2,
+#app.settings-page .appearance-card>h2,
+#app.settings-page .settings-feedback>h2 { margin:0 0 12px; font-size:15px; }
+#app.settings-page .payment-settings form { display:grid; gap:8px; }
+#app.settings-page .settings-control-row {
+  position:relative; min-width:0; min-height:56px; display:grid; grid-template-columns:minmax(0,1fr) 22px; align-items:center; gap:8px;
+  padding:8px 12px; border:1px solid var(--line); border-radius:12px; background:var(--field); color:var(--text-primary);
+}
+#app.settings-page .settings-control-stack { min-width:0; display:grid; gap:4px; }
+#app.settings-page .settings-control-row label { color:var(--text-secondary); font-size:11px; line-height:1.25; }
+#app.settings-page .settings-control-row #paymentDateVisible { font-size:14px; }
+#app.settings-page .settings-row-chevron { display:grid; place-items:center; color:var(--text-secondary); }
+#app.settings-page .settings-row-chevron svg { width:16px; height:16px; }
+#app.settings-page .settings-control-row:focus-within { border-color:color-mix(in srgb,var(--accent) 48%,var(--line)); }
+#app.settings-page .settings-date-row { overflow:hidden; cursor:pointer; }
+#app.settings-page .settings-date-row input {
+  position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer;
+}
+#app.settings-page .settings-tariff-hint { margin:0 0 4px; color:var(--text-secondary); font-size:11px; line-height:1.45; }
+#app.settings-page .settings-control-value { min-width:0; display:flex; align-items:baseline; gap:4px; }
+#app.settings-page .settings-control-value input {
+  min-width:0; width:80px; height:28px; min-height:28px; padding:0; border:0; background:transparent; color:var(--text-primary); font-size:17px; font-weight:600; line-height:1.2;
+}
+#app.settings-page .settings-control-value input#hourlyRate { color:var(--gold); font-size:21px; }
+#app.settings-page .settings-control-value input#basePace { width:54px; font-size:16px; }
+#app.settings-page .settings-control-value input:focus { outline:0; }
+#app.settings-page .settings-control-value>span { color:var(--text-secondary); font-size:11px; white-space:nowrap; }
+#app.settings-page .payment-more { margin:0; padding:0 12px; border:1px solid var(--line); border-radius:12px; background:var(--field); }
+#app.settings-page .payment-more>summary { min-height:46px; padding:0; font-size:13px; font-weight:600; }
+#app.settings-page .payment-more>summary::after { border-color:var(--accent); }
+#app.settings-page .payment-more .form-grid { padding:0 0 12px; row-gap:8px; }
+#app.settings-page .payment-settings .button.primary { min-height:52px; border-radius:12px!important; background:var(--accent); color:var(--primary-ink); }
+#app.settings-page .payment-history { margin-top:8px; border:0; padding:0; }
+#app.settings-page .payment-history>summary { min-height:40px; display:flex; align-items:center; color:var(--accent); font-size:12px; font-weight:600; list-style:none; cursor:pointer; }
+#app.settings-page .payment-history>summary::-webkit-details-marker { display:none; }
+#app.settings-page .payment-history>summary::after { content:'›'; margin-left:8px; font-size:18px; line-height:1; }
+#app.settings-page .payment-history[open]>summary::after { transform:rotate(90deg); }
+#app.settings-page .payment-rule { display:grid; gap:4px; padding:8px 0; border-top:1px solid var(--line); color:var(--text-secondary); font-size:11px; }
+#app.settings-page .payment-rule strong { color:var(--text-primary); }
+#app.settings-page .settings-history-empty { padding:12px 0; border-top:1px solid var(--line); color:var(--text-secondary); font-size:12px; text-align:center; }
+#app.settings-page .appearance-card { margin-top:0; }
+#app.settings-page .settings-theme-row { position:relative; }
+#app.settings-page .settings-theme-row select {
+  width:100%; height:48px; min-height:48px; padding:0 40px 0 12px; border:1px solid var(--line); border-radius:12px; appearance:none;
+  background:var(--field); color:var(--text-primary); font-size:14px;
+}
+#app.settings-page .settings-theme-row>svg { position:absolute; right:12px; top:50%; transform:translateY(-50%); pointer-events:none; color:var(--text-secondary); }
+#app.settings-page .settings-feedback .switch-row { min-height:48px; border-color:var(--line); font-size:13px; }
+#app.settings-page .settings-feedback .switch-row:last-of-type { border-bottom:0; }
+#app.settings-page .settings-feedback .switch-left { display:flex; align-items:center; gap:8px; }
+#app.settings-page .settings-switch-icon { display:inline-flex; width:18px; height:18px; align-items:center; justify-content:center; color:var(--text-secondary); }
+#app.settings-page .settings-switch-icon svg { width:17px; height:17px; }
+#app.settings-page .settings-feedback input[type=checkbox] { width:20px; height:20px; accent-color:var(--accent); }
+#app.settings-page .settings-feedback #feedbackTest { min-height:42px; margin:4px auto 0; color:var(--text-secondary); font-size:12px; }
+#app.settings-page .version-label { margin:8px 0 12px; color:var(--text-secondary); font-size:11px; }
+
+#app.forecast-page { gap:12px; }
+#app.forecast-page .forecast-intro { margin:-8px 0 0; color:var(--text-secondary); font-size:12px; }
+#app.forecast-page .forecast-simple-plan,
+#app.forecast-page .forecast-simple-hero,
+#app.forecast-page .forecast-video-summary,
+#app.forecast-page .period-norm-card { padding:12px; border:1px solid var(--line); border-radius:16px!important; background:var(--surface); }
+#app.forecast-page>.forecast-simple-hero,
+#app.forecast-page>.forecast-video-summary,
+#app.forecast-page>.forecast-facts,
+#app.forecast-page>.period-norm-card,
+#app.forecast-page>.forecast-import-actions { margin-top:0; }
+#app.forecast-page .forecast-section-heading { margin:0 0 4px; }
+#app.forecast-page .forecast-section-heading h2 { margin:0; font-size:13px; font-weight:650; }
+#app.forecast-page .forecast-section-heading>span { color:var(--text-secondary); font-size:11px; }
+#app.forecast-page .forecast-simple-plan .duration-control { margin:8px 0 0; padding:8px 0 0; border-top:0; }
+#app.forecast-page .forecast-simple-plan .duration-control+.duration-control { margin-top:4px; padding-top:8px; border-top:1px solid var(--line); }
+#app.forecast-page .forecast-simple-plan .duration-heading label { color:var(--text-primary); font-size:12px; font-weight:550; }
+#app.forecast-page .forecast-simple-plan .duration-value input { width:54px; height:30px; min-height:30px; padding:0 4px; border:0!important; background:transparent!important; color:var(--text-primary); font-size:16px; font-weight:600; }
+#app.forecast-page .forecast-simple-plan .duration-value>span { color:var(--text-secondary); font-size:12px; }
+#app.forecast-page .forecast-simple-plan .duration-track { grid-template-columns:48px minmax(0,1fr) 48px; gap:8px; margin-top:4px; }
+#app.forecast-page .forecast-simple-plan .duration-track button { width:48px; height:48px; min-height:48px; padding:0; border:1px solid var(--line); border-radius:12px!important; background:var(--field); color:var(--text-secondary); font-size:17px; }
+#app.forecast-page .forecast-simple-plan .duration-slider { height:48px; min-height:48px; }
+#app.forecast-page .forecast-simple-plan .duration-slider::-webkit-slider-runnable-track { height:4px; border-radius:4px; background:linear-gradient(to right,var(--gold) 0,var(--gold) var(--duration-fill,0%),var(--line) var(--duration-fill,0%),var(--line) 100%); }
+#app.forecast-page .forecast-simple-plan .duration-slider::-webkit-slider-thumb { width:18px; height:18px; margin-top:-7px; border:2px solid var(--surface); background:var(--gold); box-shadow:none; }
+#app.forecast-page .forecast-simple-plan .duration-slider::-moz-range-track { height:4px; border-radius:4px; background:var(--line); }
+#app.forecast-page .forecast-simple-plan .duration-slider::-moz-range-progress { height:4px; border-radius:4px; background:var(--gold); }
+#app.forecast-page .forecast-simple-plan .duration-slider::-moz-range-thumb { width:14px; height:14px; border:2px solid var(--surface); background:var(--gold); }
+#app.forecast-page .forecast-work-note { margin:4px 0 0; color:var(--text-secondary); font-size:11px; line-height:1.4; }
+#app.forecast-page .forecast-result-title { margin:0 0 8px; color:var(--text-secondary); font-size:11px; font-weight:650; letter-spacing:.04em; text-transform:uppercase; }
+#app.forecast-page .forecast-result-basis { margin:0 0 4px; color:var(--text-secondary); font-size:11px; line-height:1.35; }
+#app.forecast-page .forecast-result-row { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); align-items:center; gap:8px; margin:0; }
+#app.forecast-page .forecast-result-row .forecast-number { min-width:0; margin:0; color:var(--text-primary); font-size:clamp(20px,5.8vw,23px); line-height:1.15; letter-spacing:-.3px; white-space:nowrap; }
+#app.forecast-page .forecast-result-row .forecast-number[hidden] { display:none!important; }
+#app.forecast-page .forecast-result-row .forecast-band { min-width:0; min-height:0; margin:0; color:var(--text-secondary); font-size:10px; line-height:1.3; }
+#app.forecast-page .forecast-result-row .forecast-range-help>summary { min-height:26px; padding:0; background:transparent; }
+#app.forecast-page .forecast-result-row .forecast-insufficient { display:flex; justify-content:flex-start; text-align:left; }
+#app.forecast-page .forecast-video-summary { display:grid; gap:8px; }
+#app.forecast-page .forecast-video-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+#app.forecast-page .forecast-video-heading h2 { margin:0 0 4px; font-size:13px; font-weight:600; }
+#app.forecast-page .forecast-video-heading p,
+#app.forecast-page .forecast-video-status { color:var(--text-secondary); font-size:11px; line-height:1.4; }
+#app.forecast-page .forecast-video-heading details { flex:0 0 auto; }
+#app.forecast-page .forecast-video-heading summary { min-height:32px; display:flex; align-items:center; color:var(--accent); font-size:11px; list-style:none; cursor:pointer; }
+#app.forecast-page .forecast-video-heading summary::-webkit-details-marker { display:none; }
+#app.forecast-page .forecast-video-heading details>p,
+#app.forecast-page .forecast-video-heading details>ol { margin:8px 0 0; color:var(--text-secondary); font-size:11px; line-height:1.4; }
+#app.forecast-page .forecast-video-status { margin:8px 0 0; padding-top:8px; border-top:1px solid var(--line); }
+#app.forecast-page .forecast-facts { margin:8px 0 0; }
+#app.forecast-page .forecast-facts .forecast-section-label { margin:0 0 8px; font-size:11px; }
+#app.forecast-page .forecast-facts-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+#app.forecast-page .forecast-fact-card { min-width:0; display:grid; gap:4px; padding:12px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
+#app.forecast-page .forecast-fact-card>span { color:var(--text-secondary); font-size:10px; line-height:1.3; }
+#app.forecast-page .forecast-fact-card>strong { color:var(--text-primary); font-size:13px; line-height:1.3; overflow-wrap:anywhere; }
+#app.forecast-page .period-norm-card { display:block; margin-top:8px; }
+#app.forecast-page .period-norm-card>div:first-child { margin-bottom:8px; }
+#app.forecast-page .period-norm-card .forecast-eyebrow { margin:0 0 4px; font-size:10px; text-transform:uppercase; letter-spacing:.04em; }
+#app.forecast-page .period-norm-card h2 { margin:0; font-size:13px; }
+#app.forecast-page .period-norm-stat { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px; }
+#app.forecast-page .period-norm-stat>span { color:var(--text-secondary); font-size:11px; }
+#app.forecast-page .period-norm-stat>strong { color:var(--gold); font-size:17px; white-space:nowrap; }
+#app.forecast-page .period-norm-stat>strong.is-excess { color:var(--accent); }
+#app.forecast-page .period-norm-copy { margin:8px 0 0; color:var(--text-secondary); font-size:10px; line-height:1.35; }
+#app.forecast-page .forecast-import-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:8px 0 0; }
+#app.forecast-page .forecast-import-button { min-width:0; min-height:48px; padding:8px 4px; border:1px solid var(--line); color:var(--accent); font-size:11px; line-height:1.2; white-space:normal; }
+#app.forecast-page #importForecastVideo { border-color:var(--accent); background:var(--accent); color:var(--primary-ink); }
+#app.forecast-page .forecast-tools { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:0; }
+#app.forecast-page .forecast-tools button { min-height:40px; padding:8px; color:var(--text-secondary); font-size:11px; }
+#app.period-page .period-norm-stat>strong.is-excess { color:var(--accent); }
+
+@media(max-width:380px) {
+  #app.settings-page>.detail-card,#app.settings-page>.appearance-card { padding:12px; }
+  #app.forecast-page .forecast-simple-plan,#app.forecast-page .forecast-simple-hero,#app.forecast-page .forecast-video-summary,#app.forecast-page .period-norm-card { padding:12px; }
+  #app.forecast-page .forecast-result-row { grid-template-columns:minmax(0,1fr) minmax(0,.9fr); }
+  #app.forecast-page .forecast-result-row .forecast-number { font-size:20px; }
+  #app.forecast-page .forecast-video-heading { flex-wrap:wrap; }
+  #app.forecast-page .forecast-import-actions { grid-template-columns:1fr; }
+}
+:root[data-text-scale="large"] #app.forecast-page .forecast-import-actions { grid-template-columns:1fr; }

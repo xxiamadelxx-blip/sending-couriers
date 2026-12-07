@@ -1,8 +1,10 @@
 # SHIFT CONTROL design feedback — 2026-12-05
 
-This note records the owner's direction for the next **Home screen design preview**. It is not approval to change the application UI. Keep app source unchanged until the owner approves a specific design.
+## Approved implementation direction — 2026-12-07
 
-## Latest direction for the next Home preview
+The owner approved implementing the Settings and Forecast screen references in the existing application. This supersedes the earlier preview-only status below. Continue on the inherited `feature/offline-adaptive-forecast-1.7.48` branch, screen by screen. Preserve the canonical SHIFT CONTROL style and keep the existing bottom navigation.
+
+## Home screen requirements
 
 These points supersede earlier notes in this document about removing the Home period row or making the target icon neutral:
 
@@ -16,12 +18,20 @@ Do not remove the navigation panel, the period/date row, or the status/count. Th
 
 The owner supplied five dark-theme app screenshots in chat: **Settings**, **Forecast**, **Add Slot**, **Period**, and **Home**. Use them as the source for the existing visual language and screen content when making the next variations. The images are attached to the original chat message; this repository note records their content and intended use.
 
-- **Settings:** dark graphite cards with thin borders, coral save button, dark selectors, tariff and target-tempo fields, expandable conditions, theme and sound/vibration controls. A back/title header replaces bottom navigation.
+- **Settings:** dark graphite cards with thin borders, coral save button, dark selectors, tariff and target-tempo fields, expandable conditions, theme and sound/vibration controls. Use the back/title header while preserving the existing bottom navigation.
 - **Forecast:** back/title header; compact active-hours and full-slot sliders with minus/plus buttons; order forecast and range; video-import details and period facts below. Keep slider controls visually modest.
 - **Add Slot:** back/cancel header; separate cards for date/slot, hours/orders, and money fields. Unknown values stay visibly unknown; do not infer missing amounts.
 - **Period:** date-range selector with previous/next controls and a scrollable daily statement list. Its bottom navigation is a visual reference for the Home panel to be refined, not removed.
 - **Home:** compact tempo and target card, worked hours/orders, excess-order status, slot-duration control, income totals and payout-condition cards. Preserve the coral/orange and warm-yellow accents while keeping the main content compact and legible.
 
-## Preview status
+## Applied in the inherited branch
 
-The three previews from Juice run `47575875734` remain exploratory. They are saved in the run artifact and local workspace; no generated design has been integrated into the app. Before another generation, update [`SHIFT_CONTROL_HOME_BRIEF.md`](SHIFT_CONTROL_HOME_BRIEF.md) to apply the latest three directions and incorporate the supplied screen references, then run the isolated Juice workflow.
+- Home keeps the period row and five-action bottom navigation. Its calendar and target icons use the orange accent; Forecast and Settings use their approved line icons and selected state.
+- Settings adopts the approved compact tariff rows, expandable conditions, coral save action, theme selector, and feedback controls. The bottom navigation remains visible.
+- Forecast adopts the approved compact 30-minute sliders, forecast/range card, import summary, period facts, norm status, and import actions. The selected slot and work durations keep their existing persistence behavior.
+- “Сверх нормы” shows the actual excess order count; “До нормы” shows the remaining count.
+- Add Slot and Period remain reference screens for a later, separately scoped pass; their forms and navigation are not changed here.
+
+The mobile Chromium captures in `verification/approved-design/` use synthetic fixture values for visual review only. They are not real-history forecast evidence or Android screenshots. No APK was built for this UI/model work.
+
+The three Juice previews from run `47575875734` remain design references; this approved implementation uses the existing app code and does not depend on another Juice generation.

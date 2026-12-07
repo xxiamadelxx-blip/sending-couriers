@@ -3,7 +3,7 @@ import {createServer} from 'node:http';import {readFile,writeFile,mkdir} from 'n
 import {emptyState,upsertEntry,calculate,periodFor} from '../web/core.mjs';
 import {saveDay,saveProfile,parseWindows,addDays, weekPlan} from '../web/forecast.mjs';
 const root=fileURLToPath(new URL('../web/',import.meta.url)),out=fileURLToPath(new URL('../verification/1.7.3/',import.meta.url));await mkdir(out,{recursive:true});
-const server=createServer(async(req,res)=>{try{const path=resolve(root,'.'+new URL(req.url,'http://local').pathname.replace(/^\/$/,'/index.html'));if(!path.startsWith(root))throw Error();res.writeHead(200,{'Content-Type':{'.mjs':'application/javascript','.css':'text/css','.html':'text/html'}[extname(path)]??'application/octet-stream'});res.end(await readFile(path));}catch{res.writeHead(404);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const server=createServer(async(req,res)=>{try{const path=resolve(root,'.'+new URL(req.url,'http://local').pathname.replace(/^\/$/,'/index.html'));if(!path.startsWith(root))throw Error();const body=await readFile(path);res.writeHead(200,{'Content-Type':{'.mjs':'application/javascript','.css':'text/css','.html':'text/html'}[extname(path)]??'application/octet-stream'});res.end(body);}catch{if(!res.headersSent)res.writeHead(404);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const date='2026-10-24';
 function fixture(theme){let s=emptyState();s.settings.theme=theme;s.settings.soundEnabled=false;s.settings.hapticsEnabled=false;s=upsertEntry(s,{date:addDays(date,-1),dailyHours:14,dailyOrders:27,reward:2400,tips:80,separateBonus:250});s.forecast=saveProfile(s.forecast,{effectiveFrom:addDays(date,-60),timezone:'Europe/Moscow',zone:'QA',outsidePayment:'UNKNOWN',week:Array.from({length:7},()=>({intervals:parseWindows('09:00–14:00;17:00–21:00'),accountedMin:null}))});for(let i=1;i<=28;i++)s.forecast=saveDay(s.forecast,{date:addDays(date,-i),orders:27,ordersConfirmed:true,workingMin:540,workConfirmed:true,precision:'total',completed:true});return s;}
@@ -54,7 +54,11 @@ try{for(const width of [360,390])for(const theme of ['light','dark']){
  const week=weekPlan(saved.forecast,date,overrides);
  assert.equal(week.days[1].workingMin,360);assert.equal(week.days[2].forecast.central,0);
  assert.equal(week.days[3].workingMin,null);assert.equal(week.days[3].forecast.central,null);
- assert.deepEqual(errors,[]);runs.push({width,theme,result:'PASS',checks:['independent-14/9','30-minute-buttons','30-minute-detents','track-does-not-jump','pointer-cancel-rollback','vertical-touch-no-change','save-failure-retry','morning-and-facts-immutable','blank-slot-rejected','reload','weekly-model-zero-and-unknown']});await context.close();
+ await page.locator('.forecast-tools [data-tab="accuracy"]').click();
+ await page.getByText('Текущая модель',{exact:true}).waitFor();
+ assert.match(await page.locator('#app').innerText(),/local-hourly-7/);
+ assert.equal(await page.locator('#exportForecastJournal').count(),1);
+ assert.deepEqual(errors,[]);runs.push({width,theme,result:'PASS',checks:['independent-14/9','30-minute-buttons','30-minute-detents','track-does-not-jump','pointer-cancel-rollback','vertical-touch-no-change','save-failure-retry','morning-and-facts-immutable','blank-slot-rejected','reload','weekly-model-zero-and-unknown','production-model-diagnostic-and-json-export']});await context.close();
 }
 await writeFile(`${out}/slider-results.json`,JSON.stringify({result:'PASS',androidRuntimeTested:false,contexts:runs},null,2));console.log(`PASS ${runs.length}/4 slider workflows: 360/390, both themes`);
 }finally{await browser.close();server.close();}
