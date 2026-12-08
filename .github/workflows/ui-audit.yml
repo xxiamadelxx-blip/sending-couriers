@@ -211,10 +211,13 @@ jobs:
             ${{ runner.temp }}/apksigner.jar
           if-no-files-found: error
       - name: Build the 1.7.53 source baseline with the same temporary test signer
+        env:
+          SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           mkdir -p "$RUNNER_TEMP/courier-transfer-prior"
           # Rebuild the parent source (the owner's current 1.7.53) with QA signing for upgrade-behavior checks only.
-          prior_sha="$(python3 qa/find_release_baseline.py --commit "$GITHUB_SHA" --version-code 67)"
+          # pull_request GITHUB_SHA is a synthetic merge commit; use the actual PR head for first-parent history.
+          prior_sha="$(python3 qa/find_release_baseline.py --commit "$SOURCE_COMMIT" --version-code 67)"
           git archive "$prior_sha" | tar -x -C "$RUNNER_TEMP/courier-transfer-prior"
           cp "$RUNNER_TEMP/courier-transfer-source/build.py" "$RUNNER_TEMP/courier-transfer-prior/build.py"
           mkdir -p "$RUNNER_TEMP/courier-transfer-prior/m4-models/tessdata"
