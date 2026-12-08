@@ -1,0 +1,55 @@
+name: Juice design preview
+
+on:
+  push:
+    branches:
+      - feature/live-order-capture
+    paths:
+      - '.github/workflows/juice-design.yml'
+      - 'design/juice/SHIFT_CONTROL_HOME_BRIEF.md'
+      - 'tools/juice_design_workflow.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: juice-design-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate-preview:
+    # A secondary-screens preview commit also changes the shared renderer. Let its dedicated workflow run without spending on a duplicate Home batch.
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[secondary-screens]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out the selected branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Playwright and mobile screenshot browser
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/juice-deps" --no-save --package-lock=false playwright@1.65.2
+          "$RUNNER_TEMP/juice-deps/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Authenticate, check credits and generate three SHIFT CONTROL directions
+        env:
+          JUICE_API_KEY: ${{ secrets.JUICE_API_KEY }}
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/juice-deps/node_modules/playwright
+          JUICE_OUTPUT_DIR: ${{ github.workspace }}/build/juice-design
+        run: node tools/juice_design_workflow.mjs
+
+      - name: Save Juice HTML and mobile screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: juice-design-${{ github.run_id }}
+          path: build/juice-design/
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,460 @@
+name: Android production release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_tag:
+        description: Existing source tag to build, for example v2.0.0-alpha.1
+        required: true
+        type: string
+      previous_release_tag:
+        description: Previous signed GitHub Release tag; leave empty only for the initial 2.0.0-alpha.1 baseline.
+        required: false
+        type: string
+      prerelease:
+        description: Publish as a prerelease
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: steady-income-android-release
+  cancel-in-progress: false
+
+jobs:
+  build-unsigned:
+    name: Test and build isolated unsigned inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
+      version_code: ${{ steps.metadata.outputs.version_code }}
+      bootstrap: ${{ steps.metadata.outputs.bootstrap }}
+    steps:
+      - name: Check out the trusted default-branch workflow source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require manual dispatch from the repository default branch
+        shell: bash
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SOURCE_TAG: ${{ inputs.source_tag }}
+          PREVIOUS_RELEASE_TAG: ${{ inputs.previous_release_tag }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" != branch || "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]]; then
+            echo '::error::Run this workflow from the repository default branch. The candidate tag is a separate input.'
+            exit 1
+          fi
+          if [[ ! "$SOURCE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo '::error::source_tag must be a version tag such as v2.0.0-alpha.1.'
+            exit 1
+          fi
+          if [[ "$SOURCE_TAG" == *-* && "$PRERELEASE" != true ]]; then
+            echo '::error::A prerelease source tag must be published as a prerelease.'
+            exit 1
+          fi
+          if [[ "$SOURCE_TAG" == v2.0.0-alpha.1 ]]; then
+            if [[ -n "$PREVIOUS_RELEASE_TAG" ]]; then
+              echo '::error::The initial 2.0.0-alpha.1 release rebuilds the latest original-signed 1.7.57 baseline and takes no previous_release_tag.'
+              exit 1
+            fi
+          elif [[ -z "$PREVIOUS_RELEASE_TAG" ]]; then
+            echo '::error::Later releases must name the previous signed GitHub Release tag.'
+            exit 1
+          elif [[ ! "$PREVIOUS_RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ || "$PREVIOUS_RELEASE_TAG" == "$SOURCE_TAG" ]]; then
+            echo '::error::previous_release_tag must be a different version tag.'
+            exit 1
+          fi
+
+      - name: Check out the tagged candidate source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_tag }}
+          path: candidate
+          fetch-depth: 0
+
+      - name: Require the candidate tag to point to reviewed default-branch history
+        shell: bash
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SOURCE_TAG: ${{ inputs.source_tag }}
+        run: |
+          set -euo pipefail
+          git -C candidate fetch --no-tags origin "$DEFAULT_BRANCH"
+          candidate_commit="$(git -C candidate rev-parse "refs/tags/${SOURCE_TAG}^{commit}")"
+          default_commit="$(git -C candidate rev-parse FETCH_HEAD)"
+          if ! git -C candidate merge-base --is-ancestor "$candidate_commit" "$default_commit"; then
+            echo '::error::The source tag must identify a commit already merged into the default branch.'
+            exit 1
+          fi
+
+      - name: Set up Node.js tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: candidate/package-lock.json
+
+      - name: Run JavaScript, Python, and Playwright regression checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd candidate
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+          python3 -m unittest discover -s tests -v
+          npm run test:ui
+
+      - name: Set up Java 17 and Gradle 8.9
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Set up Android SDK 35
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install pinned Android build tools and OCR models
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          mkdir -p candidate/m4-models/tessdata
+          base='https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd'
+          curl -fL "$base/rus.traineddata" -o candidate/m4-models/tessdata/rus.traineddata
+          curl -fL "$base/eng.traineddata" -o candidate/m4-models/tessdata/eng.traineddata
+          test "$(git -C candidate hash-object m4-models/tessdata/rus.traineddata)" = b146cb2263acbc6383f8e92ea0ce759537687bb8
+          test "$(git -C candidate hash-object m4-models/tessdata/eng.traineddata)" = bbef4675053b5b468cdb477053e28b1c698ba08e
+          test "$(wc -c < candidate/m4-models/tessdata/rus.traineddata)" -eq 3861738
+          test "$(wc -c < candidate/m4-models/tessdata/eng.traineddata)" -eq 4113088
+
+      - name: Build candidate unsigned APK and Android unit tests without release secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon -p candidate :app:testTransferUnitTest :app:assembleTransfer
+          apk=candidate/app/build/outputs/apk/transfer/app-transfer-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "package: name='ru.courier.finance.transfer'"
+          test -s "$apk"
+
+      - name: Validate tagged candidate identity and version
+        id: metadata
+        shell: bash
+        env:
+          SOURCE_TAG: ${{ inputs.source_tag }}
+          PREVIOUS_RELEASE_TAG: ${{ inputs.previous_release_tag }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          source = Path('candidate')
+          gradle = (source / 'app/build.gradle').read_text(encoding='utf-8')
+          manifest = (source / 'android/AndroidManifest.xml').read_text(encoding='utf-8')
+          version = re.search(r"(?m)^\s*versionName '([^']+)'\s*$", gradle)
+          code = re.search(r"(?m)^\s*versionCode (\d+)\s*$", gradle)
+          manifest_version = re.search(r'android:versionName="([^"]+)"', manifest)
+          manifest_code = re.search(r'android:versionCode="(\d+)"', manifest)
+          if not all((version, code, manifest_version, manifest_code)):
+              raise SystemExit('Candidate release metadata is incomplete.')
+          if version[1] != manifest_version[1] or code[1] != manifest_code[1]:
+              raise SystemExit('Gradle and manifest candidate versions disagree.')
+          tag = os.environ['SOURCE_TAG']
+          if tag != 'v' + version[1]:
+              raise SystemExit('source_tag does not match the candidate versionName.')
+          version_code = int(code[1])
+          if version_code <= 71:
+              raise SystemExit('versionCode must exceed the latest original-signed 1.7.57 baseline (71).')
+          apk = Path('candidate/app/build/outputs/apk/transfer/app-transfer-unsigned.apk')
+          badging = subprocess.check_output([
+              os.environ['ANDROID_HOME'] + '/build-tools/35.0.0/aapt', 'dump', 'badging', str(apk)
+          ], text=True)
+          package = re.search(r"(?m)^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging)
+          if not package or package.groups() != ('ru.courier.finance.transfer', str(version_code), version[1]):
+              raise SystemExit('Built APK package or version differs from the tagged source.')
+          if "application-label:'Steady Income'" not in badging:
+              raise SystemExit('Built APK launcher label must be Steady Income.')
+          is_bootstrap = tag == 'v2.0.0-alpha.1'
+          if is_bootstrap and (version[1] != '2.0.0-alpha.1' or version_code != 72):
+              raise SystemExit('The initial signing bootstrap must be 2.0.0-alpha.1 / code 72.')
+          if is_bootstrap == bool(os.environ['PREVIOUS_RELEASE_TAG']):
+              raise SystemExit('Supply previous_release_tag for every release after the bootstrap.')
+          print('version=' + version[1])
+          print('version_code=' + str(version_code))
+          print('bootstrap=' + ('true' if is_bootstrap else 'false'))
+          PY
+
+      - name: Build the exact 1.7.57 source baseline for the first release only
+        if: steps.metadata.outputs.bootstrap == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p baseline
+          git -C candidate archive 8c76bcbf0b42d6c92f86518cd4b8aea2d0954bac | tar -x -C baseline
+          mkdir -p baseline/m4-models/tessdata
+          cp candidate/m4-models/tessdata/rus.traineddata baseline/m4-models/tessdata/
+          cp candidate/m4-models/tessdata/eng.traineddata baseline/m4-models/tessdata/
+          gradle --no-daemon -p baseline :app:assembleTransfer
+          baseline_apk=baseline/app/build/outputs/apk/transfer/app-transfer-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$baseline_apk" | grep -F "package: name='ru.courier.finance.transfer' versionCode='71' versionName='1.7.57'"
+          mkdir -p "$RUNNER_TEMP/release-inputs"
+          cp candidate/app/build/outputs/apk/transfer/app-transfer-unsigned.apk "$RUNNER_TEMP/release-inputs/candidate-unsigned.apk"
+          cp "$baseline_apk" "$RUNNER_TEMP/release-inputs/previous-unsigned.apk"
+
+      - name: Prepare candidate unsigned APK for the release signer
+        if: steps.metadata.outputs.bootstrap != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-inputs"
+          cp candidate/app/build/outputs/apk/transfer/app-transfer-unsigned.apk "$RUNNER_TEMP/release-inputs/candidate-unsigned.apk"
+
+      - name: Upload short-lived unsigned release inputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: steady-income-release-inputs-${{ github.run_id }}
+          path: ${{ runner.temp }}/release-inputs/
+          if-no-files-found: error
+          retention-days: 1
+
+  sign-test-publish:
+    name: Sign, verify in-place update, then publish
+    needs: build-unsigned
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: android-production-release
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the trusted default-branch release tools
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK 35
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install Android build tools
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Download the short-lived unsigned inputs
+        uses: actions/download-artifact@v4
+        with:
+          name: steady-income-release-inputs-${{ github.run_id }}
+          path: ${{ runner.temp }}/release-inputs
+
+      - name: Resolve the authentic previous APK
+        id: previous
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_TAG: ${{ inputs.source_tag }}
+          PREVIOUS_RELEASE_TAG: ${{ inputs.previous_release_tag }}
+          BOOTSTRAP: ${{ needs.build-unsigned.outputs.bootstrap }}
+        run: |
+          set -euo pipefail
+          if [[ "$BOOTSTRAP" == true ]]; then
+            latest_release="$(gh release list --repo "$GITHUB_REPOSITORY" --json tagName --limit 1 --jq '.[0].tagName // empty')"
+            if [[ -n "$latest_release" ]]; then
+              echo '::error::The bootstrap is only valid before the first GitHub Release exists.'
+              exit 1
+            fi
+            test -s "$RUNNER_TEMP/release-inputs/previous-unsigned.apk"
+            echo "unsigned=$RUNNER_TEMP/release-inputs/previous-unsigned.apk" >> "$GITHUB_OUTPUT"
+            echo 'mode=bootstrap' >> "$GITHUB_OUTPUT"
+          else
+            latest_release="$(gh release list --repo "$GITHUB_REPOSITORY" --json tagName --limit 1 --jq '.[0].tagName // empty')"
+            if [[ "$latest_release" != "$PREVIOUS_RELEASE_TAG" ]]; then
+              echo '::error::previous_release_tag must identify the latest published signed release.'
+              exit 1
+            fi
+            previous_dir="$RUNNER_TEMP/previous-release"
+            mkdir -p "$previous_dir"
+            gh release download "$PREVIOUS_RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern 'Steady-Income-*' \
+              --dir "$previous_dir"
+            mapfile -t apks < <(find "$previous_dir" -maxdepth 1 -type f -name '*.apk' -print)
+            mapfile -t checksums < <(find "$previous_dir" -maxdepth 1 -type f -name '*.apk.sha256' -print)
+            if [[ "${#apks[@]}" -ne 1 || "${#checksums[@]}" -ne 1 ]]; then
+              echo '::error::The previous GitHub Release must contain one APK and its SHA-256 file.'
+              exit 1
+            fi
+            (cd "$previous_dir" && sha256sum --check "$(basename "${checksums[0]}")")
+            previous_version="${PREVIOUS_RELEASE_TAG#v}"
+            previous_badging="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "${apks[0]}")"
+            if ! grep -Fq "versionName='$previous_version'" <<< "$previous_badging"; then
+              echo '::error::The previous release asset does not match previous_release_tag.'
+              exit 1
+            fi
+            if ! grep -Fq "application-label:'Steady Income'" <<< "$previous_badging"; then
+              echo '::error::The previous release APK launcher label is unexpected.'
+              exit 1
+            fi
+            echo "signed=${apks[0]}" >> "$GITHUB_OUTPUT"
+            echo 'mode=release-asset' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sign with the original certificate and verify its pinned fingerprint
+        id: signed
+        shell: bash
+        env:
+          SIGNING_ARCHIVE_B64: ${{ secrets.STEADY_INCOME_SIGNING_ARCHIVE_B64 }}
+          BOOTSTRAP: ${{ needs.build-unsigned.outputs.bootstrap }}
+          CANDIDATE_VERSION: ${{ needs.build-unsigned.outputs.version }}
+          CANDIDATE_CODE: ${{ needs.build-unsigned.outputs.version_code }}
+          PREVIOUS_UNSIGNED: ${{ steps.previous.outputs.unsigned }}
+          PREVIOUS_SIGNED: ${{ steps.previous.outputs.signed }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SIGNING_ARCHIVE_B64" ]]; then
+            echo '::error title=Original signing secret unavailable::The approved release job cannot read STEADY_INCOME_SIGNING_ARCHIVE_B64 from android-production-release. No APK was published.'
+            exit 1
+          fi
+          signer_dir="$(mktemp -d "$RUNNER_TEMP/steady-income-signer.XXXXXX")"
+          chmod 700 "$signer_dir"
+          trap 'rm -rf -- "$signer_dir"' EXIT
+          archive="$signer_dir/original-signing.zip"
+          SIGNING_ARCHIVE_B64="$SIGNING_ARCHIVE_B64" ARCHIVE_PATH="$archive" python3 - <<'PY'
+          import base64
+          import os
+          import stat
+
+          try:
+              payload = base64.b64decode(os.environ['SIGNING_ARCHIVE_B64'], validate=True)
+          except (ValueError, base64.binascii.Error):
+              raise SystemExit('The protected signing secret is not valid base64.') from None
+          if not payload or len(payload) > 128 * 1024:
+              raise SystemExit('The protected signing archive has an invalid size.')
+          fd = os.open(os.environ['ARCHIVE_PATH'], os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+                       stat.S_IRUSR | stat.S_IWUSR)
+          with os.fdopen(fd, 'wb') as target:
+              target.write(payload)
+              target.flush()
+              os.fsync(target.fileno())
+          PY
+          unset SIGNING_ARCHIVE_B64
+          candidate="$RUNNER_TEMP/Steady-Income-${CANDIDATE_VERSION}.apk"
+          if [[ "$BOOTSTRAP" == true ]]; then
+            python3 tools/sign_transfer_apks.py \
+              --signing-archive "$archive" \
+              --sdk "$ANDROID_HOME" \
+              --candidate-unsigned "$RUNNER_TEMP/release-inputs/candidate-unsigned.apk" \
+              --candidate-version "$CANDIDATE_VERSION" \
+              --candidate-code "$CANDIDATE_CODE" \
+              --candidate-output "$candidate" \
+              --previous-unsigned "$PREVIOUS_UNSIGNED" \
+              --previous-version 1.7.57 \
+              --previous-code 71
+            previous="$RUNNER_TEMP/Steady-Income-1.7.57.apk"
+          else
+            python3 tools/sign_transfer_apks.py \
+              --signing-archive "$archive" \
+              --sdk "$ANDROID_HOME" \
+              --candidate-unsigned "$RUNNER_TEMP/release-inputs/candidate-unsigned.apk" \
+              --candidate-version "$CANDIDATE_VERSION" \
+              --candidate-code "$CANDIDATE_CODE" \
+              --candidate-output "$candidate" \
+              --previous-signed "$PREVIOUS_SIGNED"
+            previous="$PREVIOUS_SIGNED"
+          fi
+          echo "candidate=$candidate" >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+
+      - name: Verify package identity, label, version, zip alignment, and v2/v3 signature
+        shell: bash
+        env:
+          APK: ${{ steps.signed.outputs.candidate }}
+          VERSION: ${{ needs.build-unsigned.outputs.version }}
+          VERSION_CODE: ${{ needs.build-unsigned.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          test -s "$APK"
+          "$bt/aapt" dump badging "$APK" | grep -F "package: name='ru.courier.finance.transfer' versionCode='$VERSION_CODE' versionName='$VERSION'"
+          "$bt/aapt" dump badging "$APK" | grep -F "application-label:'Steady Income'"
+          "$bt/zipalign" -c 4 "$APK"
+          signature="$RUNNER_TEMP/release-signature.txt"
+          java -jar "$bt/lib/apksigner.jar" verify --verbose --print-certs "$APK" > "$signature"
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' "$signature"
+          grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' "$signature"
+          grep -iF 'certificate SHA-256 digest: eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1' "$signature"
+          sha256sum "$APK"
+
+      - name: Enable KVM for Android upgrade verification
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install prior release then update offline and verify retained data
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb shell cmd connectivity airplane-mode enable
+            adb shell svc wifi disable
+            adb shell svc data disable
+            python3 qa/transfer_upgrade_smoke.py \
+              --old "${{ steps.signed.outputs.previous }}" \
+              --new "${{ steps.signed.outputs.candidate }}" \
+              ${{ needs.build-unsigned.outputs.bootstrap == 'true' && '--release-pair 1.7.57-to-2.0.0-alpha.1' || '--any-original-signed-pair' }} \
+              --release-build-tools "$ANDROID_HOME/build-tools/35.0.0"
+
+      - name: Publish only the verified signed APK as a GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: ${{ steps.signed.outputs.candidate }}
+          SOURCE_TAG: ${{ inputs.source_tag }}
+          VERSION: ${{ needs.build-unsigned.outputs.version }}
+          VERSION_CODE: ${{ needs.build-unsigned.outputs.version_code }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/release-notes.md"
+          cat > "$notes" <<EOF
+          Steady Income ${VERSION}
+
+          Transfer package ru.courier.finance.transfer, versionCode ${VERSION_CODE}. The protected release workflow verified the original certificate SHA-256, v2/v3 signatures, launcher label, package identity, version increase, zip alignment, and offline in-place update with retained local state.
+          EOF
+          sha_file="$RUNNER_TEMP/Steady-Income-${VERSION}.apk.sha256"
+          sha256sum "$APK" | awk -v file="Steady-Income-${VERSION}.apk" '{print $1 "  " file}' > "$sha_file"
+          release_args=("$SOURCE_TAG" "$APK" "$sha_file" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Steady Income ${VERSION}" --notes-file "$notes")
+          if [[ "$PRERELEASE" == true ]]; then
+            release_args+=(--prerelease)
+          fi
+          gh release create "${release_args[@]}"

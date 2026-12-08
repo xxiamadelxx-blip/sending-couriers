@@ -25,7 +25,7 @@ test('same daily counts with shifted RAW times change hourly distribution; Poiss
  assert.equal(fitPoisson([{date:'2026-09-01',count:10,exposure:1,confirmed:false}], '2026-09-14'),null);
 });
 test('first-open forecasts need no seven-day profile; nowcasts do not rewrite morning; zero-fact percentage is undefined',()=>{
- let f=hourlyHistory(),date='2026-09-14';f={...f,plans:{[date]:{workingMin:240}}};f=ensureForecast(f,new Date(date+'T03:00:00Z'));assert.equal(f.snapshots.length,1);const original=JSON.stringify(f.snapshots[0]);f=saveDay(f,{date,orders:0,ordersConfirmed:true,workingMin:0,workConfirmed:true,precision:'total',completed:true});f=ensureForecast(f,new Date(date+'T15:00:00Z'),'NOWCAST');assert.equal(f.snapshots.at(-1).central,0);assert.equal(JSON.stringify(f.snapshots[0]),original);f=evaluateForecasts(f,new Date('2026-09-15T05:00:00Z'));assert.equal(f.evaluations[0].percentageError,null);
+ let f=hourlyHistory(),date='2026-09-14';f={...f,plans:{[date]:{workingMin:240}}};f=ensureForecast(f,new Date(date+'T03:00:00Z'));assert.equal(f.snapshots.length,1);const original=JSON.stringify(f.snapshots[0]);f=saveDay(f,{date,orders:0,ordersConfirmed:true,workingMin:0,workConfirmed:true,precision:'total',completed:true});f=ensureForecast(f,new Date(date+'T15:00:00Z'),'NOWCAST');assert.equal(f.snapshots.length,1,'confirmed final actual must not create a zero-error nowcast');assert.equal(JSON.stringify(f.snapshots[0]),original);f=evaluateForecasts(f,new Date('2026-09-15T05:00:00Z'));assert.equal(f.evaluations[0].percentageError,null);
 });
 test('all official WMO rain, snow, fog and thunder codes; automatic location and offline day rollover',()=>{
  for(const c of [51,53,55,56,57,61,63,65,66,67,80,81,82])assert.equal(weatherSymbol(c),'☂');for(const c of [71,73,75,77,85,86])assert.equal(weatherSymbol(c),'❄');for(const c of [95,96,99])assert.equal(weatherSymbol(c),'ϟ');for(const c of [45,48])assert.equal(weatherSymbol(c),'≋');assert.equal(weatherSymbol(0),'☀');assert.equal(weatherSymbol(4),'—');
@@ -46,4 +46,50 @@ test('validation compares the same integer central predictions for baseline and 
 });
 test('weekly slot/active settings round-trip and do not change training facts or money',()=>{
  const base=hourlyHistory(),facts=JSON.stringify(base.days),morning=JSON.stringify(base.snapshots),p=predict(base,'2026-09-14',{workingMin:240});const changed=normalizeForecast({...base,weekConfig:{workingMin:390,slotMin:840}});assert.equal(changed.weekConfig.workingMin,390);assert.equal(changed.weekConfig.slotMin,840);assert.equal(JSON.stringify(changed.days),facts);assert.equal(JSON.stringify(changed.snapshots),morning);assert.deepEqual(predict(changed,'2026-09-14',{workingMin:240}),p);assert.deepEqual(mergeForecast(changed,base).weekConfig,changed.weekConfig);assert.throws(()=>normalizeForecast({...base,weekConfig:{workingMin:900,slotMin:540}}));assert.throws(()=>assertForecastCapacity({...base,weekConfig:{workingMin:900,slotMin:540}}));
+});
+
+test('normalizeDay keeps the established validation error precedence',()=>{
+ const date='2026-11-20';
+ const cases=[
+  ['date-first','',{date:''},'Выберите дату.'],
+  ['overlap-before-count',date,{date,orders:-1,intervals:[{start:0,end:120,state:'WORK'},{start:60,end:150,state:'UNAVAILABLE'}]},'Рабочий интервал пересекается с паузой.'],
+  ['evidence-before-precision',date,{date,orderEvidence:[{id:'dup'},{id:'dup'}],precision:'invalid'},'Повторяется идентификатор заказа.'],
+  ['precision-before-total',date,{date,precision:'invalid',workingMin:null},'Проверьте точность времени.'],
+  ['total-requires-hours',date,{date,precision:'total',workingMin:null},'Укажите суммарное время работы.'],
+  ['timezone-before-total',date,{date,precision:'total',workingMin:null,timezone:'Invalid/Zone'},'Проверьте часовой пояс факта.'],
+  ['scope-before-video-slots',date,{date,ordersScope:'invalid',videoSlots:[{slotId:'same',orderCount:1},{slotId:'same',orderCount:2}]},'Проверьте область итога заказов.']
+ ];
+ for(const [name,key,day,message] of cases)
+  assert.throws(()=>normalizeForecast({version:1,days:{[key]:day}}),error=>error.message===message,name);
+});
+test('normalizeDay keeps order facts and derived exposure stable through reload',()=>{
+ const date='2026-11-20';
+ const data=normalizeForecast({version:1,days:{[date]:{
+  date,orders:2,ordersConfirmed:true,evidenceComplete:true,workConfirmed:true,precision:'intervals',
+  intervals:[{start:540,end:720,state:'WORK'},{start:780,end:1020,state:'WORK'}],
+  orderEvidence:[
+   {id:'a',acceptedMin:550,deliveredMin:570,confirmed:true},
+   {id:'b',acceptedMin:810,deliveredMin:830,confirmed:true}
+  ]
+ }}});
+ const day=data.days[date];
+ assert.equal(day.workingMin,420);
+ assert.equal(day.onOrderMin,40);
+ assert.equal(day.availableNoOrderMin,380);
+ assert.equal(day.unknownMin,1020);
+ assert.equal(day.orders,2);
+ assert.equal(day.rawComplete,true);
+ assert.deepEqual(day.conflicts,[]);
+ assert.deepEqual(normalizeForecast({version:1,days:{[date]:day}}).days[date],day);
+});
+
+test('normalizeForecast keeps validation precedence across state sections',()=>{
+ const date='2026-11-20';
+ const profile={version:1,effectiveFrom:date,timezone:'Europe/Moscow',week:Array.from({length:7},()=>({intervals:[]}))};
+ assert.throws(()=>normalizeForecast({version:1,profiles:[profile,{...profile}],days:null}),error=>error.message==='Повторяется версия рабочего профиля.');
+ assert.throws(()=>normalizeForecast({version:1,days:{[date]:{date:'2026-11-21'}},snapshots:[{}]}),error=>error.message==='Дата факта не совпадает.');
+ const snapshot={kind:'MORNING',id:'same',date,createdAt:'2026-11-20T09:00:00.000Z',trainingCutoff:date,reasons:[]};
+ assert.throws(()=>normalizeForecast({version:1,days:{},snapshots:[snapshot,{...snapshot}],evaluations:[{}]}),error=>error.message==='Повторяется выпуск прогноза.');
+ assert.throws(()=>normalizeForecast({version:1,days:{},plans:{invalid:{workingMin:1}},archive:{forecasts:[{id:''}]}}),error=>error.message==='Выберите дату.');
+ assert.deepEqual(Object.keys(normalizeForecast(emptyForecast())),Object.keys(emptyForecast()));
 });

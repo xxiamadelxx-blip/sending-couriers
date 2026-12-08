@@ -3,10 +3,9 @@ import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, extname } from 'node:path';
-import { createRequire } from 'node:module';
+import { chromium, executablePath } from './browser-runtime.mjs';
 import { periodFor } from '../web/core.mjs';
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || `${process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES}/playwright-core`);
+
 const root = fileURLToPath(new URL('../web/', import.meta.url));
 const output = fileURLToPath(new URL('../verification/1.7.1/', import.meta.url));
 await mkdir(output, { recursive: true });
@@ -22,7 +21,7 @@ const server = createServer(async (req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const url = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME_PATH || fileURLToPath(new URL('../../tools/headless/chrome-headless-shell-linux64/chrome-headless-shell', import.meta.url)),
+  executablePath,
   args: ['--no-sandbox', '--disable-dev-shm-usage'], headless: true
 });
 const results = [];

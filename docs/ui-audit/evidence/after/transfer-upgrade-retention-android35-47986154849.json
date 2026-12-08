@@ -1,0 +1,19 @@
+{
+  "result": "PASS",
+  "synthetic": true,
+  "accuracyEvaluated": false,
+  "updatePair": "1.7.53-to-1.7.54",
+  "upgradeSigner": "QA only",
+  "snapshotId": "MORNING-2026-12-08-70a51d0d",
+  "evaluationId": "eval-MORNING-2026-12-08-70a51d0d-1",
+  "snapshotCentral": 8,
+  "fact": 9,
+  "signedError": 1,
+  "forecastPlanWorkingMin": 390,
+  "settings": {
+    "theme": "light",
+    "soundEnabled": false,
+    "hapticsEnabled": false
+  },
+  "entries": 1
+}
