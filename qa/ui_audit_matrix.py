@@ -211,6 +211,22 @@ def durations(root):
             if n.get('class') == 'android.widget.EditText']
 
 
+def set_active_hours_with_controls(target, label_prefix):
+    """Use visible 30-minute steppers until the requested active duration is shown."""
+    for attempt in range(48):
+        values = durations(device.dump(f'{label_prefix}-{attempt}'))
+        assert len(values) == 2, f'Expected two visible forecast durations, got {values}'
+        current = values[0]
+        if current == target:
+            return
+        delta_steps = (current - target) * 2
+        assert delta_steps.is_integer(), (
+            f'Active duration is not reachable with half-hour controls: {current} → {target}')
+        action = 'минус' if current > target else 'плюс'
+        device.tap_node(f'Активные часы: {action} {FORECAST_STEP_MINUTES} минут')
+    raise AssertionError(f'Could not set active hours to {target} via visible 30-minute controls')
+
+
 def theme(name):
     device.ensure_theme(name)
 
@@ -553,8 +569,10 @@ def main():
         assert device.find_node(closed, 'Главная') is not None, 'Export modal did not restore the home screen'
     if args.phase == 'after' and args.focus != 'content':
         device.tap_node('Прогноз')
-        for _ in range(3):
-            device.tap_node(f'Активные часы: минус {FORECAST_STEP_MINUTES} минут')
+        # Set a deterministic value from whatever the current plan uses. The
+        # app can legitimately open with a previously saved duration, so a
+        # fixed tap count would make this persistence check order-dependent.
+        set_active_hours_with_controls(6.5, 'plan-set-before-process-restart')
         device.tap_node('Главная')
         device.adb('shell', 'am', 'force-stop', device.PACKAGE)
         device.adb('shell', 'am', 'start', '-n', device.ACTIVITY)

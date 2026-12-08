@@ -407,6 +407,13 @@ test('CI Android runner preserves XLSX and transfer gates with independent exit 
   assert.match(runner,/return 0 if json\.loads\(output\.read_text\(\)\)\['result'\] == 'PASS' else 1/);
 });
 
+test('Android process-restart check sets active duration from the visible current value',()=>{
+  assert.match(qa,/def set_active_hours_with_controls\(target, label_prefix\):/);
+  assert.match(qa,/values = durations\(device\.dump\(f'\{label_prefix\}-\{attempt\}'\)\)/);
+  assert.match(qa,/set_active_hours_with_controls\(6\.5, 'plan-set-before-process-restart'\)/);
+  assert.doesNotMatch(qa,/for _ in range\(3\):\s+device\.tap_node\(f'Активные часы: минус/);
+});
+
 test('release: transfer 1.7.55/code69 upgrades the current 1.7.53 package',async()=>{
  const manifest=await readFile(new URL('../android/AndroidManifest.xml',import.meta.url),'utf8');
  const core=await readFile(new URL('../web/core.mjs',import.meta.url),'utf8');
