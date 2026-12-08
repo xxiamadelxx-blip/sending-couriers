@@ -1,7 +1,8 @@
 import unittest
 import xml.etree.ElementTree as ET
+from unittest.mock import patch
 
-from qa.emulator_smoke import find_action_node
+from qa.emulator_smoke import find_action_node, wait_node
 
 
 class EmulatorActionLocatorTest(unittest.TestCase):
@@ -59,6 +60,18 @@ class EmulatorActionLocatorTest(unittest.TestCase):
         ])
         self.assertEqual(find_action_node(root, "Резервная копия JSON").get("bounds"),
                          "[12,20][312,88]")
+
+    def test_wait_node_matches_flattened_visible_action_name(self):
+        root = self.tree([
+            '<node text="Резервная копия JSON Все записи для восстановления ›" '
+            'clickable="true" bounds="[12,20][312,88]" />',
+        ])
+        with patch("qa.emulator_smoke.dump", return_value=root), \
+                patch("qa.emulator_smoke.time.monotonic", return_value=0):
+            result, node = wait_node("Резервная копия JSON", seconds=1)
+
+        self.assertIs(result, root)
+        self.assertIn("Все записи для восстановления", node.get("text"))
 
 
 if __name__ == "__main__":

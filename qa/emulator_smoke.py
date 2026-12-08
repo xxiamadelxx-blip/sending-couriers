@@ -164,6 +164,11 @@ def wait_node(name, seconds=20):
             if dismiss_launcher_anr(root):
                 continue
             found = find_node(root, name)
+            if found is None:
+                # WebView may publish a visible title plus its subtitle as one
+                # accessible name. Reuse the same title-prefix fallback used
+                # by tap_node so waiters can observe that real action.
+                found = find_action_node(root, name)
             if found is not None:
                 return root, found
         except (ET.ParseError, RuntimeError):
