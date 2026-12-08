@@ -90,20 +90,83 @@ class AndroidReleaseContractTest(unittest.TestCase):
 
     def test_m4_workflow_checks_the_current_transfer_candidate(self):
         workflow = (ROOT / ".github/workflows/m4-offline-video-ocr.yml").read_text(encoding="utf-8")
-        self.assertIn("name='ru.courier.finance.transfer' versionCode='71' versionName='1.7.57'", workflow)
-        self.assertIn("Steady-Income-1.7.57-unsigned.apk", workflow)
+        self.assertIn("name='ru.courier.finance.transfer' versionCode='72' versionName='2.0.0-alpha.1'", workflow)
+        self.assertIn("Steady-Income-2.0.0-alpha.1-unsigned.apk", workflow)
         self.assertNotIn("versionCode='61' versionName='1.7.47'", workflow)
 
-    def test_android_upgrade_fixture_uses_current_1_7_53_source_baseline(self):
+    def test_android_upgrade_fixture_keeps_all_published_release_pairs(self):
         workflow = (ROOT / ".github/workflows/ui-audit.yml").read_text(encoding="utf-8")
         smoke = (ROOT / "qa/transfer_upgrade_smoke.py").read_text(encoding="utf-8")
         self.assertIn('prior_sha="$(python3 qa/find_release_baseline.py --commit "$GITHUB_SHA" --version-code 67)"', workflow)
         self.assertIn("versionCode='67' versionName='1.7.53'", workflow)
         self.assertIn("'1.7.53-to-1.7.55': (('1.7.53', 67), ('1.7.55', 69))", smoke)
-        self.assertIn("'1.7.53-to-1.7.57': (('1.7.53', 67), ('1.7.57', 71))", smoke)
+        self.assertIn("'1.7.53-to-2.0.0-alpha.1': (('1.7.53', 67), ('2.0.0-alpha.1', 72))", smoke)
+        self.assertIn("'1.7.56-to-2.0.0-alpha.1': (('1.7.56', 70), ('2.0.0-alpha.1', 72))", smoke)
+        self.assertIn("'1.7.57-to-2.0.0-alpha.1': (('1.7.57', 71), ('2.0.0-alpha.1', 72))", smoke)
 
     def test_m4_screen_off_run_enables_kvm_on_the_candidate_branch(self):
         workflow = (ROOT / ".github/workflows/m4-offline-video-ocr.yml").read_text(encoding="utf-8")
         kvm = workflow.split("- name: Enable KVM group permissions for Android emulator", 1)[1].split(
             "- name: Run offline video OCR probe in Android emulator", 1)[0]
         self.assertIn("github.ref_name == 'feature/offline-adaptive-forecast-1.7.48'", kvm)
+
+    def test_release_workflow_uses_protected_original_signer_and_never_publishes_unsigned_apk(self):
+        workflow = (ROOT / ".github/workflows/android-release.yml").read_text(encoding="utf-8")
+        self.assertIn("name: android-production-release", workflow)
+        self.assertIn("secrets.STEADY_INCOME_SIGNING_ARCHIVE_B64", workflow)
+        self.assertIn("eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1", workflow)
+        self.assertIn("--release-pair 1.7.57-to-2.0.0-alpha.1", workflow)
+        self.assertIn("--any-original-signed-pair", workflow)
+        self.assertIn("needs.build-unsigned.outputs.bootstrap == 'true'", workflow)
+        self.assertIn("sha256sum --check", workflow)
+        self.assertIn("retention-days: 1", workflow)
+        self.assertNotIn("--test-signing", workflow)
+        self.assertNotIn("gh release upload", workflow)
+        self.assertIn("gh release create", workflow)
+        self.assertIn("--verify-tag", workflow)
+        self.assertIn("--prerelease", workflow)
+        self.assertIn("The approved release job cannot read", workflow)
+        self.assertIn("must identify the latest published signed release", workflow)
+        self.assertIn("bootstrap is only valid before the first GitHub Release exists", workflow)
+        self.assertLess(workflow.index("Install prior release then update offline"),
+                        workflow.index("Publish only the verified signed APK"))
+        self.assertIn("versionCode must exceed the latest original-signed 1.7.57 baseline (71)", workflow)
+        self.assertIn("source_tag does not match the candidate versionName", workflow)
+        self.assertIn("require manual dispatch from the repository default branch", workflow.lower())
+        self.assertIn("git -C candidate merge-base --is-ancestor", workflow)
+        self.assertIn("8c76bcbf0b42d6c92f86518cd4b8aea2d0954bac", workflow)
+        self.assertIn("versionCode='71' versionName='1.7.57'", workflow)
+
+    def test_release_signer_pins_certificate_and_v2_v3_and_checks_private_permissions(self):
+        signer = (ROOT / "tools/sign_transfer_apks.py").read_text(encoding="utf-8")
+        self.assertIn("O_NOFOLLOW", signer)
+        self.assertIn("info.st_mode & 0o077", signer)
+        self.assertIn("CERT_SHA256 = \"eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1\"", signer)
+        self.assertIn("APK Signature Scheme v2): true", signer)
+        self.assertIn("APK Signature Scheme v3): true", signer)
+        self.assertIn("--check-only", signer)
+        self.assertIn("shutil.which(\"keytool\")", signer)
+        self.assertNotIn("-genkeypair", signer)
+
+    def test_secret_setup_requires_a_reviewed_environment_and_pipes_without_echoing_secret(self):
+        setup = (ROOT / "tools/configure_android_release_secret.sh").read_text(encoding="utf-8")
+        environment = (ROOT / "tools/configure_android_release_environment.sh").read_text(encoding="utf-8")
+        self.assertIn("gh secret set \"$secret_name\" --env \"$environment\"", setup)
+        self.assertIn("required_reviewers", setup)
+        self.assertIn("base64.b64encode", setup)
+        self.assertNotIn("echo \"$SIGNING_ARCHIVE_B64\"", setup)
+        self.assertIn("prevent_self_review", environment)
+        self.assertIn("deployment-branch-policies", environment)
+        self.assertIn("name=main", environment)
+
+    def test_release_version_metadata_is_monotonic_candidate_identity(self):
+        gradle = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
+        manifest = ET.parse(ANDROID / "AndroidManifest.xml").getroot()
+        self.assertIn("applicationId 'ru.courier.finance'", gradle)
+        self.assertIn("applicationIdSuffix '.transfer'", gradle)
+        self.assertIn('manifest.replaceFirst(/ android:versionCode="\\d+"/', gradle)
+        self.assertIn('manifest.replaceFirst(/ android:versionName="[^"]+"/', gradle)
+        self.assertIn("versionCode 72", gradle)
+        self.assertIn("versionName '2.0.0-alpha.1'", gradle)
+        self.assertEqual(manifest.get(NS + "versionCode"), "72")
+        self.assertEqual(manifest.get(NS + "versionName"), "2.0.0-alpha.1")

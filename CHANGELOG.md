@@ -1,5 +1,12 @@
 # Changes
 
+## 2.0.0-alpha.1 · переход на защищённый Actions-релиз (кандидат)
+- Сохранена текущая версия приложения Steady Income и все данные; metadata повышены до `2.0.0-alpha.1` / code72. Package остаётся `ru.courier.finance.transfer`; код 72 выше подписанного 1.7.53/code67 и source candidate 1.7.57/code71.
+- Добавлен единый tag-driven workflow, который собирает APK без ключа, изолирует подпись в job за `android-production-release`, проверяет исходный сертификат SHA-256 `eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1`, устанавливает предыдущий подписанный пакет офлайн, проверяет сохранность данных и только после успеха публикует подписанный APK в GitHub Release.
+- Добавлены проверяемые helper-команды для создания protected environment с обязательным reviewer и безопасной передачи оригинального Library-архива в Actions secret напрямую через stdin. Архив/пароль не добавляются в checkout, workflow logs или release assets.
+- Аудит подтвердил, что предыдущий Actions процесс собирал только QA/unsigned APK и не имел production release workflow. Источник оригинала по истории проекта — `Courier-Finance-Transfer-Signing-PRIVATE-2026-10-24.zip` в приватной Library; успешная подпись 1.7.53 подтверждает сертификат и локальный процесс Adele.
+- Состояние выпуска: **BLOCKED, не опубликован**. Текущий GitHub integration token получил HTTP403 на создание environment; Actions env API вернул 404; секреты не проверялись через значения или `gh secret list`. Runtime-проверка секрета ещё не выполнялась. Владелец должен запустить `tools/configure_android_release_environment.sh`, затем `tools/configure_android_release_secret.sh /private/path/Courier-Finance-Transfer-Signing-PRIVATE-2026-10-24.zip` в авторизованной среде и выполнить workflow после merge/tag. Подробности и gate-статусы: [`docs/acceptance/ANDROID_RELEASE_SIGNING_2.0.0-ALPHA.1.md`](docs/acceptance/ANDROID_RELEASE_SIGNING_2.0.0-ALPHA.1.md).
+
 ## 1.7.57 · ребрендинг Steady Income (кандидат для подписи Аделью)
 - Имя приложения на Android, системная заставка, WebView-запуск, заголовок HTML и экспортные диалоги/отчёты используют Steady Income. Технический applicationId, база, настройки и внутренние экраны сохранены.
 - Добавлены адаптивные квадратная и круглая Android-иконки с отдельными фоном, foreground и monochrome ресурсом; подготовлен мастер PNG 1024×1024 и сохранены исходники фона и металлического знака.

@@ -3,8 +3,8 @@
 ## Scope and build identity
 
 - Branch: `feature/offline-adaptive-forecast-1.7.48`.
-- Owner-confirmed installed base: **1.7.53 / versionCode 67**.
-- Current signed release: **1.7.57 / versionCode 71**, application ID `ru.courier.finance.transfer`.
+- Owner-confirmed installed base at the start of this release task: **1.7.56 / versionCode 70**. The latest original-signed release is **1.7.57 / versionCode 71**, application ID `ru.courier.finance.transfer`.
+- Current candidate: **2.0.0-alpha.1 / versionCode 72**, an incremental metadata bump from the signed 1.7.57 source.
 - Current pass is scoped to user-visible brand and cold startup. Approved internal app screens and SHIFT CONTROL colors are preserved.
 - The audit preserves the current SHIFT CONTROL layout, bottom navigation, calculator logic, stored records, and approved Settings / Forecast colors. Rendered geometry fixes cover the Settings disclosure target, Home constructor and future-slot controls.
 - Browser previews use isolated empty or synthetic test state. They are UI and arithmetic fixtures, not evidence of model accuracy or actual user history.
@@ -20,6 +20,10 @@
 | Browser layout and accessibility | PASS locally | `npm run test:ui`: 12 Playwright tests passed. The added launch spec measures the real WebView source at 320/360/393/412/480 px, checks Axe, visible mark width and immediate Home replacement. `npm test`: 359 passed; Python suite: 179 passed. |
 | Android 35 cold launch and launcher label | PASS; launcher icon and reviewed native startup frames confirmed | Run [#48059749241](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/48059749241) completed successfully on commit `8c76bcbf0b42d6c92f86518cd4b8aea2d0954bac`. Its native UI job captured five cold-start frames and the app drawer, asserted the `Steady Income` label, tapped the app and verified Home reopened. The screenshots/XML are archived in [artifact 16170488155](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/48059749241/artifacts/16170488155). |
 | Production signer / update | PASS | Exact production source `8c76bcbf0b42d6c92f86518cd4b8aea2d0954bac`, build [#48059749241](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/48059749241), unsigned artifact `16168086764`. Original certificate, package, code 71, label `Steady Income`, 16 KiB alignment and 36 packaged web files were verified. Signed APK SHA-256 `a977845e2909b54d2b06712009546df82fff4152a486df2ce6dcfa008873559b`. The exact signed 1.7.53 → 1.7.57 in-place update passed on isolated offline Android 34; package UID, installed SHA and saved backup bytes matched before first launch. APK was delivered privately. |
+
+## 2.0.0-alpha.1 release preparation
+
+The candidate preserves the app id and the approved 1.7.57 Steady Income branding. Its release update baseline is the exact original-signed 1.7.57 source `8c76bcbf0b42d6c92f86518cd4b8aea2d0954bac`, versionCode71 and signed APK SHA-256 `a977845e2909b54d2b06712009546df82fff4152a486df2ce6dcfa008873559b`. The release workflow rebuilds that source and signs it with the pinned original certificate before an offline 71→72 update test; it does not claim a binary match with the privately delivered APK. Workflow and setup findings are recorded in [`docs/acceptance/ANDROID_RELEASE_SIGNING_2.0.0-ALPHA.1.md`](../acceptance/ANDROID_RELEASE_SIGNING_2.0.0-ALPHA.1.md). Production secret runtime, candidate signature, update test, and Release publication remain blocked until the workflow is on `main` and the owner provisions the original archive secret in the protected environment.
 
 ## 1.7.56 feature verification
 

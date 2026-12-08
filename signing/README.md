@@ -1,30 +1,58 @@
-# Подпись обновлений Shift Control
+# Android production signing and release
 
-Сборка для обновления установленного приложения: пакет `ru.courier.finance.transfer`, исходный сертификат SHA-256 `eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1`, alias `courier-transfer`. APK с тестовой подписью, изменённым пакетом или более низким versionCode не заменяет установленный релиз.
+## Established signer
 
-## Как восстановить доступ из нового checkout
+- Android transfer package: `ru.courier.finance.transfer` (Gradle base ID `ru.courier.finance` plus the `transfer` build-type suffix).
+- Keystore alias: `courier-transfer`.
+- Original signing source recorded by the owner: the private Library archive `Courier-Finance-Transfer-Signing-PRIVATE-2026-10-24.zip`; it contains `signing/courier-transfer.jks` and `signing/password.txt`.
+- Original certificate SHA-256: `eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1`.
+- Latest original-signed package: 1.7.57 / code 71, exact source commit `8c76bcbf0b42d6c92f86518cd4b8aea2d0954bac`; APK SHA-256 `a977845e2909b54d2b06712009546df82fff4152a486df2ce6dcfa008873559b`. Adele delivered this package privately. The owner had previously confirmed 1.7.56 / code70 installed. The original-signer update 1.7.53 → 1.7.57 retained UID, installed SHA and saved backup bytes on offline Android 34. The exact 1.7.57 APK is not in this checkout or a GitHub Release, so the first centralized workflow rebuilds its exact source and signs it with the pinned original key for the 71→72 compatibility check; it does not claim byte-for-byte binary identity.
 
-1. Сначала запусти `python3 build.py --check-signing`. На подготовленном компьютере ключ не нужно импортировать заново.
-2. Если ключа нет, найди **точное имя** `Courier-Finance-Transfer-Signing-PRIVATE-2026-10-24.zip` в **личной Библиотеке владельца** с авторизованным доступом. Материализуй файл в закрытый каталог **вне checkout**, с правами `0600` на архив. Не распаковывай его вручную. Не публикуй ссылку, не загружай копию в GitHub, CI, общий диск, чат или артефакты. Считай архив таким же чувствительным, как ключ и пароль.
-3. Проверь восстановленную копию: `python3 build.py --check-signing --signing-archive /private/path/to/archive.zip`. Команда сверяет закреплённый отпечаток и пробует использовать закрытый ключ. Метаданные Библиотеки или старая подписанная APK сами по себе не подтверждают доступ к ключу.
+Historically, Actions built an unsigned transfer APK, and Adele used the private Library archive in an authorized local signing environment. The archive is not in this checkout. This release procedure moves access to an environment-scoped GitHub Actions secret; no Codex session or agent-local file is required for subsequent releases.
 
-Источники по порядку: явный `--signing-archive`, переменная `COURIER_SIGNING_ARCHIVE`, подготовленный соседний к checkout закрытый каталог `../.shift-control-private/` с оригинальным архивом, прежняя локальная пара `signing/courier-transfer.jks` + `signing/password.txt` (оба файла `0600`). Ошибка в выбранном источнике останавливает сборку; она не переключится на другой ключ. Приватные файлы доступны процессу подписи только во временном закрытом каталоге. Без доступа к личной Библиотеке или подготовленному компьютеру возможен только QA, не релиз.
+## Protected GitHub setup (owner, one time)
 
-## Передача релиза между средами
+Use the repository owner's authorized GitHub CLI account. The environment API is not exposed to every GitHub integration token, so configure it only with an owner token or GitHub Settings UI.
 
-Если Codex/CI не видит оригинальный ключ, это ограничение данной среды, а не повод пересоздавать ключ, просить его у владельца или использовать тестовую подпись для поставки. Разделяй сборку и подпись:
+1. From the repository checkout, run `tools/configure_android_release_environment.sh`. It creates `android-production-release`, requires the repository owner to approve each deployment, and restricts deployment refs to `main`. The same owner is allowed to approve their manually dispatched run.
+2. Materialize the exact named original archive from the owner's private Library in an authorized local directory, outside the checkout. Run:
 
-1. В рабочей ветке зафиксируй SHA с повышенным `versionCode` и прежним `applicationId`. Передай SHA исходников, номер GitHub Actions, ID и SHA-256 артефакта `courier-transfer-unsigned-ready-<SHA>`, ссылку на результат Android QA и версию последнего подлинного APK. CI хранит **только неподписанный релизный вход** для приватной подписи.
-2. Передай запись исполнителю, который уже подписывал последнюю версию в авторизованной среде. Не ищи закрытый архив в публичных репозиториях и не переноси его между агентами или в CI. Если в одной среде нет канала связи, оставь эти данные в `docs/PROJECT_CONTEXT.md`, а не выдавай отладочный APK.
-3. Подписывающая среда сверяет digest артефакта, пакет, code, сертификат последнего подлинного APK и содержимое `assets/www/` с указанным SHA. Она проверяет установку с `adb install -r` на отдельном Android, сохранение данных и только затем передаёт подписанный APK владельцу. Тесты с временной подписью не заменяют эту проверку.
+   ```sh
+   tools/configure_android_release_secret.sh /private/path/Courier-Finance-Transfer-Signing-PRIVATE-2026-10-24.zip
+   ```
 
-## Сборка для обновления
+   The helper makes a mode-0600 temporary copy, validates that the private key is usable and its certificate matches the pinned SHA-256, confirms that the GitHub environment has a required reviewer, base64-encodes directly into `gh secret set`, then removes the temporary copy. It never prints or writes the secret value to the repository. It refuses archives that exceed the GitHub Actions secret-size limit.
+
+Do not paste the key, password or base64 into chat, a GitHub issue, a command-line argument, a repository file, an artifact, or a workflow log. Do not generate a key. The only required secret is the base64-encoded original archive named `STEADY_INCOME_SIGNING_ARCHIVE_B64` in the protected environment `android-production-release`.
+
+If the helper reports an environment/API permission error, use **Settings → Environments** to create the same environment, select `xxiamadelxx-blip` as required reviewer, leave self-review allowed, and allow only `main`; then rerun the secret helper with an owner-authorized `gh` session. A 403 from a limited integration does not prove that the secret is absent.
+
+## Run a release from any Codex session
+
+The release workflow must first be merged into `main`. Merge the reviewed candidate source, create its source tag after that commit is on `main`, then dispatch from `main`. The workflow rejects tags outside reviewed default-branch history and rejects prerelease tags submitted as a stable release:
 
 ```sh
-python3 build.py --variant transferRelease --previous-apk /private/path/to/installed-release.apk \
-  --output ../artifacts/Shift-Control-update.apk
+gh workflow run android-release.yml \
+  --repo xxiamadelxx-blip/sending-couriers \
+  --ref main \
+  -f source_tag=v2.0.0-alpha.1 \
+  -f prerelease=true
 ```
 
-Используй именно APK версии, установленной у владельца, как `--previous-apk`. Перед выдачей файла сборка проверяет пакет и сертификат кандидата; с `--previous-apk` проверяет также подлинность предыдущего APK и строго больший versionCode. Для тестов без исходного ключа допустим только явный `--test-signing`: этот APK нельзя выдавать за обновление. Автопубликации нет.
+For `v2.0.0-alpha.1`, the first release bootstrap rebuilds exact source commit `8c76bcbf0b42d6c92f86518cd4b8aea2d0954bac` as version 1.7.57/code71, signs that baseline with the original key, then updates it to 2.0.0-alpha.1/code72. This is an exact-source, same-certificate Android update check; it is not a byte-for-byte comparison with the privately delivered APK. Later releases must pass `previous_release_tag=<latest-signed-release-tag>` and the workflow downloads that release's signed APK asset.
 
-Перед передачей APK проверь обновление поверх исходного релиза и сохранение данных на одноразовом Android-эмуляторе. Для обновления до 1.7.39 укажи `--release-pair 1.7.37-to-1.7.39` или `--release-pair 1.7.38-to-1.7.39` согласно установленной версии и `--release-build-tools "$ANDROID_HOME/build-tools/35.0.0"` в `qa/transfer_upgrade_smoke.py`. Проверка сертификата не заменяет эту приёмку.
+The build job has no production signing secret. It runs JavaScript, Python, Playwright and Android unit checks, builds an unsigned transfer APK from the requested tag, and uploads the unsigned input as a one-day Actions artifact subject to repository artifact access rules. A separate job runs on a fresh runner behind the protected environment, reads the secret at runtime, validates the original private key, checks package/version/signature, installs the owner-confirmed previous-version source build signed by that same key and updates it with networking disabled, checks retained test state, and only then creates a GitHub prerelease. It never attaches an unsigned APK to the GitHub Release.
+
+For `2.0.0-alpha.1`, the expected package is `ru.courier.finance.transfer`, versionCode is 72 (above the latest original-signed 1.7.57/code71 package), and the displayed name is `Steady Income`. The release job verifies APK v2/v3 and the original certificate fingerprint; the emulator checks the 1.7.57/code71 → 2.0.0-alpha.1/code72 in-place installation and local test-state retention. The test records that its slot and forecast journal are synthetic; it does not claim real-user data or forecast-accuracy evidence. No release is complete until the GitHub Release contains the signed APK and matching `.sha256` file.
+
+## Failure handling
+
+- If the signing step reports `Original signing secret unavailable`, verify or add the value using the private Library archive and the owner-only helper above. Do not infer absence from `gh secret list` or a 403 response.
+- If the certificate does not match the pinned digest or the private key cannot be unlocked, stop; use the exact original archive/password source. Never replace the key.
+- If a later run cannot download the prior release asset, the owner must restore the signed APK asset to that GitHub Release; later runs do not silently fall back to an older binary.
+- If the environment cannot be created or the secret cannot be set with this session's GitHub token, the minimum owner action is to run the two setup commands from an owner-authorized shell. No other user data or API credential is needed.
+- If Android rejects installation, data-retention validation fails, versionCode is not greater, or a signature check fails, the workflow stops before GitHub Release creation.
+
+## Local diagnostic only
+
+`python3 build.py --check-signing --signing-archive /private/path/to/archive.zip` may be used in an explicitly authorized local signing environment. It proves only that the supplied archive contains a usable key with the expected certificate. It does not publish a release or replace the protected Actions gates. `--test-signing` is only for QA and cannot update a production installation.

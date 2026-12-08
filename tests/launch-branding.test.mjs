@@ -67,12 +67,12 @@ test('Web startup has a two-line brand lockup and no loading step',async()=>{
   assert.match(css,/\.splash-mark\{display:block;width:min\(56vw,280px\)/);
   assert.match(css,/\.splash-title span:last-child\{[^}]*background:linear-gradient/);
   assert.match(await text('web/app.mjs'),/title: 'Steady Income'/);
-  assert.match(await text('web/core.mjs'),/export const APP_VERSION = '1\.7\.57';/);
+  assert.match(await text('web/core.mjs'),/export const APP_VERSION = '2\.0\.0-alpha\.1';/);
 });
 
 test('branding keeps the installed package and data store identifiers',()=>{
   assert.match(manifest,/package="ru\.courier\.finance"/);
-  assert.match(manifest,/android:versionCode="71" android:versionName="1\.7\.57"/);
+  assert.match(manifest,/android:versionCode="72" android:versionName="2\.0\.0-alpha\.1"/);
   assert.match(native,/getSharedPreferences\("courier_finance", MODE_PRIVATE\)/);
   assert.match(native,/setTheme\(darkTheme \? R\.style\.AppThemeDark : R\.style\.AppThemeLight\)/);
 });

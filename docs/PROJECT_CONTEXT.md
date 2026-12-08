@@ -9,11 +9,18 @@
 
 ## Prior signed release: 1.7.53 / code 67
 
-- The owner confirms this is the installed version. Its application ID is `ru.courier.finance.transfer`.
+- The owner later confirmed 1.7.56/code70 was installed; the current signed release is now 1.7.57/code71. The application ID remains `ru.courier.finance.transfer`.
 - Exact source `6b7b48e9d62b231c74653f622563dcefb4659d15` was built in Android UI run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834), unsigned artifact `16101512394`. The original certificate, package, code 67, 16 KiB alignment and 35 packaged web files were verified. Signed APK SHA-256: `f58fa614391434bdb81766b0bb171b4864bb35fe4765bca11315cbbb13a2b4bc`.
 - The exact signed 1.7.52 → 1.7.53 in-place update passed on an offline Android 34 guest; installed SHA, UID and saved backup bytes matched before first launch. The APK was delivered privately. The 1.7.53 APK itself is not in this checkout.
 - The release keeps the Home constructor and orange calendar/target icons. Constructor values begin at zero additions; simulated totals are period facts plus additions, with no writes to facts, payments, forecast snapshots, evaluations or exports. See [constructor acceptance](acceptance/RHYTHM_CONSTRUCTOR_1.7.53.md).
 - The Android 35 WebView constructor, Settings labels, XLSX import, large-font form, and QA-signed upgrade passed in run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834). The later full UI audit found and fixed short touch targets in «Остальные условия» and future-slot controls.
+
+## Current source candidate: 2.0.0-alpha.1 / code 72
+
+- Candidate is a metadata bump from the original-signed 1.7.57 source, preserving `ru.courier.finance.transfer`, stored data, preferences, and the Steady Income name/icon/launch screen.
+- The latest prior signed release is 1.7.57/code71, source `8c76bcbf0b42d6c92f86518cd4b8aea2d0954bac`, signed APK SHA-256 `a977845e2909b54d2b06712009546df82fff4152a486df2ce6dcfa008873559b`. The original-certificate 1.7.53→1.7.57 update passed offline Android 34. The release workflow will rebuild exact 1.7.57 source and sign it with the original certificate for its 71→72 retention check; this is not a byte-for-byte comparison with the privately delivered APK.
+- `.github/workflows/android-release.yml` separates a secret-free build from signing in the protected `android-production-release` environment, pins the original certificate, requires the source tag to be on reviewed default-branch history, and publishes only after signature, package/version, offline-install, and test-state retention gates pass.
+- The original archive remains in the owner's private Library and is not in this checkout. GitHub environment creation returned HTTP403 through this integration and GET returned 404; this does not establish whether any secret exists. No approved release workflow has executed, so secret availability is unknown at runtime. No 2.0.0-alpha.1 APK is claimed.
 
 ## Previous source candidate: 1.7.56 / code 70
 

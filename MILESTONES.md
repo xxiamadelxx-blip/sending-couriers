@@ -1,4 +1,16 @@
-# 1.7.57 branding candidate and release status
+# 2.0.0-alpha.1 · production signing and release gate
+
+| Gate | Status | Evidence / next action |
+| --- | --- | --- |
+| Candidate identity | Prepared in working branch | `2.0.0-alpha.1` / code72; package remains `ru.courier.finance.transfer`. Code exceeds the latest original-signed 1.7.57/code71 package. |
+| Signing audit | Complete | Prior workflows produced QA/unsigned APKs; no production release workflow or Gradle production signingConfig existed. Original signer alias is `courier-transfer`; pinned certificate SHA-256 is `eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1`. The private archive is documented in the owner's Library; latest confirmed signed APK is 1.7.53 with recorded SHA-256. |
+| Central Actions pipeline | Implemented on feature branch; not yet dispatchable | `.github/workflows/android-release.yml` separates secret-free build from the protected signing job, checks v2/v3 fingerprint and monotonic code, performs offline emulator update/data-retention test, and creates a Release only after success. Workflow must be merged to `main` and tag `v2.0.0-alpha.1` created before dispatch. |
+| Protected environment | BLOCKED by integration permission | Environment GET returned 404; attempt to create `android-production-release` returned HTTP403 `Resource not accessible by integration`. This does not indicate whether a GitHub secret exists. No secret values were read. Owner must run `tools/configure_android_release_environment.sh` from an authorized GitHub CLI account or configure the same required-reviewer/main-only environment in Settings. |
+| Original secret runtime check | NOT RUN | The release workflow has not run, so Actions secret availability is unknown. The owner provisions `STEADY_INCOME_SIGNING_ARCHIVE_B64` directly from the exact Library archive with `tools/configure_android_release_secret.sh`; the workflow's runtime check is authoritative. |
+| Android update baseline | Prepared for workflow verification | Latest original-signed 1.7.57/code71 source `8c76bcbf0b42d6c92f86518cd4b8aea2d0954bac`; privately delivered APK SHA-256 `a977845e2909b54d2b06712009546df82fff4152a486df2ce6dcfa008873559b`. The protected job rebuilds this exact source and signs it with the original certificate before testing the offline 71→72 update. This verifies source/version/certificate compatibility, not byte-for-byte identity with the privately delivered APK. |
+| Production-signed 2.0.0-alpha.1 release | BLOCKED / not published | No signed APK, Release URL or SHA-256 is claimed. Minimum owner actions: configure the protected environment, provision the original archive secret, then approve and run the release workflow after branch merge and tag creation. |
+
+# 1.7.57 branding candidate and release status (historical)
 
 ## 1.7.57 verification
 

@@ -13,11 +13,13 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--old', type=Path, required=True)
 parser.add_argument('--new', type=Path, required=True)
 parser.add_argument('--release-pair', choices=('1.7.36-to-1.7.37', '1.7.37-to-1.7.38',
-                             '1.7.37-to-1.7.39', '1.7.38-to-1.7.39', '1.7.39-to-1.7.40', '1.7.40-to-1.7.41', '1.7.41-to-1.7.42', '1.7.42-to-1.7.43', '1.7.43-to-1.7.44', '1.7.44-to-1.7.45', '1.7.44-to-1.7.46', '1.7.46-to-1.7.47', '1.7.47-to-1.7.48', '1.7.48-to-1.7.49', '1.7.50-to-1.7.51', '1.7.50-to-1.7.52', '1.7.51-to-1.7.52', '1.7.52-to-1.7.53', '1.7.53-to-1.7.54', '1.7.53-to-1.7.55', '1.7.53-to-1.7.56', '1.7.53-to-1.7.57'),
+                             '1.7.37-to-1.7.39', '1.7.38-to-1.7.39', '1.7.39-to-1.7.40', '1.7.40-to-1.7.41', '1.7.41-to-1.7.42', '1.7.42-to-1.7.43', '1.7.43-to-1.7.44', '1.7.44-to-1.7.45', '1.7.44-to-1.7.46', '1.7.46-to-1.7.47', '1.7.47-to-1.7.48', '1.7.48-to-1.7.49', '1.7.50-to-1.7.51', '1.7.50-to-1.7.52', '1.7.51-to-1.7.52', '1.7.52-to-1.7.53', '1.7.53-to-1.7.54', '1.7.53-to-1.7.55', '1.7.53-to-1.7.56', '1.7.53-to-1.7.57', '1.7.53-to-2.0.0-alpha.1', '1.7.56-to-2.0.0-alpha.1', '1.7.57-to-2.0.0-alpha.1'),
                     default='1.7.36-to-1.7.37',
                     help='Select the exact authentic releases to check before installation.')
 parser.add_argument('--release-build-tools', type=Path,
                     help='Verify both production signatures with aapt and apksigner before running.')
+parser.add_argument('--any-original-signed-pair', action='store_true',
+                    help='Allow a new release version when both APKs use the pinned original signer and the candidate code increases.')
 parser.add_argument('--home-timeout-seconds', type=int, choices=range(45, 181),
                     default=45, metavar='45..180',
                     help='Allow a bounded additional wait on slow software emulators.')
@@ -54,22 +56,36 @@ if args.release_build_tools:
         '1.7.53-to-1.7.55': (('1.7.53', 67), ('1.7.55', 69)),
         '1.7.53-to-1.7.56': (('1.7.53', 67), ('1.7.56', 70)),
         '1.7.53-to-1.7.57': (('1.7.53', 67), ('1.7.57', 71)),
+        '1.7.53-to-2.0.0-alpha.1': (('1.7.53', 67), ('2.0.0-alpha.1', 72)),
+        '1.7.56-to-2.0.0-alpha.1': (('1.7.56', 70), ('2.0.0-alpha.1', 72)),
+        '1.7.57-to-2.0.0-alpha.1': (('1.7.57', 71), ('2.0.0-alpha.1', 72)),
         '1.7.43-to-1.7.44': (('1.7.43', 57), ('1.7.44', 58)),
     }
-    for apk, (version, code) in zip((args.old, args.new), versions[args.release_pair]):
+    if args.any_original_signed_pair:
+        expected_pair = None
+    else:
+        expected_pair = versions[args.release_pair]
+    actual_pair = []
+    for index, apk in enumerate((args.old, args.new)):
         apk = apk.resolve()
         badging = subprocess.check_output(
             [args.release_build_tools / 'aapt', 'dump', 'badging', apk], text=True)
-        if not badging.startswith(
-            f"package: name='{device.PACKAGE}' versionCode='{code}' versionName='{version}' "
-        ):
-            parser.error(f'Wrong transfer package or version for {apk.name}: expected {version}/{code}.')
+        match = re.match(
+            r"package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'", badging)
+        if not match or match[1] != device.PACKAGE:
+            parser.error(f'Wrong transfer package for {apk.name}.')
+        actual_pair.append((match[3], int(match[2])))
+        if expected_pair is not None and actual_pair[-1] != expected_pair[index]:
+            version, code = expected_pair[index]
+            parser.error(f'Wrong transfer version for {apk.name}: expected {version}/{code}.')
         signer = subprocess.check_output(
             [args.release_build_tools / 'apksigner', 'verify', '--print-certs', apk], text=True)
         digests = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]+)$',
                              signer, flags=re.MULTILINE)
         if [digest.lower() for digest in digests] != [expected_fingerprint]:
             parser.error(f'Wrong production signing certificate for {apk.name}.')
+    if args.any_original_signed_pair and actual_pair[1][1] <= actual_pair[0][1]:
+        parser.error('The new transfer APK versionCode must exceed the signed baseline.')
 
 
 def launch_transfer():

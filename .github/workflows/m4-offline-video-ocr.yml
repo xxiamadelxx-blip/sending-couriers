@@ -226,13 +226,13 @@ jobs:
           BT="$ANDROID_HOME/build-tools/35.0.0"
           OUT="$RUNNER_TEMP/courier-transfer-release"
           test -s "$APK"
-          "$BT/aapt" dump badging "$APK" | grep "package: name='ru.courier.finance.transfer' versionCode='71' versionName='1.7.57'"
+          "$BT/aapt" dump badging "$APK" | grep "package: name='ru.courier.finance.transfer' versionCode='72' versionName='2.0.0-alpha.1'"
           "$BT/aapt" dump badging "$APK" | grep "application-label:'Steady Income'"
           python3 qa/check_apk_fixture.py "$APK"
           mkdir -p "$OUT"
-          "$BT/zipalign" -f -p 4 "$APK" "$OUT/Steady-Income-1.7.57-unsigned.apk"
+          "$BT/zipalign" -f -p 4 "$APK" "$OUT/Steady-Income-2.0.0-alpha.1-unsigned.apk"
           cp "$BT/lib/apksigner.jar" "$OUT/apksigner.jar"
-          sha256sum "$OUT/Steady-Income-1.7.57-unsigned.apk"
+          sha256sum "$OUT/Steady-Income-2.0.0-alpha.1-unsigned.apk"
       - name: Publish APK and Android signer for local owner signing
         if: github.ref_name != 'qa/offline-forecast-android'
         uses: actions/upload-artifact@v4
