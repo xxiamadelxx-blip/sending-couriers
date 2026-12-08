@@ -111,6 +111,9 @@ jobs:
           cd candidate
           npm ci
           npx playwright install --with-deps chromium
+          CHROME_PATH="$(node --input-type=module -e 'import("playwright").then(({ chromium }) => process.stdout.write(chromium.executablePath()))')"
+          export CHROME_PATH
+          test -x "$CHROME_PATH"
           npm test
           python3 -m unittest discover -s tests -v
           npm run test:ui
