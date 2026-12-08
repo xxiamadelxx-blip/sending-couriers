@@ -470,30 +470,45 @@ def main():
         assert '9 ч' in constructor_text and '18 заказов' in constructor_text, constructor_text
         assert device.find_node(constructor, 'Дополнительные часы') is not None, constructor_text
         assert device.find_node(constructor, 'Дополнительные заказы') is not None, constructor_text
-        for label in ('Уменьшить добавочные часы на 30 минут',
-                      'Увеличить добавочные часы на 30 минут',
-                      'Уменьшить добавочные заказы на 1',
-                      'Увеличить добавочные заказы на 1'):
-            assert ensure_labelled_target(constructor, label), (
-                f'Constructor action must have a named 48dp touch target: {label}')
         initial_fields = [edit_text_value(node) for node in constructor.iter('node')
                           if node.get('class') == 'android.widget.EditText']
         assert '0:00' in initial_fields and '0' in initial_fields, constructor_text
-        for node in constructor.iter('node'):
-            if node.get('class') == 'android.widget.EditText':
-                b = node_bounds(node)
-                assert len(b) == 4 and b[3] - b[1] >= 144, (
-                    f'Constructor input must be at least 48dp tall: {node.get("text")} {b}')
         assert 'Факт 9 ч + добавка 0 ч = 9 ч' in constructor_text, constructor_text
         assert 'Факт 18 + добавка 0 = 18 заказов' in constructor_text, constructor_text
+
+        # Inputs begin below the fold on a phone. Physically scroll each row
+        # above the fixed navigation before measuring its touch targets; a
+        # hidden WebView child has zero bounds and is not a size regression.
         device.tap_visible_node('Увеличить добавочные часы на 30 минут')
+        hour_controls = capture('rhythm-constructor-hour-control')
+        for label in ('Уменьшить добавочные часы на 30 минут',
+                      'Увеличить добавочные часы на 30 минут'):
+            assert ensure_labelled_target(hour_controls, label), (
+                f'Visible constructor hour action must have a named 48dp touch target: {label}')
+        hour_fields = [node for node in hour_controls.iter('node')
+                       if node.get('class') == 'android.widget.EditText']
+        assert len(hour_fields) >= 1, 'Constructor hour field is missing'
+        hour_bounds = node_bounds(hour_fields[0])
+        assert len(hour_bounds) == 4 and hour_bounds[3] - hour_bounds[1] >= 144, (
+            f'Visible constructor hour input must be at least 48dp tall: {hour_fields[0].get("text")} {hour_bounds}')
+        assert edit_text_value(hour_fields[0]) == '0:30', hour_fields[0].attrib
+
         device.tap_visible_node('Увеличить добавочные заказы на 1')
         changed = capture('rhythm-constructor-virtual-values')
         changed_text = re.sub(r'\s+', ' ', ' '.join(n.get('text', '') for n in changed.iter('node')))
-        assert '9 ч 30 мин' in changed_text and '19 заказов' in changed_text, changed_text
-        changed_fields = [edit_text_value(node) for node in changed.iter('node')
+        for label in ('Уменьшить добавочные заказы на 1',
+                      'Увеличить добавочные заказы на 1'):
+            assert ensure_labelled_target(changed, label), (
+                f'Visible constructor order action must have a named 48dp touch target: {label}')
+        changed_fields = [node for node in changed.iter('node')
                           if node.get('class') == 'android.widget.EditText']
-        assert '0:30' in changed_fields and '1' in changed_fields, changed_text
+        assert len(changed_fields) >= 2, 'Constructor input fields are missing'
+        order_bounds = node_bounds(changed_fields[1])
+        assert len(order_bounds) == 4 and order_bounds[3] - order_bounds[1] >= 144, (
+            f'Visible constructor order input must be at least 48dp tall: {changed_fields[1].get("text")} {order_bounds}')
+        assert '9 ч 30 мин' in changed_text and '19 заказов' in changed_text, changed_text
+        changed_values = [edit_text_value(node) for node in changed_fields]
+        assert '0:30' in changed_values and '1' in changed_values, changed_text
         assert 'Факт 9 ч + добавка 30 мин = 9 ч 30 мин' in changed_text, changed_text
         assert 'Факт 18 + добавка 1 = 19 заказов' in changed_text, changed_text
         device.tap_visible_node('Факт', direction='up')
