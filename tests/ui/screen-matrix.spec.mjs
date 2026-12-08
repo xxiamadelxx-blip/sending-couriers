@@ -28,6 +28,14 @@ test('primary screens fit the supported mobile width matrix', async ({ page }, t
     await page.goto('/');
     await assertLayout(page, width, testInfo, 'home-empty');
     if (width === 360) await assertAccessible(page, 'Home empty');
+    const emptyAdd = page.locator('#homeEmptyAdd');
+    if (await emptyAdd.count()) {
+      await emptyAdd.click();
+      await expect(page.getByRole('heading', { name: 'Добавить слот', exact: true })).toBeVisible();
+      await page.locator('#goBack').click();
+      await expect(page.getByRole('heading', { name: 'История', exact: true })).toBeVisible();
+      await page.locator('#navSummary').click();
+    }
 
     await page.getByRole('button', { name: 'Период', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Период', exact: true })).toBeVisible();
