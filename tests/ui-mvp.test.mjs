@@ -66,7 +66,7 @@ test('Period screen delegates its existing template to a focused markup renderer
  const rendererStart=section.indexOf('function periodDetailsMarkup(s,cycle,opening,daily,state) {');
  const renderer=section.slice(rendererStart);
  assert.ok(renderer.includes('return `${heading('));
- for(const id of ['periodDaysHeading','cycleHelpButton','cycleHelpDialog','cycleHelpTitle','cycleHelpDescription','cycleTotalIncome','cyclePremium','cycleConfig','configureCycle','premiumCycleStart','cyclePreview','cycleOpeningGross','cycleOpeningThrough','importCycleReport','cycleReportFile','settingsError','saveSettings','closeCycleHelp','periodHistory','periodExport'])
+ for(const id of ['periodDaysHeading','cycleHelpButton','cycleHelpDialog','cycleHelpTitle','cycleHelpDescription','cycleTotalIncome','cyclePremium','cycleConfig','configureCycle','cycleBonusEnabled','premiumCycleStart','cyclePreview','cycleOpeningGross','cycleOpeningThrough','importCycleReport','cycleReportFile','settingsError','saveSettings','closeCycleHelp','periodHistory','periodExport'])
   assert.ok(renderer.includes('id="'+id+'"'),id);
 });
 test('Forecast context delegates unchanged shell markup and navigation binding to a renderer',()=>{
@@ -105,9 +105,22 @@ test('Period is a day-entry ledger, with secondary payment/cycle information ins
 });
 test('Period cycle disclosure uses one chevron, not the inline icon and pseudo arrow together',()=>{
  const section=app.slice(app.indexOf('function periodDetails('),app.indexOf('function settings('));
- assert.match(section,/id="configureCycle">Настройки премии и накопленного дохода\$\{icons\.down\}/);
+ assert.match(section,/id="configureCycle">Настроить премию и дату начала\$\{icons\.down\}/);
  assert.match(section,/class="cycle-title"><h2>12 недель<\/h2><button[^>]*id="cycleHelpButton"/);
  assert.match(css,/#configureCycle::after\s*\{\s*content:\s*none/);
+});
+test('12-week premium can be paused and restarted from a new date without reusing the old opening balance',()=>{
+ const section=app.slice(app.indexOf('function periodDetails('),app.indexOf('function settings('));
+ assert.match(core,/cycleBonusEnabled: input\?\.cycleBonusEnabled \?\? true/);
+ assert.match(core,/status:'disabled', enabled, start, end, premium:null/);
+ assert.match(core,/if\(startChanged && !Object\.prototype\.hasOwnProperty\.call\(input,'cycleOpening'\)\) settings\.cycleOpening=null/);
+ assert.match(section,/type="checkbox" role="switch" id="cycleBonusEnabled"/);
+ assert.match(section,/Дата начала нового отсчёта/);
+ assert.match(section,/Данные до неё останутся в истории, но не попадут в новый цикл/);
+ assert.match(section,/cycleBonusEnabled:\$\('#cycleBonusEnabled'\)\.checked/);
+ assert.match(section,/Подсчёт выключен/);
+ assert.match(section,/gross\.dataset\.cycleDraft!=='true'/);
+ assert.match(css,/\.period-page \.cycle-bonus-switch input:checked::after\{transform:translateX\(18px\)\}/);
 });
 test('Period cycle card stays compact beneath the editable ledger and payout conditions',()=>{
  assert.match(css,/#app\.period-page \.period-cycle-compact \{ margin-top:8px; padding:12px/);
@@ -414,24 +427,24 @@ test('Android process-restart check sets active duration from the visible curren
   assert.doesNotMatch(qa,/for _ in range\(3\):\s+device\.tap_node\(f'Активные часы: минус/);
 });
 
-test('release: transfer 1.7.55/code69 upgrades the current 1.7.53 package',async()=>{
+test('release: transfer 1.7.56/code70 upgrades the current 1.7.53 package',async()=>{
  const manifest=await readFile(new URL('../android/AndroidManifest.xml',import.meta.url),'utf8');
  const core=await readFile(new URL('../web/core.mjs',import.meta.url),'utf8');
  const gradle=await readFile(new URL('../app/build.gradle',import.meta.url),'utf8');
  const build=await readFile(new URL('../build.py',import.meta.url),'utf8');
  const workflow=await readFile(new URL('../.github/workflows/ui-audit.yml',import.meta.url),'utf8');
  const m4Workflow=await readFile(new URL('../.github/workflows/m4-offline-video-ocr.yml',import.meta.url),'utf8');
- assert.match(manifest,/android:versionCode="69" android:versionName="1\.7\.55"/);
- assert.match(core,/export const APP_VERSION = '1\.7\.55';/);
- assert.match(gradle,/versionCode 69\s+versionName '1\.7\.55'/);
- assert.match(build,/Courier-Finance-1\.7\.55\.apk/);
- assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='69' versionName='1.7.55'"));
+ assert.match(manifest,/android:versionCode="70" android:versionName="1\.7\.56"/);
+ assert.match(core,/export const APP_VERSION = '1\.7\.56';/);
+ assert.match(gradle,/versionCode 70\s+versionName '1\.7\.56'/);
+ assert.match(build,/Courier-Finance-1\.7\.56\.apk/);
+ assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='70' versionName='1.7.56'"));
  assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='67' versionName='1.7.53'"));
  assert.ok(workflow.includes('git archive "$prior_sha"'));
  assert.match(workflow,/name: Install pinned JavaScript test dependencies\s+run: npm ci/);
  assert.match(workflow,/CHROME_PATH=%s/);
  assert.match(m4Workflow,/name: Install pinned JavaScript test dependencies\s+run: npm ci/);
- assert.ok(m4Workflow.includes("name='ru.courier.finance.transfer' versionCode='69' versionName='1.7.55'"));
+ assert.ok(m4Workflow.includes("name='ru.courier.finance.transfer' versionCode='70' versionName='1.7.56'"));
  assert.match(workflow,/adb shell cmd connectivity airplane-mode enable[\s\S]*adb shell svc wifi disable[\s\S]*adb shell svc data disable/);
  assert.ok(workflow.includes('cp m4-models/tessdata/rus.traineddata'));
  assert.ok(workflow.includes('cp m4-models/tessdata/eng.traineddata'));
@@ -501,7 +514,7 @@ test('Period secondary 12-week tracker shows gross-income and 5% premium separat
 
 test('Period cycle settings offer saved gross opening amount and ChatGPT JSON import with date cutoff',()=>{
  const p=app.slice(app.indexOf('function periodDetails()'),app.indexOf('function settings()'));
- for(const token of ['cycleOpeningGross','cycleOpeningThrough','importCycleReport','Сохранить накопленный доход','cycleOpeningInput()'])assert.ok(p.includes(token),token);
+ for(const token of ['cycleOpeningGross','cycleOpeningThrough','importCycleReport','Сохранить настройки премии','cycleOpeningInput()'])assert.ok(p.includes(token),token);
  assert.ok(p.indexOf('class="period-days"') < p.indexOf('cycle-opening-fields'));
 });
 

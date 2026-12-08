@@ -1,4 +1,17 @@
-# 1.7.55 UI audit and release status
+# 1.7.56 UI audit and release status
+
+## Current candidate
+
+| Gate | Status | Evidence / limitation |
+| --- | --- | --- |
+| Candidate identity | Prepared | 1.7.56 / code 70, based incrementally on branch 1.7.55/code69. Transfer `applicationId` stays `ru.courier.finance.transfer`; SQLite schema, existing preference keys and records are unchanged. |
+| 12-week bonus control | PASS in focused browser flow | Playwright toggles bonus calculation off, selects 1 Dec 2026 as a new start, reenables it, and confirms the old opening balance is cleared while entries/closures remain byte-for-byte equal. Axe has no serious/critical issue on the checked states. Screenshots are in `docs/ui-audit/evidence/after/`. |
+| Core regressions | PASS | `CHROME_PATH=/usr/bin/chromium npm test`: 359 JavaScript tests passed. `python3 -m unittest discover -s tests -v`: 179 Python tests passed. |
+| Full browser matrix | PASS | `npm run test:ui`: 10 Playwright tests passed, including a visible switch/date/save flow at 320, 360, 393, 412 and 480 px; Axe checks passed for the added cycle states. |
+| Android 35 UI / QA update | Pending current SHA | Existing CI workflow must run on this source version; local workspace has no Android SDK/ADB. Adele's production key is not used by this workflow. |
+| Production signing and release | Adele handoff | No production-signed APK is claimed. Adele signs and releases this candidate. No M4 workflow was run. |
+
+## Historical 1.7.55 UI audit evidence
 
 | Gate | Status | Evidence / limitation |
 | --- | --- | --- |

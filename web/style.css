@@ -1744,6 +1744,13 @@ dialog .button{margin:8px 0 0}
 .period-page .cycle-opening-fields input{min-height:48px;width:100%;font-variant-numeric:tabular-nums}
 .period-page .cycle-opening-fields .hint{font-size:11px;line-height:1.4;margin:3px 0 5px}
 .period-page .cycle-import-button{min-height:48px;width:100%;text-align:center;white-space:normal}
+.period-page .cycle-bonus-switch{min-height:52px;margin:2px 0 0;border-bottom:0;font-size:13px;font-weight:700}
+.period-page .cycle-bonus-switch input{width:42px;height:24px}
+.period-page .cycle-bonus-switch input::after{width:16px;height:16px}
+.period-page .cycle-bonus-switch input:checked::after{transform:translateX(18px)}
+.period-page .cycle-switch-hint,.period-page .cycle-start-hint{margin:0 0 10px;font-size:11px;line-height:1.4}
+.period-page .cycle-start-hint{margin-top:-2px}
+.period-page .cycle-state-disabled{max-width:48%;color:var(--accent);font-size:11px;font-weight:750;text-align:right}
 
 /* Add Slot geometry repair: photo 29 Oct 2026. Scope strictly to form, preserve money math. */
 .form-page .form-grid{align-items:start;column-gap:12px;row-gap:18px}
@@ -3364,3 +3371,5 @@ html,body {
 :root{scroll-padding-top:12px}
 .skip-link{position:fixed;z-index:25;top:max(8px,env(safe-area-inset-top,0px));left:max(8px,env(safe-area-inset-left,0px));transform:translateY(calc(-100% - 12px));padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font-weight:650}
 .skip-link:focus-visible{transform:translateY(0);outline:3px solid #80bdb6;outline-offset:3px}
+.period-page .cycle-bonus-metrics .cycle-disabled-value{color:var(--muted)}
+#app.period-page .period-cycle-compact #cycleTotalIncome.cycle-disabled-value,#app.period-page .period-cycle-compact #cyclePremium.cycle-disabled-value{color:var(--muted)}

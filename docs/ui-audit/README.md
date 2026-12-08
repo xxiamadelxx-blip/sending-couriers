@@ -4,11 +4,22 @@
 
 - Branch: `feature/offline-adaptive-forecast-1.7.48`.
 - Owner-confirmed installed base: **1.7.53 / versionCode 67**.
-- Audit candidate: **1.7.55 / versionCode 69**, application ID `ru.courier.finance.transfer`.
+- Audit candidate: **1.7.56 / versionCode 70**, application ID `ru.courier.finance.transfer`.
 - The audit preserves the current SHIFT CONTROL layout, bottom navigation, calculator logic, stored records, and approved Settings / Forecast colors. Rendered geometry fixes cover the Settings disclosure target, Home constructor and future-slot controls.
 - Browser previews use isolated empty or synthetic test state. They are UI and arithmetic fixtures, not evidence of model accuracy or actual user history.
 
-## Current-source evidence
+## 1.7.56 feature verification
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Pause 12-week bonus | PASS in focused Playwright flow | Toggled off through the visible switch, confirmed the Period card and Home label show it is disabled, then verified `cyclePremium` is not counted. |
+| Reset the 84-day start | PASS in focused Playwright flow | Changed start from 21 Aug to 1 Dec 2026, old cycle opening was cleared, the new cycle recalculated from the selected date, and saved slots/closures remained unchanged. |
+| Accessibility and layout | PASS for checked 320–480 px states | Axe reports no serious/critical violation in expanded settings, disabled cycle and restarted cycle. The switch row is at least 48 px high, with no cycle-card horizontal overflow at 320/360/393/412/480 px. Browser screenshots are archived under `evidence/after/`. |
+| Complete JavaScript/Python/Playwright suites | PASS | `CHROME_PATH=/usr/bin/chromium npm test`: 359 passed; `python3 -m unittest discover -s tests -v`: 179 passed; `npm run test:ui`: 10 passed. |
+| Android 35 WebView / QA update | Pending | Must be checked by the existing Android workflow on this candidate SHA. Local SDK/ADB are unavailable. |
+| Adele production signing | Owner handoff | No original signing key is used and no signed APK is claimed in this audit. |
+
+## Historical 1.7.55 source evidence (not this candidate SHA)
 
 | Check | Result | Evidence |
 | --- | --- | --- |
@@ -25,7 +36,7 @@
 
 ## Screen and state matrix
 
-| Surface | Current browser coverage | Current 1.7.55 Android 35 coverage | Remaining limits |
+| Surface | Browser coverage | Previous 1.7.55 Android 35 coverage | Remaining limits |
 | --- | --- | --- | --- |
 | Home / work rhythm | Empty Home and route geometry at five widths; populated Home at 360 px. Home deck details, Fact/Constructor, steppers/fields/reset, slot slider endpoints, theme toggle, weather cancel, exports, period route and empty-state add route are exercised. | `ui_matrix` + `action_layout` passed; constructor, slot controls, period and Home paths ran on Android 35. `transfer_upgrade` retained QA fixture state. | Not a claim that every possible state/control was exhausted; large system text, TalkBack speech, physical device. |
 | Period / History | Empty Period at five widths. Populated 360 px state exercises previous/next/picker, populated day disclosures, cycle help/config/import preview, exports, JSON backup cancel/confirm, video fallback, closure/reopen and Add/Edit/Delete. | Current-source `ui_matrix` and transfer gate passed on Android 35. | Native date/file picker, TalkBack speech, exhaustive state sweep. |
@@ -51,6 +62,7 @@ All screenshots in `evidence/` are reviewed image files, not substituted HTML mo
 - Android WebView: [export dialog screenshot](evidence/before/export-dialog-flattened-android35-47952221170.png) and [accessibility XML](evidence/before/export-dialog-flattened-android35-47952221170.xml) show the dialog and the full combined accessible label. [Post-update History screen](evidence/after/transfer-upgrade-history-android35-47952221170.png) and [XML](evidence/after/transfer-upgrade-history-android35-47952221170.xml) show the QA fixture's saved 4-hour / 8-order / 1,200 ₽ slot after updating; [retention JSON](evidence/after/transfer-upgrade-retention-android35-47952221170.json) records the QA-signer result and synthetic journal data.
 - After: [Home](evidence/after/home-empty-360-browser.png), [Period](evidence/after/period-empty-360-browser.png), [Forecast](evidence/after/forecast-empty-360-browser.png), [Settings](evidence/after/settings-main-360-browser.png), [expanded Settings](evidence/after/settings-details-360-browser.png), [Add Slot](evidence/after/add-slot-360-browser.png), [export dialog](evidence/after/home-export-dialog-360-browser.png), [period help](evidence/after/period-cycle-help-360-browser.png), [changelog](evidence/after/settings-changelog-360-browser.png), and [Settings disclosure at 320 px](evidence/after/settings-touch-target-320-browser.png).
 - Populated interaction screenshots: [Home](evidence/after/home-populated-browser.png), [History](evidence/after/history-populated-browser.png), [Forecast](evidence/after/forecast-populated-browser.png), [Settings](evidence/after/settings-populated-browser.png), and [Add Slot with working-time controls expanded](evidence/after/add-slot-working-time-browser.png). These use synthetic, isolated records and document only browser-rendered states.
+- Current 1.7.56 cycle states: [expanded settings](evidence/after/period-cycle-12week-settings-360-browser.png), [bonus disabled](evidence/after/period-cycle-12week-disabled-360-browser.png), and [new date active](evidence/after/period-cycle-12week-restarted-360-browser.png). These are reviewed Chromium screenshots from an isolated synthetic fixture, not Android WebView captures.
 - Keyboard navigation: [before](evidence/before/keyboard-first-tab-before-360.png) shows first Tab focusing the weather action; [after](evidence/after/keyboard-skip-link-focused-360.png) shows the visible skip link focused before content.
 - The earlier partial 1.7.54-source run artifact `ui-audit-4889a7d2528719e69c012ff72783addacc9a20a2` stopped at a stale selector and is retained only as historical debugging evidence. The successful 1.7.54 Android 35 run and its reviewed evidence are [#47986154849](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47986154849). Current 1.7.55 Android run [#48016239276](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/48016239276) and its screenshot/XML artifact [16149514928](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/48016239276/artifacts/16149514928) are available to repository members.
 

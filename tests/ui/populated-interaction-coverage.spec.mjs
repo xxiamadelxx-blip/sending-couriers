@@ -200,6 +200,73 @@ test('populated Home and Period controls, dialogs, disclosures and back paths re
   await expect(page.getByRole('heading', { name: 'История', exact: true })).toBeVisible();
 });
 
+test('12-week bonus can be paused and restarted from a new start date without changing saved facts',async({page},testInfo)=>{
+  await page.setViewportSize({width:360,height:844});
+  const state=populatedFixture();
+  state.settings.cycleOpening={cycleStart:'2026-08-21',through:'2026-10-15',grossIncome:80000,source:'manual'};
+  await openApp(page,state);
+  const factsBefore=await page.evaluate(()=>{
+    const saved=JSON.parse(localStorage.getItem('courier-finance-v1'));
+    return {entries:saved.entries,closures:saved.closures};
+  });
+  await page.locator('#navPeriod').click();
+  await page.locator('#configureCycle').click();
+  await expect(page.locator('#cycleBonusEnabled')).toBeChecked();
+  await page.locator('#cycleBonusEnabled').uncheck();
+  await expect(page.locator('#cyclePreview')).toContainText('Подсчёт отключён');
+  await page.locator('#premiumCycleStart').scrollIntoViewIfNeeded();
+  const switchRowHeight=await page.locator('.cycle-bonus-switch').evaluate(el=>el.getBoundingClientRect().height);
+  expect(switchRowHeight).toBeGreaterThanOrEqual(48);
+  await assertNoSeriousAxe(page,'12-week settings expanded');
+  await page.screenshot({path:testInfo.outputPath('period-cycle-settings-360.png')});
+  await page.locator('#saveSettings').click();
+  await expect(page.locator('.cycle-state-disabled')).toContainText('Подсчёт выключен');
+  await expect(page.locator('#cyclePremium')).toHaveText('—');
+  await expect(page.locator('#toast')).toBeHidden({timeout:5000});
+  await assertNoSeriousAxe(page,'12-week bonus disabled');
+  await page.screenshot({path:testInfo.outputPath('period-cycle-disabled-360.png')});
+  let saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('courier-finance-v1')));
+  expect(saved.settings.cycleBonusEnabled).toBe(false);
+  expect(saved.entries).toEqual(factsBefore.entries);
+  expect(saved.closures).toEqual(factsBefore.closures);
+
+  await page.locator('#navSummary').click();
+  await expect(page.locator('#summaryCyclePremium')).toHaveText('Отключена');
+  await page.locator('#navPeriod').click();
+  await page.locator('#configureCycle').click();
+  await page.locator('#premiumCycleStart').fill('2026-12-01');
+  await expect(page.locator('#cycleOpeningGross')).toHaveValue('');
+  await expect(page.locator('#cycleOpeningThrough')).toHaveValue('');
+  await expect(page.locator('#cyclePreview')).toContainText('Старый накопленный доход сброшен');
+  await page.locator('#cycleBonusEnabled').check();
+  await expect(page.locator('#cyclePreview')).toContainText('1 дек');
+  await page.locator('#saveSettings').click();
+  await expect(page.locator('.cycle-bonus-dates')).toContainText('1 дек');
+  await expect(page.locator('#cycleTotalIncome')).not.toHaveText('—');
+  await expect(page.locator('#toast')).toBeHidden({timeout:5000});
+  await assertNoSeriousAxe(page,'12-week counter restarted');
+  await page.screenshot({path:testInfo.outputPath('period-cycle-restarted-360.png')});
+  saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('courier-finance-v1')));
+  expect(saved.settings.cycleBonusEnabled).toBe(true);
+  expect(saved.settings.premiumCycleStart).toBe('2026-12-01');
+  expect(saved.settings.cycleOpening).toBeUndefined();
+  expect(saved.entries).toEqual(factsBefore.entries);
+  expect(saved.closures).toEqual(factsBefore.closures);
+  await page.locator('#configureCycle').click();
+  for(const width of [320,360,393,412,480]){
+    await page.setViewportSize({width,height:844});
+    await page.locator('#premiumCycleStart').scrollIntoViewIfNeeded();
+    await assertNoHorizontalOverflow(page);
+    const bounds=await page.locator('.cycle-bonus-switch').evaluate(el=>{
+      const {x,y,width,height}=el.getBoundingClientRect();
+      return {x,y,width,height,viewport:document.documentElement.clientWidth};
+    });
+    expect(bounds.height).toBeGreaterThanOrEqual(48);
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x+bounds.width).toBeLessThanOrEqual(bounds.viewport);
+  }
+});
+
 test('Add Slot and populated slot editor expose every work-time mode and confirm safely', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 360, height: 844 });
   await openApp(page);

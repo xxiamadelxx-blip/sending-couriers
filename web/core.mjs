@@ -2,7 +2,7 @@ import { emptyForecast, normalizeForecast, mergeForecast, forecastReport, weekPl
 export const RATE = 360;
 export const THRESHOLD = 1.8;
 export const SCHEMA_VERSION = 6;
-export const APP_VERSION = '1.7.55';
+export const APP_VERSION = '1.7.56';
 export const MIN_PAYMENT_HOURS = 80;
 export const PREMIUM_PACE = 2.8;
 export const PREMIUM_PERCENT = 5;
@@ -316,18 +316,28 @@ function normalizeSettings(input) {
   const start = input?.premiumCycleStart;
   if (start != null && start !== '') dateMillis(start);
   if (start && dateMillis(start) + 83 * DAY > dateMillis('2200-12-31')) throw new Error('Для полного цикла выберите начало не позднее 9 октября 2200 года.');
+  if (input?.cycleBonusEnabled != null && typeof input.cycleBonusEnabled !== 'boolean') throw new Error('Проверьте настройку премии за 12 недель.');
   for (const key of ['soundEnabled', 'hapticsEnabled']) {
     if (input?.[key] != null && typeof input[key] !== 'boolean') throw new Error('Проверьте настройки отклика.');
   }
   const theme = input?.theme ?? 'dark';
   if (!['dark','light','system'].includes(theme)) throw new Error('Выберите дневную, ночную или системную тему.');
   return { premiumCycleStart: start == null || start === '' ? null : start,
+    cycleBonusEnabled: input?.cycleBonusEnabled ?? true,
     ...(input?.cycleOpening == null ? {} : {cycleOpening:normalizeCycleOpening(input.cycleOpening,start)}),
     soundEnabled: input?.soundEnabled ?? true, hapticsEnabled: input?.hapticsEnabled ?? true, theme, paymentRules:normalizePaymentRules(input?.paymentRules) };
 }
 export function updateSettings(state, input) {
   // The existing fortnight calendar and all original records remain untouched.
-  return { ...state, schemaVersion:SCHEMA_VERSION, settings: normalizeSettings({ ...state.settings, ...input }) };
+  const previousStart=state.settings?.premiumCycleStart ?? null;
+  const hasNewStart=Object.prototype.hasOwnProperty.call(input,'premiumCycleStart');
+  const nextStart=hasNewStart ? (input.premiumCycleStart || null) : previousStart;
+  const startChanged=hasNewStart && nextStart!==previousStart;
+  const settings={...state.settings,...input};
+  // A manually entered opening balance is tied to one exact 84-day cycle.
+  // Starting a new counter drops only that cycle-specific setting, never facts.
+  if(startChanged && !Object.prototype.hasOwnProperty.call(input,'cycleOpening')) settings.cycleOpening=null;
+  return { ...state, schemaVersion:SCHEMA_VERSION, settings: normalizeSettings(settings) };
 }
 export function calculateScenario({ hours: rawHours, orders: rawOrders }, terms = DEFAULT_PAYMENT_TERMS) {
   const hours = String(rawHours ?? '').trim() === '' ? null : parseHours(rawHours);
@@ -602,18 +612,20 @@ function cyclePremiumAmounts(state,entries,start,beforeStart) {
 
 export function calculatePremiumCycle(state, date = today()) {
   const anchor = state.settings?.premiumCycleStart;
-  if (!anchor) return { status: 'unconfigured', start: null, end: null, premium: null, totalIncome: null, hourlyBase: null, hours: null, entries: [], missingHours: 0, elapsedDays: 0, cycleNumber: null, boundaryEntries: [], boundaryNote: '', breakdown:[], opening:null, openingPercent:null, excludedCount:0 };
+  const enabled=state.settings?.cycleBonusEnabled !== false;
+  if (!anchor) return { status: enabled ? 'unconfigured' : 'disabled', enabled, start: null, end: null, premium: null, totalIncome: null, hourlyBase: null, hours: null, entries: [], missingHours: 0, elapsedDays: 0, cycleNumber: null, boundaryEntries: [], boundaryNote: '', breakdown:[], opening:null, openingPercent:null, excludedCount:0 };
   const stamp = dateMillis(date), first = dateMillis(anchor);
   const cycleNumber = Math.max(0, Math.floor((stamp - first) / (84 * DAY)));
   const startStamp = first + cycleNumber * 84 * DAY;
   const start = isoDate(startStamp), end = isoDate(startStamp + 83 * DAY);
+  if (!enabled) return { status:'disabled', enabled, start, end, premium:null, totalIncome:null, hourlyBase:null, hours:null, entries:[], missingHours:0, elapsedDays:0, cycleNumber:cycleNumber+1, boundaryEntries:[], boundaryNote:'', breakdown:[], opening:null, openingPercent:null, excludedCount:0 };
   const beforeStart = stamp < first;
   const entries = state.entries.filter(e => e.date >= start && e.date <= end).slice().sort(entryOrder);
   const {opening,openingPercent,eligible,excludedCount,known,hours,breakdown,hourlyBase,totalIncome,premium}=cyclePremiumAmounts(state,entries,start,beforeStart);
   const boundaryEntries = cycleBoundaryEntries(state, opening, start, end);
   const boundaryNote = boundaryEntries.length ? 'Старые накопительные интервалы пересекают границу цикла или перенесены на другую дату. Часы отнесены по датам записей; точно разделить их по границе невозможно. Премия за 12 недель — оценка.' : '';
   return {
-    status: beforeStart ? 'not-started' : 'estimate', start, end, entries, hours, hourlyBase, opening, openingPercent, excludedCount, totalIncome:beforeStart?null:totalIncome,
+    status: beforeStart ? 'not-started' : 'estimate', enabled, start, end, entries, hours, hourlyBase, opening, openingPercent, excludedCount, totalIncome:beforeStart?null:totalIncome,
     premium: beforeStart ? null : premium, breakdown, missingHours: eligible.length - known.length,
     elapsedDays: Math.min(84, Math.max(0, Math.floor((stamp - startStamp) / DAY) + 1)), cycleNumber: cycleNumber + 1,
     boundaryEntries, boundaryNote
@@ -956,6 +968,7 @@ function mergeImportSettings(state, incoming, parsed) {
   const cycleOpening = mergeImportCycleOpening(state, incoming, parsed);
   const settings = normalizeSettings({ ...state.settings, ...(incoming.settings ?? {}),
     paymentRules, premiumCycleStart: currentStart ?? incomingStart,
+    cycleBonusEnabled: incoming.settings?.cycleBonusEnabled == null ? (state.settings?.cycleBonusEnabled ?? true) : parsed.settings.cycleBonusEnabled,
     cycleOpening });
   return settings;
 }
@@ -1039,9 +1052,10 @@ function markdownReportPremiums(state,s,cycle) {
   return [
     '## Расчётные премии',
     `- Премия за темп от ${goalText(s.terms.premiumPace)} заказа/ч: ${money(s.pacePremium)}. Формула: ${percentText(s.terms.paceBonusPercent)}% × почасовая база по ставкам дат записей, только при точном темпе ≥ ${goalText(s.terms.premiumPace)}.`,
+    `- Подсчёт премии за 12 недель: ${cycle.enabled ? 'включён' : 'отключён'}; выключатель не удаляет фактические записи.`,
     `- Начало 12-недельного отсчёта: ${state.settings?.premiumCycleStart ?? 'не настроено'}.`,
     `- Цикл 12 недель: ${cycle.start ? `${cycle.start} — ${cycle.end}` : 'не настроен'}.`,
-    `- Почасовая база введённых слотов за 12 недель: ${money(cycle.hourlyBase)}. Общий доход цикла (включая стартовую накопленную сумму): ${money(cycle.totalIncome)}. Расчётная премия по ставкам периодов: ${money(cycle.premium)}. Выплата премии не подтверждена.`,
+    cycle.enabled ? `- Почасовая база введённых слотов за 12 недель: ${money(cycle.hourlyBase)}. Общий доход цикла (включая стартовую накопленную сумму): ${money(cycle.totalIncome)}. Расчётная премия по ставкам периодов: ${money(cycle.premium)}. Выплата премии не подтверждена.` : '- Накопление и расчёт премии за 12 недель сейчас выключены.',
     `- Накопленный доход из ${cycle.opening?.source === 'chatgpt' ? 'отчёта ChatGPT' : 'ручного ввода'}: ${cycle.opening ? money(cycle.opening.grossIncome) : 'не задан'}. Включительно по: ${cycle.opening?.through ?? '—'}. Старых слотов, исключённых во избежание двойного счёта: ${cycle.excludedCount}.`,
     '- Премия за темп считается от почасовой базы. За 12 недель для введённых слотов берётся почасовая база без чаевых и отдельных бонусов по условиям дат записей. Отдельно учитывается ранее накопленная сумма, если она задана. Обе премии не прибавляются повторно к общему доходу и не подтверждают фактическую выплату.',
     `- Записей цикла без часов: ${cycle.missingHours}; сумма известна только по введённым часам.`, '',

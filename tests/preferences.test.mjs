@@ -8,7 +8,7 @@ test('preferences round-trip without changing records, closure or period math',(
  assert.equal(state.entries,entries);assert.equal(state.closures,closures);
  assert.equal(calculate(state,'2026-10-02').paidReward,1200);
  assert.deepEqual(normalizeState(JSON.parse(JSON.stringify(state))),state);
- assert.deepEqual(normalizeState({schemaVersion:4,entries:[],closures:{},settings:{premiumCycleStart:'2026-10-02'}}).settings,{premiumCycleStart:'2026-10-02',soundEnabled:true,hapticsEnabled:true,theme:'dark',paymentRules:[]});
+ assert.deepEqual(normalizeState({schemaVersion:4,entries:[],closures:{},settings:{premiumCycleStart:'2026-10-02'}}).settings,{premiumCycleStart:'2026-10-02',cycleBonusEnabled:true,soundEnabled:true,hapticsEnabled:true,theme:'dark',paymentRules:[]});
 });
 test('old backups preserve preferences; new backups restore explicit preferences',()=>{
  const state=updateSettings(emptyState(),{soundEnabled:false,hapticsEnabled:false});
@@ -16,7 +16,7 @@ test('old backups preserve preferences; new backups restore explicit preferences
  assert.deepEqual(mergeImport(emptyState(),state).settings,state.settings);
 });
 test('invalid preferences are rejected',()=>{
- for(const input of [{soundEnabled:'false'},{hapticsEnabled:0}])assert.throws(()=>updateSettings(emptyState(),input));
+ for(const input of [{soundEnabled:'false'},{hapticsEnabled:0},{cycleBonusEnabled:'false'}])assert.throws(()=>updateSettings(emptyState(),input));
  assert.equal('topInsetExtraDp' in normalizeState({...emptyState(),settings:{topInsetExtraDp:97}}).settings,false);
 });
 test('calculator uses exact thresholds, handles blanks, and never saves entries',()=>{

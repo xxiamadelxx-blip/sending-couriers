@@ -8,7 +8,13 @@
 - The release keeps the Home constructor and orange calendar/target icons. Constructor values begin at zero additions; simulated totals are period facts plus additions, with no writes to facts, payments, forecast snapshots, evaluations or exports. See [constructor acceptance](acceptance/RHYTHM_CONSTRUCTOR_1.7.53.md).
 - The Android 35 WebView constructor, Settings labels, XLSX import, large-font form, and QA-signed upgrade passed in run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834). The later full UI audit found and fixed short touch targets in «Остальные условия» and future-slot controls.
 
-## Current source candidate: 1.7.55 / code 69
+## Current source candidate: 1.7.56 / code 70
+
+- Incremental candidate on `feature/offline-adaptive-forecast-1.7.48`, built from the existing 1.7.55/code69 branch tip. This adds a persisted `cycleBonusEnabled` setting (defaults to enabled for old backups) and makes changing `premiumCycleStart` start a fresh 84-day counter. A cycle-specific opening balance is cleared on rebase; slots, payout facts, closures, SQLite schema, existing preference keys and forecast records are untouched.
+- The Period screen exposes an accessible switch and a date labeled «Дата начала нового отсчёта». When disabled, cycle earnings/premium are not calculated or included in payout; pace premium remains independent. Turning the switch back on resumes calculations from the configured date. Old backups without the boolean preserve the current setting on import.
+- Current-source verification: 359 JavaScript tests, 179 Python tests and 10 Playwright tests passed. The visible pause/restart flow was checked at 320, 360, 393, 412 and 480 CSS px; Axe reports no serious/critical violations in those cycle states. Screenshots are archived under `docs/ui-audit/evidence/after/`. This workspace has no Android SDK/ADB. Android 35 CI is pending; Adele handles production signing and release, and no original signer is used here.
+
+## Previous source candidate: 1.7.55 / code 69
 
 - Owner-confirmed installed base remains 1.7.53 / code 67. Candidate code 69 is deliberately above both the installed release and superseded source candidate 1.7.54/code68; transfer package ID, database schema and preference keys remain unchanged.
 - UI changes retain the approved SHIFT CONTROL layout and add only a keyboard skip link. On first Tab it is visible; Enter moves focus to the main content. Its before/after captures are recorded in [`docs/ui-audit/README.md`](ui-audit/README.md).

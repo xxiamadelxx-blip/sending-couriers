@@ -432,14 +432,16 @@ function bindNavigation(rerender) {
   $('#previousPeriod').addEventListener('click', () => { selectedPeriod = shiftPeriod(selectedPeriod, -1).id; rerender(); });
   $('#nextPeriod').addEventListener('click', () => { selectedPeriod = shiftPeriod(selectedPeriod, 1).id; rerender(); });
 }
-function financeHint(s, payout) {
+function financeHint(s, payout, cycleEnabled) {
   if (s.hours == null) return s.latest ? 'Выплаты сохранены. Введите часы за день — появится расчёт дохода.' : 'Добавьте первый день — появятся ваши показатели.';
   const rates = s.rateBreakdown.map(part => hoursText(part.hours) + ' ч × ' + money(part.hourlyRate) + '/ч = ' + money(part.base)).join('; ');
   const remaining = payout?.amount ?? s.estimatedYandexOwed;
-  const premiums = payout?.premiumTotal > 0 ? ` Расчётные премии в сумме: ${money(payout.premiumTotal)} (за темп ${money(payout.pacePremium)}, за 12 недель ${money(payout.cyclePremium)}).` : '';
+  const cyclePart=cycleEnabled===false?'премия за 12 недель отключена':`за 12 недель ${money(payout?.cyclePremium)}`;
+  const premiums = payout?.premiumTotal > 0 ? ` Расчётные премии в сумме: ${money(payout.premiumTotal)} (за темп ${money(payout.pacePremium)}, ${cyclePart}).` : '';
   return 'Начислено: ' + rates + ' + чаевые ' + money(s.tips) + ' − удержания ' + money(s.deductions) + ' = ' + money(s.accruedIncome) + '. Выплачено ' + money(s.paidReward) + '; осталось выплатить ' + money(remaining) + '.' + premiums + ' Условия выплаты зависят от темпа от ' + goalText(s.terms.basePace) + ' заказа/ч.';
 }
 function cycleBonusLabel(cycle, terms) {
+  if(cycle.enabled===false)return 'За 12 недель · отключена';
   const rates = [...new Set([...cycle.breakdown.map(row => row.cycleBonusPercent), ...(cycle.openingPercent == null ? [] : [cycle.openingPercent])])];
   return rates.length > 1 ? 'За 12 недель' : `За 12 недель · ${percentText(rates[0] ?? terms.cycleBonusPercent)}%`;
 }
@@ -709,8 +711,8 @@ function homeConstructorRhythmMarkup(s) {
 function homeFilledMarkup(s,payout,cycle,gap) {
   return `${homeRhythmMarkup(s,gap)}${paymentStatus(s)}
     <section class="income-hero" aria-labelledby="incomeTitle"><h2 id="incomeTitle">Общий доход</h2><div id="summaryGross">${amount(s.grossUserIncome,true)}</div><div class="income-parts"><div><span>За часы</span><strong>${esc(money(s.hourlyBase))}</strong></div><div><span>Чаевые</span><strong>${esc(money(s.tips))}</strong></div><div><span>Бонусы отдельно</span><strong>${esc(money(s.separateBonus))}</strong></div><div><span>Удержания</span><strong>${esc(money(s.deductions))}</strong></div></div><section class="payouts" aria-label="Выплаты"><div id="summaryPaid"><h2>Выплачено</h2>${amount(s.paidReward)}</div><div class="payout-owed"><div class="payout-owed-heading"><h2>Осталось выплатить</h2><div id="summaryOwed">${amount(payout.amount)}</div></div>${payout.premiumTotal>0&&payout.amount!=null?`<div class="payout-premium-breakdown" id="summaryOwedPremium"><div><span>В том числе расчётные премии</span><strong>${esc(money(payout.premiumTotal))}</strong></div><small>За темп: ${esc(money(payout.pacePremium))}</small><small>За 12 недель: ${esc(money(payout.cyclePremium))}</small></div>`:''}</div></section></section>
-    <section class="home-premiums detail-card"><div class="premiums-card"><span class="card-heading" role="heading" aria-level="2" tabindex="-1">Расчётные премии</span><span class="premium-teasers"><span>${icon['chart-bar']}<span>За темп · ${percentText(s.terms.paceBonusPercent)}%<strong id="summaryPacePremium" tabindex="-1">${esc(money(s.pacePremium))}</strong>${s.pace!=null&&s.pace<s.terms.premiumPace?'<small class="premium-reason">Темп ниже цели '+goalText(s.terms.premiumPace)+' заказа/ч</small>':''}</span></span><span>${icon.gift}<span>${esc(cycleBonusLabel(cycle,s.terms))}<strong id="summaryCyclePremium" tabindex="-1">${esc(money(cycle.premium))}</strong></span></span></span></div>${cycle.boundaryNote?`<details class="calculation boundary-note"><summary>Есть старые интервалы</summary><p>${esc(cycle.boundaryNote)}</p></details>`:''}</section>
-    <details class="calculation"><summary>Расчёт дохода</summary><p class="hint" id="financeHint">${esc(financeHint(s,payout))}</p></details>`;
+    <section class="home-premiums detail-card"><div class="premiums-card"><span class="card-heading" role="heading" aria-level="2" tabindex="-1">Расчётные премии</span><span class="premium-teasers"><span>${icon['chart-bar']}<span>За темп · ${percentText(s.terms.paceBonusPercent)}%<strong id="summaryPacePremium" tabindex="-1">${esc(money(s.pacePremium))}</strong>${s.pace!=null&&s.pace<s.terms.premiumPace?'<small class="premium-reason">Темп ниже цели '+goalText(s.terms.premiumPace)+' заказа/ч</small>':''}</span></span><span>${icon.gift}<span>${esc(cycleBonusLabel(cycle,s.terms))}<strong id="summaryCyclePremium" tabindex="-1">${cycle.enabled===false?'Отключена':esc(money(cycle.premium))}</strong></span></span></span></div>${cycle.boundaryNote?`<details class="calculation boundary-note"><summary>Есть старые интервалы</summary><p>${esc(cycle.boundaryNote)}</p></details>`:''}</section>
+    <details class="calculation"><summary>Расчёт дохода</summary><p class="hint" id="financeHint">${esc(financeHint(s,payout,state.settings?.cycleBonusEnabled))}</p></details>`;
 }
 
 function periodDetails() {
@@ -730,21 +732,32 @@ function periodDetails() {
   $('#closeCycleHelp').addEventListener('click',()=>cycleHelp.close());
   function previewCycle() {
     try {
-      const next = updateSettings(state, { premiumCycleStart: $('#premiumCycleStart').value });
-      const nextCycle = calculatePremiumCycle(next, $('#premiumCycleStart').value || today());
-      $('#cyclePreview').textContent = nextCycle.start ? `${formatDate(nextCycle.start)} — ${formatDate(nextCycle.end)}` : 'Не настроено';
+      const start=$('#premiumCycleStart').value;
+      const next = updateSettings(state, { premiumCycleStart: start, cycleBonusEnabled:$('#cycleBonusEnabled').checked });
+      const nextCycle = calculatePremiumCycle(next, start || today());
+      const range=nextCycle.start ? `${formatDate(nextCycle.start)} — ${formatDate(nextCycle.end)}` : 'Не настроено';
+      const rebaseNote=opening && start!==opening.cycleStart ? ' Старый накопленный доход сброшен для нового цикла.' : '';
+      $('#cyclePreview').textContent = nextCycle.enabled ? `${range}${rebaseNote}` : `Подсчёт отключён.${rebaseNote}`;
     } catch (error) { $('#cyclePreview').textContent = error.message; }
   }
-  $('#premiumCycleStart').addEventListener('input', previewCycle); previewCycle();
+  function clearPreviousCycleOpening(){
+    const gross=$('#cycleOpeningGross'), through=$('#cycleOpeningThrough');
+    if(gross.dataset.cycleDraft!=='true' || $('#premiumCycleStart').value===gross.dataset.cycleStart)return;
+    gross.value='';through.value='';gross.dataset.source='';
+    gross.dataset.cycleStart='';gross.dataset.cycleDraft='false';
+  }
+  $('#premiumCycleStart').addEventListener('input',()=>{clearPreviousCycleOpening();previewCycle();});
+  $('#cycleBonusEnabled').addEventListener('change',previewCycle);
+  previewCycle();
   function cycleOpeningInput(){
     const gross=$('#cycleOpeningGross').value.trim(),through=$('#cycleOpeningThrough').value;
     if (!gross && !through) return null;
     if (!gross || !through) throw new Error('Укажите и накопленную сумму, и дату её окончания.');
     return {cycleStart:$('#premiumCycleStart').value,through,grossIncome:gross,
-      source:$('#cycleOpeningGross').dataset.source || (opening && gross.replace(/\\s/g,'').replace(',','.')===String(opening.grossIncome) && through===opening.through ? opening.source : 'manual')};
+      source:$('#cycleOpeningGross').dataset.source || (opening && $('#premiumCycleStart').value===opening.cycleStart && gross.replace(/\s/g,'').replace(',','.')===String(opening.grossIncome) && through===opening.through ? opening.source : 'manual')};
   }
-  $('#cycleOpeningGross').addEventListener('input',e=>{ e.target.dataset.source='manual'; });
-  $('#cycleOpeningThrough').addEventListener('change',()=>{ $('#cycleOpeningGross').dataset.source='manual'; });
+  $('#cycleOpeningGross').addEventListener('input',e=>{ e.target.dataset.source='manual';if(e.target.dataset.cycleDraft!=='true'){e.target.dataset.cycleStart=$('#premiumCycleStart').value;e.target.dataset.cycleDraft='true';} });
+  $('#cycleOpeningThrough').addEventListener('change',()=>{const field=$('#cycleOpeningGross');field.dataset.source='manual';if(field.dataset.cycleDraft!=='true'){field.dataset.cycleStart=$('#premiumCycleStart').value;field.dataset.cycleDraft='true';}});
   $('#importCycleReport').addEventListener('click',()=>{
     if(Native) Native.importData(); else $('#cycleReportFile').click();
   });
@@ -755,8 +768,8 @@ function periodDetails() {
   $('#settingsForm').addEventListener('submit', event => {
     event.preventDefault();
     try {
-      const saved=updateSettings(state,{premiumCycleStart:$('#premiumCycleStart').value,cycleOpening:cycleOpeningInput()});
-      persist(saved);periodDetails();notify('Доход сохранён, премия пересчитана');
+      const saved=updateSettings(state,{premiumCycleStart:$('#premiumCycleStart').value,cycleBonusEnabled:$('#cycleBonusEnabled').checked,cycleOpening:cycleOpeningInput()});
+      persist(saved);periodDetails();notify(saved.settings.cycleBonusEnabled?'Настройки премии за 12 недель сохранены':'Подсчёт премии за 12 недель выключен');
     }
     catch (error) { $('#settingsError').textContent = error.message; $('#settingsError').hidden = false; feedback('error'); }
   });
@@ -773,21 +786,24 @@ function periodDetailsMarkup(s,cycle,opening,daily,state) {
     </section>
     ${s.entries.length ? `<div class="period-notice">${paymentStatus(s)}</div>` : ''}
     <section class="detail-card cycle-settings period-cycle-compact" aria-label="Цикл премии">
-      <div class="cycle-header"><div class="cycle-title"><h2>12 недель</h2><button type="button" class="inline-help" id="cycleHelpButton" aria-label="Как выплачивается премия за 12 недель" aria-haspopup="dialog" aria-controls="cycleHelpDialog">${icon['info-circle']}</button></div>${cycle.start ? `<span>День ${cycle.elapsedDays} из 84</span>` : ''}</div>
+      <div class="cycle-header"><div class="cycle-title"><h2>12 недель</h2><button type="button" class="inline-help" id="cycleHelpButton" aria-label="Как выплачивается премия за 12 недель" aria-haspopup="dialog" aria-controls="cycleHelpDialog">${icon['info-circle']}</button></div>${cycle.enabled===false ? '<span class="cycle-state-disabled">Подсчёт выключен</span>' : cycle.start ? `<span>День ${cycle.elapsedDays} из 84</span>` : ''}</div>
       ${cycle.start ? `<p class="cycle-bonus-dates">${esc(formatDate(cycle.start))} — ${esc(formatDate(cycle.end))}</p>` : ''}
       <div class="cycle-bonus-metrics" aria-label="Накопление премии">
-        <div><span>Общий доход цикла</span><strong id="cycleTotalIncome">${esc(money(cycle.totalIncome))}</strong></div>
-        <div><span class="cycle-premium-label">${esc(cycleBonusLabel(cycle,s.terms))}</span><strong id="cyclePremium">${esc(money(cycle.premium))}</strong></div>
+        <div><span>Общий доход цикла</span><strong id="cycleTotalIncome" class="${cycle.enabled===false?'cycle-disabled-value':''}">${cycle.enabled===false?'—':esc(money(cycle.totalIncome))}</strong></div>
+        <div><span class="cycle-premium-label">${esc(cycleBonusLabel(cycle,s.terms))}</span><strong id="cyclePremium" class="${cycle.enabled===false?'cycle-disabled-value':''}">${cycle.enabled===false?'—':esc(money(cycle.premium))}</strong></div>
       </div>
-      <p class="cycle-bonus-note">${!cycle.start ? 'Укажите дату начала цикла.' : cycle.status === 'not-started' ? 'Цикл ещё не начался.' : cycle.totalIncome == null ? 'Пока нет дохода по известным часам.' : 'Расчётная премия, выплата не подтверждена.'}${cycle.missingHours ? ` Записей без часов: ${cycle.missingHours}.` : ''}${cycle.boundaryNote ? ' Есть старые интервалы: расчёт приблизительный.' : ''}</p>
-      ${cycle.start ? `<progress max="84" value="${cycle.elapsedDays}" aria-label="Прошло дней в 12-недельном цикле"></progress>` : ''}
-      <details id="cycleConfig" class="cycle-config"><summary id="configureCycle">Настройки премии и накопленного дохода${icons.down}</summary>
+      <p class="cycle-bonus-note">${cycle.enabled===false ? 'Подсчёт и начисление этой премии выключены. Фактические записи сохранены; при включении данные пересчитаются от выбранной даты.' : !cycle.start ? 'Укажите дату начала цикла.' : cycle.status === 'not-started' ? 'Цикл ещё не начался.' : cycle.totalIncome == null ? 'Пока нет дохода по известным часам.' : 'Расчётная премия, выплата не подтверждена.'}${cycle.missingHours ? ` Записей без часов: ${cycle.missingHours}.` : ''}${cycle.boundaryNote ? ' Есть старые интервалы: расчёт приблизительный.' : ''}</p>
+      ${cycle.start && cycle.enabled!==false ? `<progress max="84" value="${cycle.elapsedDays}" aria-label="Прошло дней в 12-недельном цикле"></progress>` : ''}
+      <details id="cycleConfig" class="cycle-config"><summary id="configureCycle">Настроить премию и дату начала${icons.down}</summary>
         <form id="settingsForm" novalidate>
-          <div class="field cycle-start"><label for="premiumCycleStart">Начало первого цикла</label><input type="date" id="premiumCycleStart" name="premiumCycleStart" min="1900-01-01" max="2200-10-09" value="${esc(state.settings.premiumCycleStart ?? '')}"></div>
-          <p class="hint settings-preview" id="cyclePreview"></p>
+          <label class="switch-row cycle-bonus-switch" for="cycleBonusEnabled"><span>Подсчитывать премию за 12 недель</span><input type="checkbox" role="switch" id="cycleBonusEnabled" ${state.settings.cycleBonusEnabled!==false?'checked':''}></label>
+          <p class="hint cycle-switch-hint">Выключите подсчёт, если условия премии пока не выполняются. Фактические записи и другие выплаты не меняются.</p>
+          <div class="field cycle-start"><label for="premiumCycleStart">Дата начала нового отсчёта</label><input type="date" id="premiumCycleStart" name="premiumCycleStart" min="1900-01-01" max="2200-10-09" value="${esc(state.settings.premiumCycleStart ?? '')}"></div>
+          <p class="hint cycle-start-hint">С этой даты начнётся новый цикл на 84 дня. Данные до неё останутся в истории, но не попадут в новый цикл.</p>
+          <p class="hint settings-preview" id="cyclePreview" aria-live="polite"></p>
           <div class="cycle-opening-fields">
             <label for="cycleOpeningGross">Общий доход, накопленный до даты (₽)</label>
-            <input type="text" id="cycleOpeningGross" inputmode="decimal" placeholder="Например, 100000,50" value="${esc(opening?.grossIncome ?? '')}">
+            <input type="text" id="cycleOpeningGross" inputmode="decimal" placeholder="Например, 100000,50" data-cycle-start="${esc(opening?.cycleStart ?? '')}" data-cycle-draft="${opening?'true':'false'}" value="${esc(opening?.grossIncome ?? '')}">
             <label for="cycleOpeningThrough">По какую дату включительно</label>
             <input type="date" id="cycleOpeningThrough" value="${esc(opening?.through ?? '')}">
             <p class="hint">Сумма за период с начала 12 недель по указанную дату. Старые записи до этой даты не прибавятся повторно. Для новых дней подсчёт продолжится автоматически.</p>
@@ -796,7 +812,7 @@ function periodDetailsMarkup(s,cycle,opening,daily,state) {
             <p class="hint">Отчёт ChatGPT: JSON с type «courier-12week-income-v1», cycleStart, through и grossIncome.</p>
           </div>
           <div class="error" id="settingsError" role="alert" hidden></div>
-          <button class="button primary" id="saveSettings" type="submit">Сохранить накопленный доход</button>
+          <button class="button primary" id="saveSettings" type="submit">Сохранить настройки премии</button>
         </form>
       </details>
     </section>
@@ -804,6 +820,7 @@ function periodDetailsMarkup(s,cycle,opening,daily,state) {
       <h2 id="cycleHelpTitle">Как выплачивается премия за 12 недель</h2>
       <p id="cycleHelpDescription">Премия добавляется к расчётной сумме выплаты в том двухнедельном периоде, в который попадает конец 84-дневного цикла. В сумме «Осталось выплатить» она появится после окончания этого периода.</p>
       <p>Премия за темп добавляется после окончания двухнедельного периода, если введены часы и заказы по всем его записям и достигнут настроенный порог премии. В общей сумме ниже показано, сколько приходится на каждую премию.</p>
+      <p>Подсчёт премии за 12 недель можно выключить, если условия сейчас не выполняются. Фактические записи сохраняются. Новая дата начинает отдельный 84-дневный отсчёт; старый стартовый баланс к нему не переносится.</p>
       <p>Это расчёт ожидаемой выплаты, не отметка о получении денег. В уже закрытом периоде премии повторно не добавляются: там учитывается зафиксированная финальная доплата.</p>
       <button class="button primary" id="closeCycleHelp" type="button">Понятно</button>
     </dialog>
@@ -1339,9 +1356,12 @@ window.receiveImport = text => {
       periodDetails();
       $('#cycleConfig').open=true;
       $('#premiumCycleStart').value=opening.cycleStart;
+      $('#premiumCycleStart').dispatchEvent(new Event('input',{bubbles:true}));
       $('#cycleOpeningThrough').value=opening.through;
       $('#cycleOpeningGross').value=String(opening.grossIncome);
       $('#cycleOpeningGross').dataset.source='chatgpt';
+      $('#cycleOpeningGross').dataset.cycleStart=opening.cycleStart;
+      $('#cycleOpeningGross').dataset.cycleDraft='true';
       // Import is staged, not silently saved. The owner must confirm in settings.
       notify('Отчёт загружен. Проверьте сумму и нажмите «Сохранить»');
       return;

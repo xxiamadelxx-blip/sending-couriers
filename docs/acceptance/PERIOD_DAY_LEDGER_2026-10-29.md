@@ -72,3 +72,10 @@ The owner **explicitly approved** the 3D pearlescent emblem with four separately
 - `android/res/drawable-nodpi/approved_mark.png` (512x512 transparent icon extracted from the approved square artwork, SHA-256 13ec9a78d10169862146b8dbc8ff004f4f67c49dd42dbf52c69082041dc43394); shared by Android 12 system splash and Java loading overlay.
 - `web/brand_splash.jpg` (approved vertical illustration without text, SHA-256 f2608234928bbb3cc0065b2159b01a2b387a755c1c9c8a0454e958c31fdd3b38) displayed in the WebView fallback.
 The app keeps `#10151a` background and its existing orange palette, all business logic, package IDs, stored facts and current UI screens. Regression test `tests/launch-branding.test.mjs` verifies exact approved artwork hashes. For release, run Android 35 native emulator checks and sign transfer APK with the existing original certificate without exposing private files.
+
+## 12-week bonus pause and restart · 8 December 2026
+
+- The Period > 12 weeks settings now include a saved switch to stop calculating this bonus when eligibility may no longer hold. Disabled state removes the 12-week estimate from its card and future payout calculation; the independent pace bonus and all recorded facts remain unchanged.
+- «Дата начала нового отсчёта» starts a new 84-day cycle. Facts before the date remain in their original day/slot records and do not enter the new cycle. A manually entered opening balance is bound to the previous cycle and is cleared from settings on rebase; the user may enter a new balance for the new cycle. Turning the switch back on resumes using the chosen start date.
+- Backups preserve the switch. An older backup without the new property does not overwrite the current switch choice. No SQLite migration or preference-key change is needed.
+- Focused test: `tests/ui/populated-interaction-coverage.spec.mjs` uses visible switch/date/save actions at 360 CSS px, checks Axe and verifies entries/closures remain unchanged. Core regressions cover payout exclusion, unchanged pace premium, opening-balance reset and old-backup behavior. Android 35 gate and full regression status are tracked in `MILESTONES.md`.

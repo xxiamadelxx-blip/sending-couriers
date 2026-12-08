@@ -39,6 +39,20 @@ test('completed payout window adds the eligible 2-week and 12-week premiums once
   assert.equal(due.baseOwed, 2380);
   assert.equal(due.amount, 2848);
 
+  const factsBeforeDisable=JSON.stringify({entries:state.entries,closures:state.closures});
+  const disabled=core.updateSettings(state,{cycleBonusEnabled:false});
+  const pausedCycle=core.calculatePremiumCycle(disabled,'2026-11-13');
+  const pausedPayout=core.calculatePeriodPayout(disabled,'2026-10-30','2026-11-13');
+  assert.equal(pausedCycle.status,'disabled');
+  assert.equal(pausedCycle.enabled,false);
+  assert.equal(pausedCycle.entries.length,0,'disabled accumulation does not scan or expose bonus entries');
+  assert.equal(pausedCycle.premium,null);
+  assert.equal(pausedPayout.cyclePremium,0,'disabled 12-week bonus is excluded from payout');
+  assert.equal(pausedPayout.pacePremium,144,'the independent pace bonus remains unchanged');
+  assert.equal(pausedPayout.amount,2524);
+  assert.equal(JSON.stringify({entries:disabled.entries,closures:disabled.closures}),factsBeforeDisable);
+  assert.equal(core.updateSettings(disabled,{cycleBonusEnabled:true}).settings.cycleBonusEnabled,true,'counting can resume without recreating facts');
+
   const current = state.entries.find(entry => entry.date === '2026-11-01');
   const alreadyPaid = core.upsertEntry(state, { ...current, reward: 3348 }, current.id);
   assert.equal(core.calculatePeriodPayout(alreadyPaid, '2026-10-30', '2026-11-13').amount, 0,
@@ -98,12 +112,14 @@ test('cycle is unconfigured until a start date is entered and missing hours neve
 });
 
 test('backup retains cycle start and importing old data preserves the chosen start', () => {
-  let state = core.updateSettings(core.emptyState(), { premiumCycleStart: '2026-10-07' });
+  let state = core.updateSettings(core.emptyState(), { premiumCycleStart: '2026-10-07', cycleBonusEnabled:false });
   state = add(state, '2026-10-08', 10, 28);
   const backup = JSON.parse(JSON.stringify(state));
   assert.equal(core.normalizeState(backup).settings.premiumCycleStart, '2026-10-07');
+  assert.equal(core.normalizeState(backup).settings.cycleBonusEnabled,false);
   const older = { schemaVersion: 2, entries: [{ date: '2026-10-09', dailyHours: 1, dailyOrders: 3 }], closures: {} };
   assert.equal(core.mergeImport(state, older).settings.premiumCycleStart, '2026-10-07');
+  assert.equal(core.mergeImport(state, older).settings.cycleBonusEnabled,false,'an older backup without the new option preserves the current choice');
   assert.equal(core.mergeImport(state, backup).entries.length, 1);
   const conflicting = core.updateSettings(core.emptyState(), { premiumCycleStart: '2026-10-01' });
   assert.throws(() => core.mergeImport(state, conflicting), /12-недельного/);
@@ -117,6 +133,15 @@ test('ChatGPT diagnostic export includes both formulas, cycle dates, IDs and aud
   assert.match(text, /За 12 недель для введённых слотов берётся почасовая база без чаевых и отдельных бонусов/);
   assert.match(text, /Отдельно учитывается ранее накопленная сумма, если она задана/);
   assert.match(text, /\| 2026-10-02 \| 10 \| 360\s*₽ \| 3\s*600\s*₽ \| 5% \| 180\s*₽ \|/);
+});
+
+test('diagnostic report clearly states when the 12-week premium counter is disabled',()=>{
+ let state=core.updateSettings(core.emptyState(),{premiumCycleStart:'2026-10-02',cycleBonusEnabled:false});
+ state=add(state,'2026-10-02',10,28);
+ const report=core.markdownReport(state,'2026-10-02','2026-10-03');
+ assert.match(report,/Подсчёт премии за 12 недель: отключён/);
+ assert.match(report,/Накопление и расчёт премии за 12 недель сейчас выключены/);
+ assert.equal(core.calculatePremiumCycle(state,'2026-10-03').entries.length,0);
 });
 
 test('legacy intervals crossing either cycle boundary warn without inventing a daily allocation', () => {
@@ -191,7 +216,11 @@ test('Opening amount validates 84-day dates and never silently overwrites or lea
  let state=core.updateSettings(core.emptyState(),{premiumCycleStart:'2026-08-21'});
  for(const through of ['2026-08-20','2026-11-13','2026-02-30']) assert.throws(()=>core.updateSettings(state,{cycleOpening:{cycleStart:'2026-08-21',through,grossIncome:1000,source:'manual'}}));
  state=core.updateSettings(state,{cycleOpening:{cycleStart:'2026-08-21',through:'2026-10-15',grossIncome:80000,source:'manual'}});
- assert.throws(()=>core.updateSettings(state,{premiumCycleStart:'2026-08-22'}),/цикл/i);
+ const before=JSON.stringify({entries:state.entries,closures:state.closures});
+ const restarted=core.updateSettings(state,{premiumCycleStart:'2026-08-22'});
+ assert.equal(restarted.settings.premiumCycleStart,'2026-08-22');
+ assert.equal(restarted.settings.cycleOpening,undefined,'an opening balance tied to the previous cycle is not carried to the new start');
+ assert.equal(JSON.stringify({entries:restarted.entries,closures:restarted.closures}),before,'restarting the counter leaves facts and closures untouched');
  const imported=core.mergeImport(core.emptyState(),state);
  assert.deepEqual(imported.settings.cycleOpening,state.settings.cycleOpening);
  let another=core.updateSettings(core.emptyState(),{premiumCycleStart:'2026-08-21',cycleOpening:{cycleStart:'2026-08-21',through:'2026-10-15',grossIncome:90000,source:'manual'}});
