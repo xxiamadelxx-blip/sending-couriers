@@ -1,18 +1,19 @@
 # Project context
 
-## Current signed release: 1.7.53 / code 67
+## Current signed release: 1.7.57 / code 71
+
+- Incremental rebrand on the 1.7.56/code70 branch. User-visible Android and HTML app name is `Steady Income`; `ru.courier.finance.transfer`, the `courier_finance` store, SQLite schema, user facts and settings remain unchanged. Internal product screens retain their approved SHIFT CONTROL layout.
+- Adds a separate adaptive launcher icon foreground/background/monochrome layer, density fallbacks, a 1024×1024 master icon and offline brand artwork. Android 12 uses the same mark and dark launch background; the WebView fallback shows the same mark with `Steady / Income`. No progress/loading screen or artificial delay is added.
+- Android 35 UI and code-quality passed on the exact build source. Review of the CI launcher capture confirmed the metallic icon (five-column launcher visually abbreviates the name to `Steady I...`), and the reviewed startup frames show the native brand mark and the opened Home. These captures are from the QA build; signed upgrade is verified separately.
+- Exact production source `8c76bcbf0b42d6c92f86518cd4b8aea2d0954bac`, build [#48059749241](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/48059749241), unsigned artifact `16168086764`. Original certificate, package, code 71, label `Steady Income`, 16 KiB alignment and 36 packaged web files were verified. Signed APK SHA-256 `a977845e2909b54d2b06712009546df82fff4152a486df2ce6dcfa008873559b`. The exact signed 1.7.53 → 1.7.57 in-place update passed on isolated offline Android 34; package UID, installed SHA and saved backup bytes matched before first launch. APK was delivered privately.
+
+## Prior signed release: 1.7.53 / code 67
 
 - The owner confirms this is the installed version. Its application ID is `ru.courier.finance.transfer`.
 - Exact source `6b7b48e9d62b231c74653f622563dcefb4659d15` was built in Android UI run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834), unsigned artifact `16101512394`. The original certificate, package, code 67, 16 KiB alignment and 35 packaged web files were verified. Signed APK SHA-256: `f58fa614391434bdb81766b0bb171b4864bb35fe4765bca11315cbbb13a2b4bc`.
 - The exact signed 1.7.52 → 1.7.53 in-place update passed on an offline Android 34 guest; installed SHA, UID and saved backup bytes matched before first launch. The APK was delivered privately. The 1.7.53 APK itself is not in this checkout.
 - The release keeps the Home constructor and orange calendar/target icons. Constructor values begin at zero additions; simulated totals are period facts plus additions, with no writes to facts, payments, forecast snapshots, evaluations or exports. See [constructor acceptance](acceptance/RHYTHM_CONSTRUCTOR_1.7.53.md).
 - The Android 35 WebView constructor, Settings labels, XLSX import, large-font form, and QA-signed upgrade passed in run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834). The later full UI audit found and fixed short touch targets in «Остальные условия» and future-slot controls.
-
-## Current source candidate: 1.7.57 / code 71
-
-- Incremental rebrand on the 1.7.56/code70 branch. User-visible Android and HTML app name is `Steady Income`; `ru.courier.finance.transfer`, the `courier_finance` store, SQLite schema, user facts and settings remain unchanged. Internal product screens retain their approved SHIFT CONTROL layout.
-- Adds a separate adaptive launcher icon foreground/background/monochrome layer, density fallbacks, a 1024×1024 master icon and offline brand artwork. Android 12 uses the same mark and dark launch background; the WebView fallback shows the same mark with `Steady / Income`. No progress/loading screen or artificial delay is added.
-- Browser, Android 35 and APK checks for this exact source are pending. This workspace has no Android SDK/ADB; production signing is performed by Adele. No production-signed APK is claimed.
 
 ## Previous source candidate: 1.7.56 / code 70
 
