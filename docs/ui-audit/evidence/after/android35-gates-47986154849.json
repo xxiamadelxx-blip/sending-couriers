@@ -1,0 +1,41 @@
+{
+  "result": "PASS",
+  "test": "independent native Android35 Gauntlet gates",
+  "ciSha": "fa95895bc68df95033f04eabf394f61f026af993",
+  "focus": "full",
+  "productionSignerUsed": false,
+  "ownerSignedUpgradeTested": false,
+  "talkBackSpeechTested": false,
+  "gates": {
+    "ui_matrix": {
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "qa-results/ui-independent-gates/ui_matrix.log"
+    },
+    "action_layout": {
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "qa-results/ui-independent-gates/action_layout.log"
+    },
+    "field_labels": {
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "qa-results/ui-independent-gates/field_labels.log"
+    },
+    "xlsx_import": {
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "qa-results/ui-independent-gates/xlsx_import.log"
+    },
+    "large_font_form": {
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "qa-results/ui-independent-gates/large_font_form.log"
+    },
+    "transfer_upgrade": {
+      "status": "PASS",
+      "exitCode": 0,
+      "log": "qa-results/ui-independent-gates/transfer_upgrade.log"
+    }
+  }
+}
