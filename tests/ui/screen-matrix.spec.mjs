@@ -134,3 +134,16 @@ test('nested forecast, history, and dialog routes open and close through visible
   });
 });
 
+test('keyboard can skip the shared header and move focus to main content', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('#navSummary')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.screenshot({ path: testInfo.outputPath('keyboard-skip-link-focused.png') });
+  await expect(page.locator('#skipToContent')).toBeFocused();
+  await expect(page.locator('#skipToContent')).toBeVisible();
+  expect((await page.locator('#skipToContent').boundingBox()).y).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#app')).toBeFocused();
+});
+
