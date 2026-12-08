@@ -316,6 +316,10 @@ test('Android smoke returns from XLSX picker and verifies saved facts and curren
  assert.doesNotMatch(a11y,/Вознаграждение/);
  assert.match(uiAudit,/action_above_navigation\(root, action\)/);
  assert.match(uiAudit,/device\.tap_node\(action\)/);
+ assert.equal((uiAudit.match(/device\.find_action_node\(opened, action\)/g)||[]).length,2,
+  'Both Android export-dialog checks must accept visible flattened button labels');
+ assert.doesNotMatch(uiAudit,/device\.find_node\(opened, action\)/,
+  'Export-dialog assertions must not fall back to exact-only matching');
  assert.doesNotMatch(form,/Вознаграждение/);
 });
 

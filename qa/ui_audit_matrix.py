@@ -514,7 +514,7 @@ def main():
         device.wait_node('Резервная копия JSON')
         opened = capture('export-dialog-360-dark')
         for action in ('Поделиться отчётом', 'Сохранить отчёт', 'Резервная копия JSON', 'Закрыть'):
-            assert device.find_node(opened, action) is not None, f'Export action missing: {action}'
+            assert device.find_action_node(opened, action) is not None, f'Export action missing: {action}'
         device.tap_node('Закрыть')
         closed = device.dump('export-dialog-closed')
         assert device.find_node(closed, 'Сохранить отчёт') is None, 'Export modal remained open'
@@ -562,7 +562,7 @@ def main():
                 opened = capture(f'export-dialog-{suffix}')
                 for action in ('Поделиться отчётом', 'Сохранить отчёт',
                                'Резервная копия JSON', 'Закрыть'):
-                    assert device.find_node(opened, action) is not None, f'Export action missing: {action}'
+                    assert device.find_action_node(opened, action) is not None, f'Export action missing: {action}'
                 device.tap_node('Закрыть')
             period_choice = device.find_node(root, 'Выбрать расчётный период')
             pb = list(map(int, re.findall(r'\d+', period_choice.get('bounds', '')))) if period_choice is not None else []
