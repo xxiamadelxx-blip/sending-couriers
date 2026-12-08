@@ -104,13 +104,26 @@ jobs:
           cache: npm
           cache-dependency-path: candidate/package-lock.json
 
-      - name: Run JavaScript, Python, and Playwright regression checks
+      - name: Install npm packages and Playwright Chromium
         shell: bash
         run: |
           set -euo pipefail
           cd candidate
           npm ci
           npx playwright install --with-deps chromium
+      - name: Configure system Chromium for browser regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$browser"
+          "$browser" --version
+          printf 'CHROME_PATH=%s\n' "$browser" >> "$GITHUB_ENV"
+      - name: Run JavaScript, Python, and Playwright regression checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd candidate
           npm test
           python3 -m unittest discover -s tests -v
           npm run test:ui

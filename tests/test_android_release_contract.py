@@ -146,6 +146,16 @@ class AndroidReleaseContractTest(unittest.TestCase):
         self.assertIn("8c76bcbf0b42d6c92f86518cd4b8aea2d0954bac", workflow)
         self.assertIn("versionCode='71' versionName='1.7.57'", workflow)
 
+    def test_release_workflow_uses_system_chromium_for_node_browser_regressions(self):
+        workflow = (ROOT / ".github/workflows/android-release.yml").read_text(encoding="utf-8")
+        install = workflow.index("- name: Install npm packages and Playwright Chromium")
+        configure = workflow.index("- name: Configure system Chromium for browser regressions")
+        regressions = workflow.index("- name: Run JavaScript, Python, and Playwright regression checks", configure)
+        config_block = workflow[configure:regressions]
+        self.assertLess(install, configure)
+        self.assertIn("command -v google-chrome", config_block)
+        self.assertIn("CHROME_PATH=%s", config_block)
+
     def test_release_signer_pins_certificate_and_v2_v3_and_checks_private_permissions(self):
         signer = (ROOT / "tools/sign_transfer_apks.py").read_text(encoding="utf-8")
         self.assertIn("O_NOFOLLOW", signer)
