@@ -71,10 +71,11 @@ def find_action_node(root, name):
 
     WebView accessibility on Android can flatten a button's title and subtitle
     into a single node text value (for example, ``Импорт JSON Восстановить
-    записи из копии``). Prefer an exact or title-prefix clickable node. Some
-    WebView versions expose the combined title as a non-clickable text child;
-    its on-screen bounds still identify the button's hit area. Ignore hidden
-    zero-bounds text so it cannot intercept an action lookup.
+    записи из копии``), or append the selected period after a colon. Prefer an
+    exact or title-prefix clickable node. Some WebView versions expose the
+    combined title as a non-clickable text child; its on-screen bounds still
+    identify the button's hit area. Ignore hidden zero-bounds text so it cannot
+    intercept an action lookup.
     """
     nodes = list(root.iter("node"))
 
@@ -86,13 +87,16 @@ def find_action_node(root, name):
         bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
         return len(bounds) == 4 and bounds[2] > bounds[0] and bounds[3] > bounds[1]
 
+    def title_prefix(label):
+        return re.match(rf"^{re.escape(name)}(?=[\s:–—-])", label) is not None
+
     for node in nodes:
         if (node.get("clickable") == "true" and visible(node)
                 and any(label == name for label in labels(node))):
             return node
     for node in nodes:
         if node.get("clickable") == "true" and visible(node) and any(
-                label.startswith(name + " ") for label in labels(node)):
+                title_prefix(label) for label in labels(node)):
             return node
     for node in nodes:
         if node.get("clickable") != "true" and visible(node) and any(
@@ -100,7 +104,7 @@ def find_action_node(root, name):
             return node
     for node in nodes:
         if node.get("clickable") != "true" and visible(node) and any(
-                label.startswith(name + " ") for label in labels(node)):
+                title_prefix(label) for label in labels(node)):
             return node
     return None
 

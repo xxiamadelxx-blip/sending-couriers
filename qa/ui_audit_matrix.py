@@ -564,7 +564,7 @@ def main():
                                'Резервная копия JSON', 'Закрыть'):
                     assert device.find_action_node(opened, action) is not None, f'Export action missing: {action}'
                 device.tap_node('Закрыть')
-            period_choice = device.find_node(root, 'Выбрать расчётный период')
+            period_choice = device.find_action_node(root, 'Выбрать расчётный период')
             pb = list(map(int, re.findall(r'\d+', period_choice.get('bounds', '')))) if period_choice is not None else []
             assert len(pb) == 4 and pb[2] > pb[0] and pb[3]-pb[1] >= 144, (
                 f'Home period button must be at least 48dp tall: {pb}, {suffix}'

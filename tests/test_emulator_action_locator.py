@@ -30,6 +30,14 @@ class EmulatorActionLocatorTest(unittest.TestCase):
         ])
         self.assertIsNone(find_action_node(root, "Прогноз"))
 
+    def test_matches_visible_period_button_with_colon_appended_selection(self):
+        root = self.tree([
+            '<node text="Выбрать расчётный период: 27 нояб. — 10 дек. 2026" '
+            'content-desc="" clickable="true" bounds="[12,20][312,68]" />',
+        ])
+        self.assertEqual(find_action_node(root, "Выбрать расчётный период").get("bounds"),
+                         "[12,20][312,68]")
+
     def test_non_actionable_text_is_not_selected(self):
         root = self.tree([
             '<node text="Резервная копия JSON Все записи для восстановления" '

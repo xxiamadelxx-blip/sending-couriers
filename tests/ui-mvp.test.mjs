@@ -316,6 +316,8 @@ test('Android smoke returns from XLSX picker and verifies saved facts and curren
  assert.doesNotMatch(a11y,/Вознаграждение/);
  assert.match(uiAudit,/action_above_navigation\(root, action\)/);
  assert.match(uiAudit,/device\.tap_node\(action\)/);
+ assert.match(uiAudit,/period_choice = device\.find_action_node\(root, 'Выбрать расчётный период'\)/,
+  'The selected period text may be appended to the visible action label');
  assert.equal((uiAudit.match(/device\.find_action_node\(opened, action\)/g)||[]).length,2,
   'Both Android export-dialog checks must accept visible flattened button labels');
  assert.doesNotMatch(uiAudit,/device\.find_node\(opened, action\)/,
