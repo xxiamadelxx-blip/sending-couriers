@@ -1,9 +1,7 @@
-name: Android emulator QA
+name: Historical Android 1.7.11 smoke (manual only)
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  # This legacy harness installs pinned 1.7.8/1.7.11 APKs. Current-source
+  # Android UI gates are maintained in ui-audit.yml.
   workflow_dispatch:
 
 permissions:

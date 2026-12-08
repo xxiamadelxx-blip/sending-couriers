@@ -110,6 +110,14 @@ class AndroidReleaseContractTest(unittest.TestCase):
             "- name: Run offline video OCR probe in Android emulator", 1)[0]
         self.assertIn("github.ref_name == 'feature/offline-adaptive-forecast-1.7.48'", kvm)
 
+    def test_legacy_android_qa_does_not_run_on_current_release_pull_requests(self):
+        workflow = (ROOT / ".github/workflows/android-qa.yml").read_text(encoding="utf-8")
+        trigger_block = workflow.split("on:", 1)[1].split("permissions:", 1)[0]
+        self.assertIn("workflow_dispatch:", trigger_block)
+        self.assertNotIn("pull_request:", trigger_block)
+        self.assertNotIn("push:", trigger_block)
+        self.assertIn("Current-source", workflow)
+
     def test_release_workflow_uses_protected_original_signer_and_never_publishes_unsigned_apk(self):
         workflow = (ROOT / ".github/workflows/android-release.yml").read_text(encoding="utf-8")
         self.assertIn("name: android-production-release", workflow)
