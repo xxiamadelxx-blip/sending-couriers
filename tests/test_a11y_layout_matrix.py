@@ -28,6 +28,11 @@ class NativeLayoutMatrixTests(unittest.TestCase):
         self.assertTrue(ensure_labelled_target(root, 'Главная'))
         self.assertFalse(ensure_labelled_target(root, 'Главная', min_px=145))
 
+    def test_constructor_steppers_below_48dp_do_not_pass_target_check(self):
+        root = nodes('<node class="android.widget.Button" clickable="true" '
+                     'text="Увеличить добавочные часы на 30 минут" bounds="[0,0][108,123]"/>')
+        self.assertFalse(ensure_labelled_target(root, 'Увеличить добавочные часы'))
+
     def test_payment_settings_action_must_be_above_navigation_after_scroll(self):
         visible = nodes('<node class="android.widget.Button" clickable="true" '
                         'text="Настроить условия выплаты" bounds="[48,1800][500,1944]"/>'

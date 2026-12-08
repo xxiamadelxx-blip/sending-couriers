@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import AxeBuilder from '@axe-core/playwright';
 import { chromium, executablePath } from './browser-runtime.mjs';
 
 const root=fileURLToPath(new URL('../web/',import.meta.url)).replace(/\/$/,'');
@@ -63,6 +64,18 @@ test('Home constructor stays virtual, recalculates live, and leaves Fact and nav
     await page.getByRole('button',{name:'Конструктор'}).click();
     assert.equal(await page.locator('#rhythmConstructor').getAttribute('aria-pressed'),'true');
     assert.match(await page.locator('.simulation-banner').innerText(),/СИМУЛЯЦИЯ.*не изменяет фактические данные/);
+    for (const width of [320,360,393,412,480]) {
+      await page.setViewportSize({width,height:844});
+      const targets=await page.locator('#simHoursLess,#simHours,#simHoursMore,#simOrdersLess,#simOrders,#simOrdersMore').evaluateAll(elements=>elements.map(el=>{
+        const rect=el.getBoundingClientRect();
+        return {id:el.id,width:rect.width,height:rect.height,left:rect.left,right:rect.right};
+      }));
+      assert.ok(targets.every(target=>target.width>=48&&target.height>=48),`Constructor controls must meet 48 CSS px at ${width}px: ${JSON.stringify(targets)}`);
+      assert.ok(targets.every(target=>target.left>=0&&target.right<=width),`Constructor controls must stay inside the viewport at ${width}px: ${JSON.stringify(targets)}`);
+    }
+    await page.setViewportSize({width:390,height:844});
+    const constructorA11y=await new AxeBuilder({page}).analyze();
+    assert.deepEqual(constructorA11y.violations.filter(issue=>['critical','serious'].includes(issue.impact)).map(issue=>issue.id),[],'Constructor must not introduce serious accessibility violations');
     assert.equal(await page.locator('#constructorPace strong').innerText(),'2,20');
     assert.equal(await page.locator('#constructorHours').innerText(),'10 ч');
     assert.equal(await page.locator('#constructorOrders').innerText(),'22');
@@ -80,7 +93,8 @@ test('Home constructor stays virtual, recalculates live, and leaves Fact and nav
     assert.equal(await page.locator('#paceSlotFactResult').innerText(),'10 заказов');
     await page.getByRole('button',{name:'Уменьшить на 30 минут'}).click();
     assert.equal(await page.locator('#paceSlotHours').inputValue(),'4');
-    await page.screenshot({path:resolve(output,'390-constructor.png'),fullPage:true});
+    await page.locator('#simHours').scrollIntoViewIfNeeded();
+    await page.screenshot({path:resolve(output,'390-constructor.png')});
     await page.locator('#simHours').fill('12:00');
     await page.locator('#simOrders').fill('3');
     assert.equal(await page.locator('#constructorHours').innerText(),'22 ч','12 added hours must be added to the 10 factual hours');

@@ -2722,13 +2722,13 @@ html,body {
 #homeDeck .home-focus .constructor-input-heading { display:grid; justify-content:initial; align-items:start; gap:4px; min-width:0; margin-bottom:8px; }
 #homeDeck .home-focus .constructor-input-heading label { color:var(--text-primary); font-size:12px; font-weight:650; }
 #homeDeck .home-focus .constructor-input-heading span { flex:0 0 auto; color:var(--text-secondary); font-size:10px; }
-#homeDeck .home-focus .constructor-input-control { display:grid; grid-template-columns:36px minmax(0,1fr) 36px; align-items:center; gap:4px; min-width:0; }
+#homeDeck .home-focus .constructor-input-control { display:grid; grid-template-columns:48px minmax(0,1fr) 48px; align-items:center; gap:4px; min-width:0; }
 #homeDeck .home-focus .constructor-input-control button {
-  width:36px; min-width:36px; min-height:40px; margin:0; padding:0; border:1px solid var(--line); border-radius:50%!important;
+  width:48px; min-width:48px; min-height:48px; margin:0; padding:0; border:1px solid var(--line); border-radius:50%!important;
   background:var(--field); color:var(--text-primary); font-size:18px; font-weight:500; line-height:1;
 }
 #homeDeck .home-focus .constructor-input-control input {
-  min-width:0; width:100%; min-height:40px; margin:0; padding:4px; border:1px solid var(--line)!important;
+  min-width:0; width:100%; min-height:48px; margin:0; padding:4px; border:1px solid var(--line)!important;
   border-radius:var(--control-radius)!important; background:var(--field)!important; color:var(--text-primary);
   font-size:13px; font-weight:650; text-align:center; font-variant-numeric:tabular-nums;
 }
@@ -2749,7 +2749,7 @@ html,body {
 #homeDeck .home-focus .constructor-slot-details>div { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
 #homeDeck .home-focus .constructor-slot-details span { min-width:0; color:var(--text-secondary); font-size:11px; line-height:1.35; }
 #homeDeck .home-focus .constructor-slot-details strong { flex:0 0 auto; color:var(--text-primary); font-size:13px; text-align:right; }
-@media(max-width:380px) {
+@media(max-width:440px) {
   #homeDeck .home-focus .constructor-inputs { grid-template-columns:minmax(0,1fr); }
   #homeDeck .home-focus .constructor-input-row { padding:8px; }
 }

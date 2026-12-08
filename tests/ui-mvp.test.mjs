@@ -330,9 +330,18 @@ test('Android 35 WebView audit exercises the Home rhythm constructor without cha
  assert.match(qa,/СИМУЛЯЦИЯ[\s\S]*не изменяет фактические данные/);
  assert.match(qa,/tap_visible_node\('Увеличить добавочные часы на 30 минут'\)/);
  assert.match(qa,/tap_visible_node\('Увеличить добавочные заказы на 1'\)/);
+ assert.match(qa,/ensure_labelled_target\(constructor, label\)/,'Constructor Android steppers must meet 48dp targets');
+ assert.match(qa,/Constructor input must be at least 48dp tall/,'Constructor Android text inputs must meet the 48dp height target');
  assert.match(qa,/rhythm-constructor-fact-unchanged/);
  assert.match(qa,/scenario survives mode switch/);
  assert.match(qa,/tap_visible_node\('Сбросить добавки'\)/);
+});
+
+test('M4 capture/OCR workflow does not auto-run on the offline forecast UI branch',async()=>{
+ const workflow=await readFile(new URL('../.github/workflows/m4-offline-video-ocr.yml',import.meta.url),'utf8');
+ const push=workflow.split('  push:')[1].split('    paths:')[0];
+ assert.doesNotMatch(push,/feature\/offline-adaptive-forecast-1\.7\.48/);
+ assert.match(workflow,/^  workflow_dispatch:/m,'M4 remains available through explicit dispatch');
 });
 
 

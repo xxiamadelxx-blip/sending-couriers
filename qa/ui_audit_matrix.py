@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 import emulator_smoke as device
 from empty_state_contract import assert_empty_home, assert_empty_history, assert_empty_backup
 from xlsx_import_smoke import choose_download, exported_state
-from a11y_layout_matrix import action_above_navigation, edit_text_value
+from a11y_layout_matrix import action_above_navigation, edit_text_value, ensure_labelled_target
 
 FORECAST_STEP_MINUTES = 30
 
@@ -470,9 +470,20 @@ def main():
         assert '9 ч' in constructor_text and '18 заказов' in constructor_text, constructor_text
         assert device.find_node(constructor, 'Дополнительные часы') is not None, constructor_text
         assert device.find_node(constructor, 'Дополнительные заказы') is not None, constructor_text
+        for label in ('Уменьшить добавочные часы на 30 минут',
+                      'Увеличить добавочные часы на 30 минут',
+                      'Уменьшить добавочные заказы на 1',
+                      'Увеличить добавочные заказы на 1'):
+            assert ensure_labelled_target(constructor, label), (
+                f'Constructor action must have a named 48dp touch target: {label}')
         initial_fields = [edit_text_value(node) for node in constructor.iter('node')
                           if node.get('class') == 'android.widget.EditText']
         assert '0:00' in initial_fields and '0' in initial_fields, constructor_text
+        for node in constructor.iter('node'):
+            if node.get('class') == 'android.widget.EditText':
+                b = node_bounds(node)
+                assert len(b) == 4 and b[3] - b[1] >= 144, (
+                    f'Constructor input must be at least 48dp tall: {node.get("text")} {b}')
         assert 'Факт 9 ч + добавка 0 ч = 9 ч' in constructor_text, constructor_text
         assert 'Факт 18 + добавка 0 = 18 заказов' in constructor_text, constructor_text
         device.tap_visible_node('Увеличить добавочные часы на 30 минут')
