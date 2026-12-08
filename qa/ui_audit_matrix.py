@@ -526,10 +526,16 @@ def main():
         reset_fields = [edit_text_value(node) for node in reset.iter('node')
                         if node.get('class') == 'android.widget.EditText']
         assert '0:00' in reset_fields and '0' in reset_fields, reset_text
+        for label in ('Уменьшить на 30 минут', 'Увеличить на 30 минут'):
+            assert ensure_labelled_target(reset, label), (
+                f'Visible future-slot action must have a named 48dp touch target: {label}')
+        assert ensure_labelled_target(reset, 'Длительность будущего слота', role_name='SeekBar'), (
+            'Visible future-slot slider must meet the named 48dp touch target')
         checks.append({'check': 'Home rhythm constructor on Android WebView', 'status': 'PASS',
                        'device': 'Android 35 WebView UI', 'synthetic': True,
                        'accuracyEvaluated': False,
                        'verified': ['fact baseline', 'simulation label', '30-minute and 1-order controls',
+                                    '48dp future-slot stepper and slider targets',
                                     'Fact remains unchanged', 'scenario survives mode switch', 'reset']})
     if args.phase == 'after' and args.focus == 'full':
         # Exercise export modal. Cancel must never mutate the fixture.

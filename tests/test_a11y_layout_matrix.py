@@ -33,6 +33,12 @@ class NativeLayoutMatrixTests(unittest.TestCase):
                      'text="Увеличить добавочные часы на 30 минут" bounds="[0,0][108,123]"/>')
         self.assertFalse(ensure_labelled_target(root, 'Увеличить добавочные часы'))
 
+    def test_future_slot_slider_below_48dp_does_not_pass_target_check(self):
+        root = nodes('<node class="android.widget.SeekBar" clickable="true" '
+                     'text="4 ч, Длительность будущего слота" bounds="[0,0][144,135]"/>')
+        self.assertFalse(ensure_labelled_target(
+            root, 'Длительность будущего слота', role_name='SeekBar'))
+
     def test_payment_settings_action_must_be_above_navigation_after_scroll(self):
         visible = nodes('<node class="android.widget.Button" clickable="true" '
                         'text="Настроить условия выплаты" bounds="[48,1800][500,1944]"/>'

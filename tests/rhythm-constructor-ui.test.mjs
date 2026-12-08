@@ -46,6 +46,11 @@ test('Home constructor stays virtual, recalculates live, and leaves Fact and nav
     const selectedModeColor=await page.locator('#rhythmFact').evaluate(el=>getComputedStyle(el).backgroundColor);
     assert.equal(calendarColor,selectedModeColor,'period calendar SVG should use the Shift Control orange accent');
     const rhythmSurface=await page.locator('#homeDeck .home-focus').evaluate(el=>getComputedStyle(el).backgroundColor);
+    const factSlotTargets=await page.locator('#paceSlotLess,#paceSlotHours,#paceSlotMore').evaluateAll(elements=>elements.map(el=>{
+      const rect=el.getBoundingClientRect();
+      return {id:el.id,width:rect.width,height:rect.height};
+    }));
+    assert.ok(factSlotTargets.every(target=>target.width>=48&&target.height>=48),`Fact slot controls must meet 48 CSS px: ${JSON.stringify(factSlotTargets)}`);
     await page.locator('#navForecast').click();
     await page.locator('#app.forecast-page .forecast-simple-plan').waitFor();
     const forecastPlanSurface=await page.locator('#app.forecast-page .forecast-simple-plan').evaluate(el=>getComputedStyle(el).backgroundColor);
@@ -66,7 +71,7 @@ test('Home constructor stays virtual, recalculates live, and leaves Fact and nav
     assert.match(await page.locator('.simulation-banner').innerText(),/СИМУЛЯЦИЯ.*не изменяет фактические данные/);
     for (const width of [320,360,393,412,480]) {
       await page.setViewportSize({width,height:844});
-      const targets=await page.locator('#simHoursLess,#simHours,#simHoursMore,#simOrdersLess,#simOrders,#simOrdersMore').evaluateAll(elements=>elements.map(el=>{
+      const targets=await page.locator('#simHoursLess,#simHours,#simHoursMore,#simOrdersLess,#simOrders,#simOrdersMore,#paceSlotLess,#paceSlotHours,#paceSlotMore').evaluateAll(elements=>elements.map(el=>{
         const rect=el.getBoundingClientRect();
         return {id:el.id,width:rect.width,height:rect.height,left:rect.left,right:rect.right};
       }));

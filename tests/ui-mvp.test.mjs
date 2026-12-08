@@ -334,6 +334,8 @@ test('Android 35 WebView audit exercises the Home rhythm constructor without cha
  assert.match(qa,/ensure_labelled_target\(changed, label\)/,'Visible order steppers must meet 48dp targets after scrolling');
  assert.match(qa,/Visible constructor hour input must be at least 48dp tall/,'The visible hour input must meet the 48dp height target');
  assert.match(qa,/Visible constructor order input must be at least 48dp tall/,'The visible order input must meet the 48dp height target');
+ assert.match(qa,/ensure_labelled_target\(reset, label\)/,'Future-slot stepper buttons must meet 48dp after reset and scroll');
+ assert.match(qa,/ensure_labelled_target\(reset, 'Длительность будущего слота', role_name='SeekBar'\)/,'Future-slot slider must meet 48dp');
  assert.match(qa,/rhythm-constructor-fact-unchanged/);
  assert.match(qa,/scenario survives mode switch/);
  assert.match(qa,/tap_visible_node\('Сбросить добавки'\)/);
