@@ -1,12 +1,25 @@
-# SHIFT CONTROL UI quality audit
+# Steady Income UI quality audit
 
 ## Scope and build identity
 
 - Branch: `feature/offline-adaptive-forecast-1.7.48`.
 - Owner-confirmed installed base: **1.7.53 / versionCode 67**.
-- Audit candidate: **1.7.56 / versionCode 70**, application ID `ru.courier.finance.transfer`.
+- Current candidate: **1.7.57 / versionCode 71**, application ID `ru.courier.finance.transfer`.
+- Current pass is scoped to user-visible brand and cold startup. Approved internal app screens and SHIFT CONTROL colors are preserved.
 - The audit preserves the current SHIFT CONTROL layout, bottom navigation, calculator logic, stored records, and approved Settings / Forecast colors. Rendered geometry fixes cover the Settings disclosure target, Home constructor and future-slot controls.
 - Browser previews use isolated empty or synthetic test state. They are UI and arithmetic fixtures, not evidence of model accuracy or actual user history.
+
+## 1.7.57 brand and launch pass
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| App title and Android launcher identity | Source/asset tests PASS; Android CI pending | `Steady Income` is set in the Android string resource, Web document title, share sheet and exported report. Native icon references square/round adaptive resources. |
+| Icon resources | Asset tests PASS; Android CI pending | Separate adaptive background, inherited metallic foreground and monochrome vector; standard density fallback resources; master asset is 1024×1024. New background sources and the inherited mark source are in `design/branding/source/`. |
+| Launch composition | Browser PASS; Android CI pending | `web/index.html` contains one static two-line lockup and no loading label/progress UI. Android 12 native splash uses the same mark and graphite color; no Java overlay or timer. |
+| Internal screens and stored data | Regression suites PASS; Android runtime pending | This change does not edit screen markup, calculation logic, database migrations, applicationId or preference keys. |
+| Browser layout and accessibility | PASS locally | `npm run test:ui`: 12 Playwright tests passed. The added launch spec measures the real WebView source at 320/360/393/412/480 px, checks Axe, visible mark width and immediate Home replacement. `npm test`: 359 passed; Python suite: 179 passed. |
+| Android 35 cold launch, launcher label and icon | Pending CI after source push | `.github/workflows/ui-audit.yml` builds the current source for Android 35 and captures startup frames; local Android tools are unavailable. |
+| Production signer / update | Adele handoff | No original signing files in this workspace. No replacement key or production-signed APK is claimed. |
 
 ## 1.7.56 feature verification
 

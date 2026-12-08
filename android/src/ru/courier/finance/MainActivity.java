@@ -178,7 +178,7 @@ public final class MainActivity extends Activity {
                     String path = uri.getPath().substring(8);
                     if (path.contains("..") || !request.getMethod().equals("GET")) return blocked();
                     try {
-                        String type = path.endsWith(".html") ? "text/html" : path.endsWith(".css") ? "text/css" : path.endsWith(".mjs") || path.endsWith(".js") ? "application/javascript" : path.endsWith(".jpg") ? "image/jpeg" : path.endsWith(".png") ? "image/png" : "application/octet-stream";
+                        String type = path.endsWith(".html") ? "text/html" : path.endsWith(".css") ? "text/css" : path.endsWith(".mjs") || path.endsWith(".js") ? "application/javascript" : path.endsWith(".jpg") ? "image/jpeg" : path.endsWith(".png") ? "image/png" : path.endsWith(".webp") ? "image/webp" : "application/octet-stream";
                         return new WebResourceResponse(type, "UTF-8", getAssets().open("www/" + path));
                     } catch (Exception ignored) { return blocked(); }
                 }
@@ -478,7 +478,7 @@ public final class MainActivity extends Activity {
                         Intent send = new Intent(Intent.ACTION_SEND);
                         send.setType(filename.endsWith(".json") ? "application/json" : "text/plain");
                         send.putExtra(Intent.EXTRA_STREAM, uri);
-                        send.putExtra(Intent.EXTRA_SUBJECT, "Доход курьера");
+                        send.putExtra(Intent.EXTRA_SUBJECT, "Steady Income");
                         send.setClipData(ClipData.newUri(getContentResolver(), filename, uri));
                         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                         startActivity(Intent.createChooser(send, "Поделиться отчётом"));

@@ -3370,6 +3370,21 @@ html,body {
 }
 :root{scroll-padding-top:12px}
 .skip-link{position:fixed;z-index:25;top:max(8px,env(safe-area-inset-top,0px));left:max(8px,env(safe-area-inset-left,0px));transform:translateY(calc(-100% - 12px));padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font-weight:650}
+
+/* Steady Income cold-start fallback: one static lockup, matching the native splash. */
+.splash{
+  position:fixed;inset:0;z-index:30;min-height:0;width:100vw;height:100dvh;margin:0;padding:24px;
+  display:grid;place-items:center;overflow:hidden;isolation:isolate;background:#10151a;text-align:center;
+}
+.splash .splash-art{position:absolute;inset:0;z-index:-1;display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center}
+.splash-lockup{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+.splash .splash-mark{display:block;width:min(56vw,280px);height:auto;flex:none;object-fit:contain;filter:drop-shadow(0 10px 24px rgba(0,0,0,.24))}
+#app .splash-title{display:flex;flex-direction:column;align-items:center;gap:0;margin:0;color:#f4f1e9;font-family:Golos,Roboto,system-ui,sans-serif;font-size:clamp(42px,12vw,52px);font-weight:700;letter-spacing:-.035em;line-height:.98;text-align:center;text-transform:none}
+#app .splash-title span{display:block;white-space:nowrap}
+#app .splash-title span:first-child{color:#f4f1e9}
+#app .splash-title span:last-child{background:linear-gradient(180deg,#ffc45a 0%,#ff7b32 100%);background-clip:text;-webkit-background-clip:text;color:transparent}
+@media(max-height:560px){.splash-lockup{gap:0}.splash .splash-mark{width:min(56vw,220px)}#app .splash-title{font-size:clamp(34px,8vh,42px)}}
+@media(prefers-reduced-motion:reduce){.splash,.splash *{animation:none!important;transition:none!important}}
 .skip-link:focus-visible{transform:translateY(0);outline:3px solid #80bdb6;outline-offset:3px}
 .period-page .cycle-bonus-metrics .cycle-disabled-value{color:var(--muted)}
 #app.period-page .period-cycle-compact #cycleTotalIncome.cycle-disabled-value,#app.period-page .period-cycle-compact #cyclePremium.cycle-disabled-value{color:var(--muted)}

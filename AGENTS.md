@@ -18,7 +18,7 @@
 ## Design exploration
 
 - For a TryJuice design preview, use [`docs/TRYJUICE_WORKFLOW.md`](docs/TRYJUICE_WORKFLOW.md). The API key is the GitHub Repository Secret `JUICE_API_KEY`; do not search for it in files or print it.
-- Before preparing another SHIFT CONTROL preview, read the current [owner design feedback](design/juice/OWNER_FEEDBACK_2026-12-05.md); do not implement it in the app until the owner approves a specific design.
+- Before preparing a new internal-interface preview for Steady Income, read the current [owner design feedback](design/juice/OWNER_FEEDBACK_2026-12-05.md); do not implement a new internal design until the owner approves it. The approved Steady Income launch reference is scoped to the app name, icon, and launch screen.
 
 ## Product and release safeguards
 

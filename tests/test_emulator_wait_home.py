@@ -35,7 +35,7 @@ class WaitHomeRecoveryTests(TestCase):
                 self.assertIs(device.wait_home(seconds=5), root)
 
     def test_accepts_pinned_legacy_release_home_heading(self):
-        legacy_home = self.home("Доход курьера")
+        legacy_home = self.home("Steady Income")
         with patch.object(device, "dump", return_value=legacy_home):
             self.assertIs(device.wait_home(seconds=5), legacy_home)
 
@@ -342,7 +342,7 @@ class LauncherAnrTests(TestCase):
 
     def test_does_not_dismiss_foreign_dialogs_or_invalid_targets(self):
         dialogs = (self.dialog(package="ru.courier.finance.transfer"),
-                   self.dialog(title="Courier Finance isn't responding"),
+                   self.dialog(title="Steady Income isn't responding"),
                    self.dialog(bounds="[20,20][20,20]"))
         with patch.object(device, "adb") as adb:
             for dialog in dialogs:

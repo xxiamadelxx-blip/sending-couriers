@@ -1,11 +1,11 @@
 ---
 name: ui-quality-audit
-description: Audit and repair the SHIFT CONTROL WebView UI while preserving its approved design, navigation, calculations, and user data.
+description: Audit and repair the Steady Income WebView UI while preserving its approved internal design, navigation, calculations, and user data.
 ---
 
-# SHIFT CONTROL UI quality audit
+# Steady Income UI quality audit
 
-Use this workflow for every frontend or CSS change. The accepted SHIFT CONTROL interface is the visual source of truth; improve measured defects without redesigning it.
+Use this workflow for every frontend or CSS change. Steady Income is the official app name; its approved internal SHIFT CONTROL interface remains the visual source of truth. Improve measured defects without redesigning it.
 
 ## Before changing code
 

@@ -1335,7 +1335,7 @@ async function exportFile(backup, share) {
   }
   const file = new File([content], filename, { type: mime });
   if (share && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Доход курьера' }); }
+    try { await navigator.share({ files: [file], title: 'Steady Income' }); }
     catch (error) { if (error.name !== 'AbortError') notify('Не удалось поделиться. Используйте «Сохранить файл».'); }
     return;
   }

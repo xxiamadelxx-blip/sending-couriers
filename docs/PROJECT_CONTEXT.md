@@ -8,7 +8,13 @@
 - The release keeps the Home constructor and orange calendar/target icons. Constructor values begin at zero additions; simulated totals are period facts plus additions, with no writes to facts, payments, forecast snapshots, evaluations or exports. See [constructor acceptance](acceptance/RHYTHM_CONSTRUCTOR_1.7.53.md).
 - The Android 35 WebView constructor, Settings labels, XLSX import, large-font form, and QA-signed upgrade passed in run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834). The later full UI audit found and fixed short touch targets in «Остальные условия» and future-slot controls.
 
-## Current source candidate: 1.7.56 / code 70
+## Current source candidate: 1.7.57 / code 71
+
+- Incremental rebrand on the 1.7.56/code70 branch. User-visible Android and HTML app name is `Steady Income`; `ru.courier.finance.transfer`, the `courier_finance` store, SQLite schema, user facts and settings remain unchanged. Internal product screens retain their approved SHIFT CONTROL layout.
+- Adds a separate adaptive launcher icon foreground/background/monochrome layer, density fallbacks, a 1024×1024 master icon and offline brand artwork. Android 12 uses the same mark and dark launch background; the WebView fallback shows the same mark with `Steady / Income`. No progress/loading screen or artificial delay is added.
+- Browser, Android 35 and APK checks for this exact source are pending. This workspace has no Android SDK/ADB; production signing is performed by Adele. No production-signed APK is claimed.
+
+## Previous source candidate: 1.7.56 / code 70
 
 - Incremental candidate on `feature/offline-adaptive-forecast-1.7.48`, built from the existing 1.7.55/code69 branch tip. This adds a persisted `cycleBonusEnabled` setting (defaults to enabled for old backups) and makes changing `premiumCycleStart` start a fresh 84-day counter. A cycle-specific opening balance is cleared on rebase; slots, payout facts, closures, SQLite schema, existing preference keys and forecast records are untouched.
 - The Period screen exposes an accessible switch and a date labeled «Дата начала нового отсчёта». When disabled, cycle earnings/premium are not calculated or included in payout; pace premium remains independent. Turning the switch back on resumes calculations from the configured date. Old backups without the boolean preserve the current setting on import.

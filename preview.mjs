@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const args = process.argv.slice(2);
 const flag = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
 const root = fileURLToPath(new URL('./web/', import.meta.url));
-const types = { '.html':'text/html; charset=utf-8', '.mjs':'text/javascript', '.css':'text/css', '.ttf':'font/ttf' };
+const types = { '.html':'text/html; charset=utf-8', '.mjs':'text/javascript', '.css':'text/css', '.ttf':'font/ttf', '.webp':'image/webp' };
 createServer(async (request,response) => {
   try {
     const url = new URL(request.url, 'http://preview');
@@ -14,7 +14,7 @@ createServer(async (request,response) => {
     if (pathname === '/__preview') {
       const width = url.searchParams.get('width') === '360' ? 360 : 390;
       response.writeHead(200, { 'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store' });
-      response.end(`<!doctype html><html lang="ru"><title>Доход курьера — предпросмотр ${width}</title><body style="margin:0;background:#07131b"><iframe title="Экран приложения ${width} на 844" src="/" width="${width}" height="844" style="border:0;display:block"></iframe></body></html>`); return;
+      response.end(`<!doctype html><html lang="ru"><title>Steady Income — предпросмотр ${width}</title><body style="margin:0;background:#07131b"><iframe title="Экран приложения ${width} на 844" src="/" width="${width}" height="844" style="border:0;display:block"></iframe></body></html>`); return;
     }
     const path = resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
     if (!path.startsWith(root)) throw new Error('Outside web root');

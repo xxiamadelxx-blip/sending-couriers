@@ -24,7 +24,7 @@ class M4DeviceUiTests(TestCase):
         accepted = self.run_shell('launcher_anr_wait_coords', input=DIALOG)
         self.assertEqual((accepted.returncode, accepted.stdout.strip()), (0, "20 40"))
         for bad in (
-            DIALOG.replace('Quickstep', 'Courier Finance'),
+            DIALOG.replace('Quickstep', 'Steady Income'),
             DIALOG.replace('package="android"', 'package="fake"'),
             DIALOG.replace('text="Wait"', 'text="Close app"'),
             DIALOG.replace('[30,60]', '[10,20]'),

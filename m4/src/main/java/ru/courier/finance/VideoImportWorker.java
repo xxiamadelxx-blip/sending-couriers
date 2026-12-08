@@ -135,7 +135,7 @@ public final class VideoImportWorker extends Worker {
         Notification.Builder builder=Build.VERSION.SDK_INT>=26
             ?new Notification.Builder(context,CHANNEL):new Notification.Builder(context);
         Notification notification=builder.setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Доход курьера")
+            .setContentTitle("Steady Income")
             .setContentText("Локально распознаю видео Яндекс Про")
             .setOnlyAlertOnce(true).setOngoing(true).build();
         if(Build.VERSION.SDK_INT>=29) return new ForegroundInfo(NOTIFICATION_ID,notification,

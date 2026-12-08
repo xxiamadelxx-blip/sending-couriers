@@ -2,7 +2,7 @@ import { emptyForecast, normalizeForecast, mergeForecast, forecastReport, weekPl
 export const RATE = 360;
 export const THRESHOLD = 1.8;
 export const SCHEMA_VERSION = 6;
-export const APP_VERSION = '1.7.56';
+export const APP_VERSION = '1.7.57';
 export const MIN_PAYMENT_HOURS = 80;
 export const PREMIUM_PACE = 2.8;
 export const PREMIUM_PERCENT = 5;
@@ -1029,7 +1029,7 @@ function markdownReportRows(state,entries) {
 }
 function markdownReportOverview(s,p,exportDate) {
   return [
-    '# Courier Forecast Report', '', `Версия приложения: ${APP_VERSION}; формат данных: ${SCHEMA_VERSION}.`,
+    '# Steady Income Report', '', `Версия приложения: ${APP_VERSION}; формат данных: ${SCHEMA_VERSION}.`,
     'Проверь этот отчёт на ошибки: пересчитай суммы слотов и дней, темп, остаток и обе премии по указанным формулам. Найди пропуски и расхождения. Не придумывай отсутствующие выплаты, заказы или чаевые. Расчётные премии не являются фактическими выплатами. Итоги дней и строки слотов — одни и те же деньги, не складывай их повторно.', '',
     '## Период', `${p.start} — ${p.end}`, `Дата экспорта: ${exportDate}`, '',
     '## Итоги по введённым записям', `- Последняя запись: ${s.latest?.date ?? 'не записана'}`, `- Часы за период: ${hoursText(s.hours)}`, `- Заказы за период: ${s.orders ?? '—'}`,

@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <color name="background">#eae7de</color>
+  <color name="launch_background">#10151a</color>
   <color name="accent">#a93718</color>
   <bool name="light_bars">true</bool>
   <style name="AppThemeBase" parent="android:style/Theme.Material.Light.NoActionBar">
     <item name="android:fontFamily">sans</item>
     <item name="android:colorAccent">@color/accent</item>
-    <item name="android:windowBackground">@color/background</item>
-    <item name="android:statusBarColor">@color/background</item>
-    <item name="android:navigationBarColor">@color/background</item>
-    <item name="android:windowLightStatusBar">@bool/light_bars</item>
-    <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+    <item name="android:windowBackground">@color/launch_background</item>
+    <item name="android:statusBarColor">@color/launch_background</item>
+    <item name="android:navigationBarColor">@color/launch_background</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
     <item name="android:windowActionModeOverlay">true</item>
     <item name="android:forceDarkAllowed">false</item>
   </style>
@@ -18,6 +19,8 @@
   <style name="AppThemeLight" parent="android:style/Theme.Material.Light.NoActionBar">
     <item name="android:fontFamily">sans</item>
     <item name="android:windowBackground">#eae7de</item>
+    <item name="android:statusBarColor">#eae7de</item>
+    <item name="android:navigationBarColor">#eae7de</item>
     <item name="android:colorAccent">#a93718</item>
     <item name="android:windowLightStatusBar">true</item>
     <item name="android:windowLightNavigationBar">true</item>
@@ -26,6 +29,8 @@
   <style name="AppThemeDark" parent="android:style/Theme.Material.NoActionBar">
     <item name="android:fontFamily">sans</item>
     <item name="android:windowBackground">#10151a</item>
+    <item name="android:statusBarColor">#10151a</item>
+    <item name="android:navigationBarColor">#10151a</item>
     <item name="android:colorAccent">#ff7952</item>
     <item name="android:windowLightStatusBar">false</item>
     <item name="android:windowLightNavigationBar">false</item>

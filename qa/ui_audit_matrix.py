@@ -204,6 +204,22 @@ def capture_startup(mode):
             device.adb('exec-out', 'screencap', '-p', binary=True))
         time.sleep(.15)
     device.wait_home(45)
+    if mode == 'dark':
+        # Capture the actual launcher label and icon after a clean install.
+        device.adb('shell', 'input', 'keyevent', '3')
+        time.sleep(.8)
+        sizes = re.findall(r'(\d+)x(\d+)', device.adb('shell', 'wm', 'size'))
+        assert sizes, 'Could not determine Android launcher screen size'
+        width, height = map(int, sizes[-1])
+        device.adb('shell', 'input', 'swipe', str(width//2), str(int(height*.94)),
+                   str(width//2), str(int(height*.28)), '450')
+        time.sleep(1)
+        drawer = device.dump('launcher-app-drawer-steady-income')
+        device.screenshot('launcher-app-drawer-steady-income')
+        assert device.find_node(drawer, 'Steady Income') is not None, (
+            'Steady Income was not visible in the Android app drawer')
+        device.tap_node('Steady Income')
+        device.wait_home(45)
 
 
 def durations(root):

@@ -427,24 +427,24 @@ test('Android process-restart check sets active duration from the visible curren
   assert.doesNotMatch(qa,/for _ in range\(3\):\s+device\.tap_node\(f'Активные часы: минус/);
 });
 
-test('release: transfer 1.7.56/code70 upgrades the current 1.7.53 package',async()=>{
+test('release: transfer 1.7.57/code71 upgrades the current 1.7.53 package without renaming its application ID',async()=>{
  const manifest=await readFile(new URL('../android/AndroidManifest.xml',import.meta.url),'utf8');
  const core=await readFile(new URL('../web/core.mjs',import.meta.url),'utf8');
  const gradle=await readFile(new URL('../app/build.gradle',import.meta.url),'utf8');
  const build=await readFile(new URL('../build.py',import.meta.url),'utf8');
  const workflow=await readFile(new URL('../.github/workflows/ui-audit.yml',import.meta.url),'utf8');
  const m4Workflow=await readFile(new URL('../.github/workflows/m4-offline-video-ocr.yml',import.meta.url),'utf8');
- assert.match(manifest,/android:versionCode="70" android:versionName="1\.7\.56"/);
- assert.match(core,/export const APP_VERSION = '1\.7\.56';/);
- assert.match(gradle,/versionCode 70\s+versionName '1\.7\.56'/);
- assert.match(build,/Courier-Finance-1\.7\.56\.apk/);
- assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='70' versionName='1.7.56'"));
+ assert.match(manifest,/android:versionCode="71" android:versionName="1\.7\.57"/);
+ assert.match(core,/export const APP_VERSION = '1\.7\.57';/);
+ assert.match(gradle,/versionCode 71\s+versionName '1\.7\.57'/);
+ assert.match(build,/Steady-Income-1\.7\.57\.apk/);
+ assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='71' versionName='1.7.57'"));
  assert.ok(workflow.includes("name='ru.courier.finance.transfer' versionCode='67' versionName='1.7.53'"));
  assert.ok(workflow.includes('git archive "$prior_sha"'));
  assert.match(workflow,/name: Install pinned JavaScript test dependencies\s+run: npm ci/);
  assert.match(workflow,/CHROME_PATH=%s/);
  assert.match(m4Workflow,/name: Install pinned JavaScript test dependencies\s+run: npm ci/);
- assert.ok(m4Workflow.includes("name='ru.courier.finance.transfer' versionCode='70' versionName='1.7.56'"));
+ assert.ok(m4Workflow.includes("name='ru.courier.finance.transfer' versionCode='71' versionName='1.7.57'"));
  assert.match(workflow,/adb shell cmd connectivity airplane-mode enable[\s\S]*adb shell svc wifi disable[\s\S]*adb shell svc data disable/);
  assert.ok(workflow.includes('cp m4-models/tessdata/rus.traineddata'));
  assert.ok(workflow.includes('cp m4-models/tessdata/eng.traineddata'));
@@ -556,6 +556,6 @@ test('startup uses the approved system mark without a second native splash overl
  const splash=await readFile(new URL('../android/res/values-v31/styles.xml',import.meta.url),'utf8');
  assert.ok(!activity.includes('createLaunch('));
  assert.ok(!activity.includes('addView(launch'));
- assert.ok(splash.includes('@drawable/approved_mark'));
+ assert.ok(splash.includes('@drawable/steady_income_mark'));
  assert.ok(!splash.includes('@drawable/launch_mark'));
 });

@@ -32,7 +32,7 @@ assert certificate == signature(args.previous_apk), 'Update certificate differs'
 badging = run(tools / 'aapt', 'dump', 'badging', args.apk)
 assert "package: name='ru.courier.finance' versionCode='25' versionName='1.7.11'" in badging
 assert "sdkVersion:'26'" in badging and "targetSdkVersion:'35'" in badging
-assert "application-label:'Доход курьера'" in badging
+assert "application-label:'Steady Income'" in badging
 assert "export const APP_VERSION = '1.7.11';" in (ROOT / 'web/core.mjs').read_text(), 'Displayed version must match package version'
 assert "package: name='ru.courier.finance'" in run(tools / 'aapt', 'dump', 'badging', args.previous_apk)
 permissions = run(tools / 'aapt', 'dump', 'permissions', args.apk)

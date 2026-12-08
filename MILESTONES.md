@@ -1,3 +1,14 @@
+# 1.7.57 branding candidate and release status
+
+## 1.7.57 verification
+
+| Gate | Status | Evidence / limitation |
+| --- | --- | --- |
+| Candidate identity | Prepared | 1.7.57 / code 71, incrementally based on 1.7.56/code70. `ru.courier.finance.transfer`, SQLite schema, preferences and internal screens stay unchanged. |
+| App name and adaptive icon | Local checks PASS | Android/Web names are `Steady Income`; square/round adaptive resources include foreground, background and monochrome layers; density fallbacks and the 1024×1024 master use the inherited metallic mark. |
+| Launch screen | Browser PASS; Android CI pending | Static full-screen art with one metallic mark and the two-line `Steady / Income` lockup. No progress indicator, Loading screen, timer or forced wait is implemented. `npm run test:ui`: 12 passed; focused launch test checks 320–480 px. |
+| Production signing | Adele handoff | No replacement key is generated. Adele handles signing and release. Android SDK/ADB and production signing archive are not available in this workspace. |
+
 # 1.7.56 UI audit and release status
 
 ## Current candidate

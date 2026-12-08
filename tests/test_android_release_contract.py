@@ -90,8 +90,8 @@ class AndroidReleaseContractTest(unittest.TestCase):
 
     def test_m4_workflow_checks_the_current_transfer_candidate(self):
         workflow = (ROOT / ".github/workflows/m4-offline-video-ocr.yml").read_text(encoding="utf-8")
-        self.assertIn("name='ru.courier.finance.transfer' versionCode='70' versionName='1.7.56'", workflow)
-        self.assertIn("Courier-Finance-Transfer-1.7.56-unsigned.apk", workflow)
+        self.assertIn("name='ru.courier.finance.transfer' versionCode='71' versionName='1.7.57'", workflow)
+        self.assertIn("Steady-Income-1.7.57-unsigned.apk", workflow)
         self.assertNotIn("versionCode='61' versionName='1.7.47'", workflow)
 
     def test_android_upgrade_fixture_uses_current_1_7_53_source_baseline(self):
@@ -100,7 +100,7 @@ class AndroidReleaseContractTest(unittest.TestCase):
         self.assertIn('prior_sha="$(python3 qa/find_release_baseline.py --commit "$GITHUB_SHA" --version-code 67)"', workflow)
         self.assertIn("versionCode='67' versionName='1.7.53'", workflow)
         self.assertIn("'1.7.53-to-1.7.55': (('1.7.53', 67), ('1.7.55', 69))", smoke)
-        self.assertIn("'1.7.53-to-1.7.56': (('1.7.53', 67), ('1.7.56', 70))", smoke)
+        self.assertIn("'1.7.53-to-1.7.57': (('1.7.53', 67), ('1.7.57', 71))", smoke)
 
     def test_m4_screen_off_run_enables_kvm_on_the_candidate_branch(self):
         workflow = (ROOT / ".github/workflows/m4-offline-video-ocr.yml").read_text(encoding="utf-8")

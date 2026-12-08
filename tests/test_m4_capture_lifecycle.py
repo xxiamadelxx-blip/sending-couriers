@@ -56,7 +56,7 @@ class CaptureLifecycleSettingsTest(unittest.TestCase):
         nodes = [
             ElementTree.fromstring(
                 '<node package="com.android.settings" class="android.widget.TextView" '
-                'text="Courier Income" bounds="[0,0][300,50]" />'),
+                'text="Steady Income" bounds="[0,0][300,50]" />'),
             ElementTree.fromstring(
                 '<node package="com.android.settings" class="android.widget.TextView" '
                 'text="Allow display over other apps" bounds="[20,180][600,250]" />'),
@@ -74,7 +74,7 @@ class CaptureLifecycleSettingsTest(unittest.TestCase):
         nodes = [
             ElementTree.fromstring(
                 '<node package="com.android.settings" class="android.widget.TextView" '
-                'text="Courier Income" bounds="[0,0][300,50]" />'),
+                'text="Steady Income" bounds="[0,0][300,50]" />'),
             ElementTree.fromstring(
                 '<node package="com.android.settings" class="android.widget.TextView" '
                 'text="Not allowed" bounds="[20,120][300,170]" />'),
@@ -114,11 +114,11 @@ class CaptureLifecycleSettingsTest(unittest.TestCase):
                 'text="Display over other apps" bounds="[20,80][600,140]" />'),
             ElementTree.fromstring(
                 '<node package="com.android.settings" class="android.widget.TextView" '
-                'text="Courier Income" bounds="[20,180][600,260]" />'),
+                'text="Steady Income" bounds="[20,180][600,260]" />'),
         ]
 
         self.assertIsNone(overlay_setting(nodes))
-        self.assertEqual(overlay_app_row(nodes).get("text"), "Courier Income")
+        self.assertEqual(overlay_app_row(nodes).get("text"), "Steady Income")
 
     def test_android_15_app_list_returns_the_real_app_row_for_navigation(self):
         nodes = [
@@ -127,7 +127,7 @@ class CaptureLifecycleSettingsTest(unittest.TestCase):
                 'text="Display over other apps" bounds="[64,406][1037,638]" />'),
             ElementTree.fromstring(
                 '<node package="com.android.settings" class="android.widget.TextView" '
-                'text="Courier Income" clickable="false" bounds="[189,733][561,795]" />'),
+                'text="Steady Income" clickable="false" bounds="[189,733][561,795]" />'),
             ElementTree.fromstring(
                 '<node package="com.android.settings" class="android.widget.TextView" '
                 'text="Not allowed" bounds="[189,800][387,843]" />'),
@@ -136,7 +136,7 @@ class CaptureLifecycleSettingsTest(unittest.TestCase):
         kind, target = settings_target(nodes)
 
         self.assertEqual(kind, "app")
-        self.assertEqual(target.get("text"), "Courier Income")
+        self.assertEqual(target.get("text"), "Steady Income")
 
     def test_app_ops_readback_distinguishes_allowed_from_default_or_ignored(self):
         self.assertTrue(overlay_permission_allowed("SYSTEM_ALERT_WINDOW: allow; time=+1m"))

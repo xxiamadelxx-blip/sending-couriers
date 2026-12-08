@@ -128,7 +128,7 @@ def overlay_setting(nodes):
     # Require the app identity and permission state, and never select the
     # non-clickable section heading in the global app list.
     app_visible = any(n.get("package") == "com.android.settings"
-                      and n.get("text", "").casefold() in ("courier income", PKG.casefold())
+                      and n.get("text", "").casefold() in ("steady income", PKG.casefold())
                       for n in nodes)
     state_visible = any(n.get("package") == "com.android.settings"
                         and n.get("text", "").casefold() in ("not allowed", "allowed")
@@ -147,7 +147,7 @@ def overlay_app_row(nodes):
         return None
     for node in nodes:
         if (node.get("package") == "com.android.settings"
-                and node.get("text", "").casefold() in ("courier income", PKG.casefold())
+                and node.get("text", "").casefold() in ("steady income", PKG.casefold())
                 and center(node)):
             return node
 

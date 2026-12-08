@@ -40,7 +40,7 @@ def gate_commands(apk, prior, transfer):
         'large_font_form': [['python3', 'qa/form_large_text_smoke.py']],
         'transfer_upgrade': [['python3', 'qa/transfer_upgrade_smoke.py',
                               '--old', prior, '--new', transfer,
-                              '--release-pair', '1.7.53-to-1.7.56']],
+                              '--release-pair', '1.7.53-to-1.7.57']],
     }
 
 
