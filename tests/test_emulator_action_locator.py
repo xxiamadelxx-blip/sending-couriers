@@ -18,14 +18,14 @@ class EmulatorActionLocatorTest(unittest.TestCase):
 
     def test_exact_action_label_wins_over_compound_candidate(self):
         root = self.tree([
-            '<node text="Прогноз заказов" content-desc="" clickable="true" />',
-            '<node text="Прогноз" content-desc="" clickable="true" />',
+            '<node text="Прогноз заказов" content-desc="" clickable="true" bounds="[0,0][100,50]" />',
+            '<node text="Прогноз" content-desc="" clickable="true" bounds="[0,0][100,50]" />',
         ])
         self.assertEqual(find_action_node(root, "Прогноз").get("text"), "Прогноз")
 
     def test_title_prefix_requires_a_word_boundary(self):
         root = self.tree([
-            '<node text="Прогнозирование" content-desc="" clickable="true" />',
+            '<node text="Прогнозирование" content-desc="" clickable="true" bounds="[0,0][100,50]" />',
         ])
         self.assertIsNone(find_action_node(root, "Прогноз"))
 
@@ -35,6 +35,30 @@ class EmulatorActionLocatorTest(unittest.TestCase):
             'content-desc="" clickable="false" />',
         ])
         self.assertIsNone(find_action_node(root, "Резервная копия JSON"))
+
+    def test_matches_visible_text_child_when_android_flattens_title_and_subtitle(self):
+        root = self.tree([
+            '<node text="Резервная копия JSON Все записи для восстановления" '
+            'content-desc="" clickable="false" bounds="[12,20][312,88]" />',
+        ])
+        self.assertEqual(find_action_node(root, "Резервная копия JSON").get("bounds"),
+                         "[12,20][312,88]")
+
+    def test_ignores_zero_bounds_flattened_text(self):
+        root = self.tree([
+            '<node text="Резервная копия JSON Все записи для восстановления" '
+            'content-desc="" clickable="false" bounds="[0,0][0,0]" />',
+        ])
+        self.assertIsNone(find_action_node(root, "Резервная копия JSON"))
+
+    def test_skips_hidden_exact_clickable_when_visible_action_is_available(self):
+        root = self.tree([
+            '<node text="Резервная копия JSON" clickable="true" bounds="[0,0][0,0]" />',
+            '<node text="Резервная копия JSON Все записи для восстановления" '
+            'clickable="true" bounds="[12,20][312,88]" />',
+        ])
+        self.assertEqual(find_action_node(root, "Резервная копия JSON").get("bounds"),
+                         "[12,20][312,88]")
 
 
 if __name__ == "__main__":

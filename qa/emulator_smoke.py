@@ -67,14 +67,14 @@ def find_node(root, name):
 
 
 def find_action_node(root, name):
-    """Find an actionable control by its exact label or visible title prefix.
+    """Find a visible control by its exact label or visible title prefix.
 
     WebView accessibility on Android can flatten a button's title and subtitle
     into a single node text value (for example, ``Импорт JSON Восстановить
-    записи из копии``). Prefer an exact clickable label; when the title has
-    been flattened with its visible subtitle, accept only the title followed
-    by a word boundary. This keeps short selectors from matching unrelated
-    controls while reflecting the full accessible name users receive.
+    записи из копии``). Prefer an exact or title-prefix clickable node. Some
+    WebView versions expose the combined title as a non-clickable text child;
+    its on-screen bounds still identify the button's hit area. Ignore hidden
+    zero-bounds text so it cannot intercept an action lookup.
     """
     nodes = list(root.iter("node"))
 
@@ -82,12 +82,25 @@ def find_action_node(root, name):
         return tuple(re.sub(r"\s+", " ", node.get(key, "")).strip()
                      for key in ("content-desc", "text") if node.get(key))
 
+    def visible(node):
+        bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+        return len(bounds) == 4 and bounds[2] > bounds[0] and bounds[3] > bounds[1]
+
     for node in nodes:
-        if node.get("clickable") == "true" and name in labels(node):
+        if (node.get("clickable") == "true" and visible(node)
+                and any(label == name for label in labels(node))):
             return node
-    prefix = name + " "
     for node in nodes:
-        if node.get("clickable") == "true" and any(label.startswith(prefix) for label in labels(node)):
+        if node.get("clickable") == "true" and visible(node) and any(
+                label.startswith(name + " ") for label in labels(node)):
+            return node
+    for node in nodes:
+        if node.get("clickable") != "true" and visible(node) and any(
+                label == name for label in labels(node)):
+            return node
+    for node in nodes:
+        if node.get("clickable") != "true" and visible(node) and any(
+                label.startswith(name + " ") for label in labels(node)):
             return node
     return None
 
@@ -264,6 +277,10 @@ def tap_node(name):
             if node is None:
                 node = find_node(root, name)
             if node is not None:
+                coords = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+                if len(coords) != 4 or coords[2] <= coords[0] or coords[3] <= coords[1]:
+                    node = None
+            if node is not None:
                 break
         except (ET.ParseError, RuntimeError):
             pass
@@ -271,7 +288,7 @@ def tap_node(name):
     if node is None:
         raise AssertionError(f"Clickable UI node not found: {name}")
     coords = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
-    if len(coords) != 4:
+    if len(coords) != 4 or coords[2] <= coords[0] or coords[3] <= coords[1]:
         raise AssertionError(f"No bounds for {name}: {node.attrib}")
     adb("shell", "input", "tap", str((coords[0] + coords[2]) // 2), str((coords[1] + coords[3]) // 2))
 
@@ -415,6 +432,9 @@ def fill_field(index, value):
         tap_form_input(index)
         wait_for_form_input_focus(index)
         before_input = launcher_anr_generation
+        # Numeric form fields may already contain a default value (for example
+        # orders=0). Replace the whole value instead of appending to it.
+        adb("shell", "input", "keycombination", "113", "29")  # Ctrl+A
         adb("shell", "input", "text", str(value))
         if index == 2 and value == 0:
             screenshot("ime-rest-reward")

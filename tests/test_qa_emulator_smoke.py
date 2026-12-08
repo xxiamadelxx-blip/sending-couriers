@@ -69,6 +69,31 @@ class AndroidQaRetryTests(unittest.TestCase):
         self.assertEqual(read.call_count, 1)
         self.assertEqual(tap.call_count, 1)
 
+    def test_fill_field_replaces_existing_default_before_typing(self):
+        root = ET.Element("hierarchy")
+        for index in range(7):
+            ET.SubElement(root, "node", {
+                "class": "android.widget.EditText", "package": emulator_smoke.PACKAGE,
+                "text": "10" if index == 1 else "", "bounds": "[0,0][144,144]",
+            })
+        ET.SubElement(root, "node", {
+            "class": "android.widget.Button", "package": emulator_smoke.PACKAGE,
+            "text": "Сохранить слот", "clickable": "true", "bounds": "[0,0][300,144]",
+        })
+
+        with patch.object(emulator_smoke, "launcher_anr_generation", 0), \
+                patch("qa.emulator_smoke.tap_form_input"), \
+                patch("qa.emulator_smoke.wait_for_form_input_focus"), \
+                patch("qa.emulator_smoke.adb") as adb, \
+                patch("qa.emulator_smoke.dump", return_value=root):
+            emulator_smoke.fill_field(1, 10)
+
+        self.assertEqual(adb.call_args_list[:3], [
+            call("shell", "input", "keycombination", "113", "29"),
+            call("shell", "input", "text", "10"),
+            call("shell", "input", "keyevent", "4"),
+        ])
+
     def test_fill_field_does_not_retry_after_anr_if_slot_form_is_gone(self):
         root = hierarchy("Прогноз", package=emulator_smoke.PACKAGE)
 

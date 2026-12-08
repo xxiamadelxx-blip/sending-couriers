@@ -14,6 +14,7 @@ from emulator_smoke import (
     pick_document,
     screenshot,
     tap_node,
+    tap_visible_node,
     wait_node,
 )
 from make_partial_xlsx import create
@@ -78,8 +79,27 @@ def choose_workbook():
 def exported_state():
     """Read the same JSON backup a courier can save through Android's picker."""
     tap_node("Главная")
-    tap_node("Экспорт для ChatGPT")
-    tap_node("Резервная копия JSON")
+    wait_node("Рабочий ритм", 20)
+    # Return to the top of the real Home screen before using its toolbar action.
+    # The export action also appears in Period, so use the same visible-control
+    # path as the Android UI matrix instead of accepting a stale off-screen node.
+    tap_visible_node("Экспорт для ChatGPT", direction="up")
+    try:
+        tap_node("Резервная копия JSON")
+    except AssertionError as error:
+        root = dump("backup-export-dialog-not-open")
+        screenshot("backup-export-dialog-not-open")
+        visible = [
+            re.sub(r"\s+", " ", (node.get("text") or node.get("content-desc") or "")).strip()
+            for node in root.iter("node")
+            if node.get("bounds") not in (None, "[0,0][0,0]")
+            and (node.get("clickable") == "true" or node.get("class") == "android.widget.Button")
+            and (node.get("text") or node.get("content-desc"))
+        ]
+        raise AssertionError(
+            "Export dialog did not expose a visible JSON backup action; "
+            f"visible actions: {visible}"
+        ) from error
     root = dump("backup-picker")
     for word in ("Downloads", "Загрузки"):
         node = find_node(root, word)
