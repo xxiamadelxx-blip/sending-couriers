@@ -23,11 +23,14 @@ python3 -m unittest discover -s tests -v
 
 `npm run dev` запускает `preview.mjs`; он обслуживает те же файлы из `web/`, которые упаковываются в APK. Playwright/Axe/pixelmatch отчёт и артефакты аудита записываются в `docs/ui-audit/`. История QA для кандидатов и текущие ограничения указаны в [контексте проекта](docs/PROJECT_CONTEXT.md) и [UI-аудите](docs/ui-audit/README.md). Android 35-проверка выполняется существующим `ui-audit.yml`; эта задача не запускает M4 OCR workflow.
 
-Релиз собирается только workflow [Android production release](.github/workflows/android-release.yml) из default branch с защищённым Actions environment; локальные файлы агента не требуются. Он публикует APK только после подписи сертификатом SHA-256 `eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1` и офлайн-проверки обновления. Один раз владелец должен настроить защищённую среду и секрет из исходного приватного архива; [runbook](signing/README.md) содержит безопасные команды. Пока среда не создана и secret runtime не проверен, подписанный APK не считается выпущенным.
+Релиз собирается только workflow [Android production release](.github/workflows/android-release.yml) из default branch с защищённым Actions environment; локальные файлы агента не требуются. Он публикует APK только после подписи сертификатом SHA-256 `eed086d5bdb63dd425494f3a585e90243224c0305eda4ff40845d7744f7a5ef1` и офлайн-проверки обновления. Один раз владелец должен настроить защищённую среду и секрет из исходного приватного архива; [runbook](signing/README.md) содержит безопасные команды. Последний найденный релизный прогон успешно выполнил неподписанную сборку; защищённая подпись отменена до выполнения шагов. Состояние среды/секрета неизвестно; подписанный alpha не считается выпущенным. Текущий статус проверяйте в [контексте](docs/PROJECT_CONTEXT.md).
 
 ## Документация
 
 - [Правила разработки](AGENTS.md)
+- [Карта документации и бюджет контекста](docs/DOCUMENTATION_MAP.md)
+- [Актуальные дефекты и следующие проверки](docs/CURRENT_DEFECTS.md)
+- [Инженерный процесс](docs/ENGINEERING_WORKFLOW.md)
 - [Архитектура и решения](docs/ARCHITECTURE.md)
 - [Текущий статус и следующий шаг](docs/PROJECT_CONTEXT.md)
 - [UI-аудит, покрытие и дефекты](docs/ui-audit/README.md)

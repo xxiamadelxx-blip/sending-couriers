@@ -2,11 +2,13 @@
 
 ## Source of truth
 
-- Read `docs/PROJECT_CONTEXT.md` first, then this file and the relevant acceptance document.
+- Read [active context](docs/PROJECT_CONTEXT.md), this file and the one relevant domain from [documentation map](docs/DOCUMENTATION_MAP.md). Never preload historical reports or cross-project context. Verify current HEAD/tag and WIP; this review branch does not authorize merge, release or alternative development branch.
 - Verify version/package in `app/build.gradle`; verify behavior in current source and current-SHA test results. Older reports describe only their cited SHA. Version metadata in a development checkout does not identify the release installed by the owner; check Project Context before setting an upgrade baseline.
 - Financial rules and pure calculations live in `web/core.mjs`; screen state and persistence adapters are coordinated by `web/app.mjs`. Android integration is in `android/src/ru/courier/finance/`; the WebView contract is `CourierNative` in `MainActivity`.
 
 ## Changes and tests
+
+- Follow [bounded engineering workflow](docs/ENGINEERING_WORKFLOW.md) and [context maintenance](docs/DOCUMENTATION_MAP.md): one current checkpoint, exact evidence, owner decisions in the owning spec, archive history and keep startup <=12 KiB target. No new milestone, duplicated reports or obligatory research; continue independent authorized work instead of looping unchanged blockers.
 
 - Preserve existing behavior, user facts and settings. Never clear user data or weaken a failing test to obtain PASS.
 - Use ub-mode: first reproduce behavior, add/fix a regression test, make the smallest change, run affected checks, inspect the diff, then commit one coherent step.
