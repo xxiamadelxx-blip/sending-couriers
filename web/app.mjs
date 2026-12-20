@@ -5,7 +5,7 @@ import {
   TAX_PERCENT_MIN, TAX_PERCENT_MAX, PARK_COMMISSION_PERCENT,
   calculatePremiumCycle, updateSettings, setPaymentTerms, paymentTermsFor, paymentSettingsDraft, applyPaymentTermsFromDate,
   goalText, percentText, APP_VERSION, slotOrdersAtPace, parseRhythmDurationSeconds, formatRhythmDuration,
-  calculateRhythmMetrics, calculateRhythmSlotPlan
+  calculateRhythmMetrics, calculateRhythmSlotPlan, calculateRhythmFinances
 } from './core.mjs';
 import { icon } from './icons.mjs';
 import {periodDayMarkup} from './period-day-view.mjs';
@@ -556,6 +556,34 @@ function updateConstructorSlotPlan(s,scenario=constructorScenario(s)) {
   if (target) target.value=`${plan.targetOrdersNeeded} ${orderWord(plan.targetOrdersNeeded)}`;
   if (factual) factual.textContent=plan.factualPaceOrdersNeeded==null?'—':`${plan.factualPaceOrdersNeeded} ${orderWord(plan.factualPaceOrdersNeeded)}`;
   if (idle) idle.textContent=formatRhythmDuration(plan.noOrderMinutes*60);
+  const finance=calculateRhythmFinances(state,selectedPeriod,{...scenario.deltas,slotHours:hours});
+  $('#constructorFinances').innerHTML=constructorFinanceMarkup(finance);
+  $('#constructorSlotFinances').innerHTML=constructorFinanceMarkup(finance,true);
+}
+
+function constructorFinanceMarkup(finance,withSlot=false) {
+  const values=withSlot?finance.slot:finance.simulation;
+  const prefix=withSlot?'simSlot':'sim';
+  const row=(id,label,value,style='')=>`<div class="${style}"><dt>${label}</dt><dd id="${prefix}${id}">${value}</dd></div>`;
+  const amountRow=(id,label,value,style='')=>row(id,label,esc(money(value)),style);
+  const delta=(values.delta>0?'+':'')+esc(money(values.delta));
+  const title=withSlot?'С учётом будущего слота':'Доход за период';
+  const status=values.closed?'Период закрыт. Доплата зафиксирована.':
+    values.incomplete?'Не все данные заполнены. Остаток неизвестен.':
+    values.conditions==='met'?'Условия выплаты выполнены по сценарию.':
+    values.conditions==='risk'?'Есть риск невыполнения условий выплаты.':'Условия выплаты пока не определены.';
+  const caption=withSlot?`Добавки и слот на ${finance.slotOrders} ${orderWord(finance.slotOrders)}`:
+    `Тариф на ${esc(formatDate(finance.date))}. Будущие чаевые, бонусы и удержания неизвестны.`;
+  return `<h3>${title}</h3><p>${caption}</p><dl>
+    ${withSlot?row('Pace','Темп периода',paceText(values.pace)+' заказа/ч'):amountRow('FactIncome','Факт',finance.fact.income)}
+    ${amountRow('Income','По сценарию',values.income,'sim-total')}
+    ${row(withSlot?'Delta':'IncomeDelta','Разница с фактом',delta,'sim-delta')}
+    ${amountRow('Bonus','В том числе бонусы',values.separateBonus)}
+    ${amountRow('PacePremium','Премия за темп',values.pacePremium)}
+    ${amountRow('CyclePremium','Премия за 12 недель',values.cyclePremium)}
+    ${amountRow('Payout','К выплате ≈',values.payout,'sim-payout')}
+    </dl><p>${status}</p>`;
+
 }
 function bindRhythmConstructor(s) {
   const hoursInput=$('#simHours'), ordersInput=$('#simOrders');
@@ -706,7 +734,7 @@ function homeConstructorRhythmMarkup(s) {
   const actualFacts=facts.empty?'Записей в периоде нет · расчёт начинается с 0':`Факт периода: ${facts.known?formatRhythmDuration(facts.hoursSeconds)+' · '+facts.orders+' '+orderWord(facts.orders):'данные неполные'}`;
   const hoursFormula=facts.known?`Факт ${formatRhythmDuration(facts.hoursSeconds)} + добавка ${formatRhythmDuration(deltas.hoursSeconds)} = ${formatRhythmDuration(values.hoursSeconds)}`:'Недостаточно исходных фактов.';
   const ordersFormula=facts.known?`Факт ${facts.orders} + добавка ${deltas.orders} = ${values.orders} ${orderWord(values.orders)}`:'Недостаточно исходных фактов.';
-  return `<section class="rhythm constructor-rhythm" aria-label="Конструктор рабочего ритма"><p class="simulation-banner" role="note">СИМУЛЯЦИЯ · не изменяет фактические данные</p>${constructorMetricsMarkup(s,scenario)}<div class="constructor-inputs"><div class="constructor-input-row"><div class="constructor-input-heading"><label for="simHours">Дополнительные часы</label><span>Шаг 30 минут</span></div><div class="constructor-input-control"><button id="simHoursLess" type="button" aria-label="Уменьшить добавочные часы на 30 минут" ${disabled?'disabled':''}>−</button><input id="simHours" type="text" inputmode="text" autocomplete="off" placeholder="ЧЧ:ММ" value="${esc(hoursValue)}" aria-describedby="simHoursHelp" ${disabled?'disabled':''}><button id="simHoursMore" type="button" aria-label="Увеличить добавочные часы на 30 минут" ${disabled?'disabled':''}>+</button></div><small id="simHoursHelp">${disabled?'Недостаточно исходных фактов.':hoursFormula}</small><small class="constructor-input-error" id="simHoursError" role="alert" hidden></small></div><div class="constructor-input-row"><div class="constructor-input-heading"><label for="simOrders">Дополнительные заказы</label><span>Шаг 1 заказ</span></div><div class="constructor-input-control"><button id="simOrdersLess" type="button" aria-label="Уменьшить добавочные заказы на 1" ${disabled?'disabled':''}>−</button><input id="simOrders" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${esc(ordersValue)}" aria-describedby="simOrdersHelp" ${disabled?'disabled':''}><button id="simOrdersMore" type="button" aria-label="Увеличить добавочные заказы на 1" ${disabled?'disabled':''}>+</button></div><small id="simOrdersHelp">${disabled?'Недостаточно исходных фактов.':ordersFormula}</small><small class="constructor-input-error" id="simOrdersError" role="alert" hidden></small></div></div><div class="constructor-reset-row"><span>${esc(actualFacts)}</span><button id="constructorReset" type="button" ${disabled?'disabled':''}>Сбросить добавки</button></div><div class="pace-slot constructor-slot"><div class="pace-slot-row"><label for="paceSlotHours">Длительность будущего слота</label><div class="pace-slot-adjust"><button id="paceSlotLess" type="button" aria-label="Уменьшить на 30 минут">−</button><strong id="paceSlotDuration"></strong><button id="paceSlotMore" type="button" aria-label="Увеличить на 30 минут">+</button></div></div><div class="pace-slot-track"><input id="paceSlotHours" type="range" min="0.5" max="24" step="0.5" value="${paceSlotHours}" aria-describedby="paceSlotTarget"></div><div class="pace-slot-row"><span id="paceSlotTarget">После слота · цель ${goalText(s.terms.basePace)}</span><output id="paceSlotResult" for="paceSlotHours"></output></div><div class="constructor-slot-details"><div><span>Для сохранения фактического темпа</span><strong id="paceSlotFactResult">—</strong></div><div><span>Можно без заказов в слоте</span><strong id="paceSlotIdle">—</strong></div></div></div></section>`;
+  return `<section class="rhythm constructor-rhythm" aria-label="Конструктор рабочего ритма"><p class="simulation-banner" role="note">СИМУЛЯЦИЯ · не изменяет фактические данные</p>${constructorMetricsMarkup(s,scenario)}<div class="constructor-inputs"><div class="constructor-input-row"><div class="constructor-input-heading"><label for="simHours">Дополнительные часы</label><span>Шаг 30 минут</span></div><div class="constructor-input-control"><button id="simHoursLess" type="button" aria-label="Уменьшить добавочные часы на 30 минут" ${disabled?'disabled':''}>−</button><input id="simHours" type="text" inputmode="text" autocomplete="off" placeholder="ЧЧ:ММ" value="${esc(hoursValue)}" aria-describedby="simHoursHelp" ${disabled?'disabled':''}><button id="simHoursMore" type="button" aria-label="Увеличить добавочные часы на 30 минут" ${disabled?'disabled':''}>+</button></div><small id="simHoursHelp">${disabled?'Недостаточно исходных фактов.':hoursFormula}</small><small class="constructor-input-error" id="simHoursError" role="alert" hidden></small></div><div class="constructor-input-row"><div class="constructor-input-heading"><label for="simOrders">Дополнительные заказы</label><span>Шаг 1 заказ</span></div><div class="constructor-input-control"><button id="simOrdersLess" type="button" aria-label="Уменьшить добавочные заказы на 1" ${disabled?'disabled':''}>−</button><input id="simOrders" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${esc(ordersValue)}" aria-describedby="simOrdersHelp" ${disabled?'disabled':''}><button id="simOrdersMore" type="button" aria-label="Увеличить добавочные заказы на 1" ${disabled?'disabled':''}>+</button></div><small id="simOrdersHelp">${disabled?'Недостаточно исходных фактов.':ordersFormula}</small><small class="constructor-input-error" id="simOrdersError" role="alert" hidden></small></div></div><div class="constructor-reset-row"><span>${esc(actualFacts)}</span><button id="constructorReset" type="button" ${disabled?'disabled':''}>Сбросить добавки</button></div><div id="constructorFinances" class="sim-finance" aria-live="polite"></div><div class="pace-slot constructor-slot"><div class="pace-slot-row"><label for="paceSlotHours">Длительность будущего слота</label><div class="pace-slot-adjust"><button id="paceSlotLess" type="button" aria-label="Уменьшить на 30 минут">−</button><strong id="paceSlotDuration"></strong><button id="paceSlotMore" type="button" aria-label="Увеличить на 30 минут">+</button></div></div><div class="pace-slot-track"><input id="paceSlotHours" type="range" min="0.5" max="24" step="0.5" value="${paceSlotHours}" aria-describedby="paceSlotTarget"></div><div class="pace-slot-row"><span id="paceSlotTarget">После слота · цель ${goalText(s.terms.basePace)}</span><output id="paceSlotResult" for="paceSlotHours"></output></div><div class="constructor-slot-details"><div><span>Для сохранения фактического темпа</span><strong id="paceSlotFactResult">—</strong></div><div><span>Можно без заказов в слоте</span><strong id="paceSlotIdle">—</strong></div></div></div><div id="constructorSlotFinances" class="sim-finance" aria-live="polite"></div></section>`;
 }
 function homeFilledMarkup(s,payout,cycle,gap) {
   return `${homeRhythmMarkup(s,gap)}${paymentStatus(s)}

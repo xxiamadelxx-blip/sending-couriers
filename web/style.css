@@ -2750,8 +2750,27 @@ html,body {
 #homeDeck .home-focus .constructor-input-control input:disabled { opacity:.5; }
 #homeDeck .home-focus .constructor-reset-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 16px 0; }
 #homeDeck .home-focus .constructor-reset-row>span { min-width:0; color:var(--text-secondary); font-size:10px; line-height:1.35; }
-#homeDeck .home-focus .constructor-reset-row button { flex:0 0 auto; min-height:40px; margin:0; padding:4px 0 4px 8px; border:0; background:transparent; color:var(--accent); font-size:12px; font-weight:650; }
+#homeDeck .home-focus .constructor-reset-row button { flex:0 0 auto; min-height:48px; margin:0; padding:4px 0 4px 8px; border:0; background:transparent; color:var(--accent); font-size:12px; font-weight:650; }
 #homeDeck .home-focus .constructor-reset-row button:disabled { opacity:.5; }
+#homeDeck .sim-finance:empty { display:none; }
+#homeDeck .sim-finance {
+  margin:12px 16px 16px; padding-top:16px; border-top:1px solid var(--line);
+  font-size:13px; line-height:1.4; color:var(--text-secondary);
+}
+#homeDeck .sim-finance h3 { margin:0; font-size:16px; color:var(--text-primary); }
+#homeDeck .sim-finance p { margin:4px 0 0; font-size:12px; }
+#homeDeck .sim-finance dl { margin:12px 0 8px; display:grid; gap:8px; }
+#homeDeck .sim-finance dl>div { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+#homeDeck .sim-finance dd {
+  margin:0; font-weight:650; color:var(--text-primary); text-align:right;
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere; max-width:58%;
+}
+#homeDeck .sim-finance .sim-delta { padding-bottom:8px; margin-bottom:2px; border-bottom:1px solid var(--line); }
+#homeDeck .sim-finance .sim-delta dd { color:var(--accent); }
+#homeDeck .sim-finance .sim-total, #homeDeck .sim-finance .sim-payout {
+  font-size:15px; font-weight:650; color:var(--text-primary);
+}
+#homeDeck .sim-finance .sim-payout { padding-top:8px; margin-top:2px; border-top:1px solid var(--line); }
 #homeDeck .home-focus .constructor-slot { margin:12px 16px 0; }
 #homeDeck .home-focus .constructor-slot-details { display:grid; gap:8px; margin-top:8px; padding-top:8px; border-top:1px solid var(--line); }
 #homeDeck .home-focus .constructor-slot-details>div { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }

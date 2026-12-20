@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  calculateRhythmFinances, calculate, calculatePeriodPayout, emptyState, upsertEntry,
+  updateSettings, setPaymentTerms, DEFAULT_PAYMENT_TERMS,
   calculateRhythmMetrics,
   calculateRhythmSlotPlan,
   formatRhythmDuration,
@@ -119,4 +121,66 @@ test('constructor additions stay nonnegative and never mutate factual values',()
   simulation.reset('2026-11-27');
   assert.deepEqual(simulation.deltasFor('2026-11-27',facts),{known:true,hoursSeconds:0,orders:0});
   assert.deepEqual(simulation.valuesFor('2026-11-27',facts),facts);
+});
+
+const fortnight='2026-10-30';
+const preview=(state,hoursSeconds=0,orders=0,slotHours=5)=>
+  calculateRhythmFinances(state,fortnight,{hoursSeconds,orders,slotHours},'2026-11-05');
+
+test('financial constructor isolates additions and pays outstanding money only once',()=>{
+  let state=updateSettings(emptyState(),{premiumCycleStart:'2026-08-21'});
+  state=upsertEntry(state,{date:'2026-08-21',dailyHours:10,dailyOrders:28});
+  state=upsertEntry(state,{date:'2026-11-01',dailyHours:8,dailyOrders:28,
+    reward:500,tax:40,parkCommission:10,tips:50,separateBonus:70});
+  state.forecast.snapshots.push({id:'preserve'});
+  const before=structuredClone(state);
+  const initial=preview(state);
+  assert.deepEqual(initial.simulation,initial.fact);
+  assert.equal(initial.fact.income,calculate(state,fortnight).grossUserIncome);
+  assert.equal(initial.fact.payout,calculatePeriodPayout(state,fortnight,'2026-11-13').amount);
+  assert.equal(initial.fact.payout,2848);
+  const {simulation,slot,slotOrders}=preview(state,7200);
+  assert.equal(simulation.income,3670);
+  assert.equal(simulation.delta,720);
+  assert.equal(simulation.pacePremium,180);
+  assert.equal(simulation.cyclePremium,360);
+  assert.equal(simulation.payout,3640);
+  assert.equal(slotOrders,0);
+  assert.equal(slot.income,5470);
+  assert.equal(slot.pacePremium,0);
+  assert.equal(slot.payout,5350);
+  assert.equal(preview(updateSettings(state,{cycleBonusEnabled:false}),7200).simulation.cyclePremium,0);
+  assert.deepEqual(preview(state),initial);
+  assert.deepEqual(state,before);
+});
+
+test('constructor uses dated tariffs and exact seconds across bonus thresholds',()=>{
+  const existing=upsertEntry(emptyState(),{date:'2026-11-01',dailyHours:9,dailyOrders:26});
+  const state=setPaymentTerms(existing,{...DEFAULT_PAYMENT_TERMS,effectivePeriodStart:'2026-11-04',
+    hourlyRate:450,premiumPace:3,paceBonusPercent:10,minimumHours:10});
+  const atGoal=preview(state,3600,4);
+  assert.equal(atGoal.simulation.income,3690);
+  assert.equal(atGoal.simulation.conditions,'met');
+  assert.equal(atGoal.simulation.pacePremium,369);
+  assert.equal(preview(state,3600,3).simulation.pacePremium,0);
+  assert.equal(preview(state,3601,4).simulation.pacePremium,0);
+  assert.equal(preview(state,3599,4).simulation.conditions,'risk');
+  assert.equal(preview(state,60).simulation.delta,7.50);
+  assert.equal(preview(state,3600,4,10).slotOrders,6);
+  assert.equal(preview(state,3600,4,10).slot.payout,8190);
+});
+
+test('constructor distinguishes empty, incomplete and closed periods',()=>{
+  const empty=preview(emptyState());
+  assert.equal(empty.fact.income,0);
+  assert.equal(empty.slot.payout,1800);
+  const partial=upsertEntry(emptyState(),{date:fortnight,dailyHours:3,dailyOrders:null});
+  assert.equal(preview(partial,3600,3).simulation.payout,null);
+  const closed=upsertEntry(emptyState(),{date:fortnight,dailyHours:10,dailyOrders:28,reward:3600});
+  closed.closures[fortnight]={finalAdjustment:100};
+  assert.equal(preview(closed).fact.payout,0);
+  assert.equal(preview(closed).fact.closed,true);
+  assert.equal(preview(closed,3600,10).simulation.pacePremium,0);
+  assert.throws(()=>preview(closed,-1));
+  assert.throws(()=>preview(closed,0,-1));
 });

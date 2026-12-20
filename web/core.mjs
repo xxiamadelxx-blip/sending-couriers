@@ -2,7 +2,7 @@ import { emptyForecast, normalizeForecast, mergeForecast, forecastReport, weekPl
 export const RATE = 360;
 export const THRESHOLD = 1.8;
 export const SCHEMA_VERSION = 6;
-export const APP_VERSION = '2.0.0-alpha.1';
+export const APP_VERSION = '2.0.0-alpha.2';
 export const MIN_PAYMENT_HOURS = 80;
 export const PREMIUM_PACE = 2.8;
 export const PREMIUM_PERCENT = 5;
@@ -207,7 +207,11 @@ export function applyPaymentTermsFromDate(state, input) {
 export function goalText(number) { return ruNumber(number,{minimumFractionDigits:2,maximumFractionDigits:2}); }
 export function percentText(number) { return ruNumber(number,{maximumFractionDigits:2}); }
 function baseForHours(hundredths, rate) {
-  const cents = (BigInt(hundredths) * BigInt(Math.round(rate * 100)) + 50n) / 100n;
+  return baseForSeconds(hundredths * 36, rate);
+}
+// Stored hours have 0.01 h precision. Constructor inputs may specify an exact second.
+function baseForSeconds(seconds, rate) {
+  const cents = (BigInt(seconds) * BigInt(Math.round(rate * 100)) + 1800n) / 3600n;
   if (cents > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Почасовая сумма слишком велика. Проверьте часы и ставку.');
   return Number(cents) / 100;
 }
@@ -217,11 +221,11 @@ function ratedHours(state, entries) {
     if (entry.dailyHours == null) continue;
     const terms = paymentTermsFor(state, entry.date);
     const key = `${terms.hourlyRate}|${terms.cycleBonusPercent}`;
-    const group = groups.get(key) ?? {hourlyRate:terms.hourlyRate,cycleBonusPercent:terms.cycleBonusPercent,hundredths:0};
-    group.hundredths += Math.round(entry.dailyHours * 100);
+    const group = groups.get(key) ?? {hourlyRate:terms.hourlyRate,cycleBonusPercent:terms.cycleBonusPercent,seconds:0};
+    group.seconds += Math.round(entry.dailyHours * 3600);
     groups.set(key,group);
   }
-  return [...groups.values()].map(group=>({...group,base:baseForHours(group.hundredths,group.hourlyRate)}));
+  return [...groups.values()].map(group=>({...group,base:baseForSeconds(group.seconds,group.hourlyRate)}));
 }
 function ratedBase(state, entries) {
   return ratedHours(state,entries).reduce((sum,part)=>sum+Math.round(part.base*100),0)/100;
@@ -364,7 +368,7 @@ function cyclePremiumBreakdown(state, entries) {
   return [...grouped].sort(([a], [b]) => a.localeCompare(b)).flatMap(([periodId, rows]) =>
     ratedHours(state, rows).map(part => ({
       periodId,
-      hours: part.hundredths / 100,
+      hours: part.seconds / 3600,
       hourlyRate: part.hourlyRate,
       cycleBonusPercent: part.cycleBonusPercent,
       hourlyBase: part.base,
@@ -596,7 +600,7 @@ function cyclePremiumAmounts(state,entries,start,beforeStart) {
   const eligible = opening ? entries.filter(e=>e.date > opening.through) : entries;
   const excludedCount = entries.length - eligible.length;
   const known = eligible.filter(e => e.dailyHours != null);
-  const hours = known.length ? known.reduce((acc, e) => acc + Math.round(e.dailyHours * 100), 0) / 100 : null;
+  const hours = known.length ? known.reduce((acc, e) => acc + Math.round(e.dailyHours * 3600), 0) / 3600 : null;
   // Only eligible hourly pay contributes; tips and separate bonuses stay outside this premium.
   const breakdown = cyclePremiumBreakdown(state, known);
   const hourlyBase = hours == null ? null : breakdown.reduce((sum,b)=>sum+Math.round(b.hourlyBase*100),0)/100;
@@ -645,16 +649,16 @@ export function entriesFor(state, id) {
 export function pendingLegacy(state, id) {
   return entriesFor(state, id).filter(e => e.legacyReading?.interpretation === 'pending');
 }
-function calculatePaymentConditions({entries,hoursRecorded,ordersRecorded,pendingCount,hiddenMinutes,hoursHundredths,hours,orders,pace,terms}) {
+function calculatePaymentConditions({entries,hoursRecorded,ordersRecorded,pendingCount,hiddenMinutes,hoursSeconds,hours,orders,pace,terms}) {
   const minimumHours = terms.minimumHours ?? MIN_PAYMENT_HOURS;
-  const hoursMet = hours == null ? null : hoursHundredths >= minimumHours * 100;
-  const paceMet = pace == null ? null : reachesPace(hoursHundredths,orders,terms.basePace);
+  const hoursMet = hours == null ? null : hoursSeconds >= Math.round(minimumHours * 3600);
+  const paceMet = pace == null ? null : orders >= requiredOrderCountForSeconds(hoursSeconds,terms.basePace);
   const complete = entries.length > 0 && hoursRecorded === entries.length && ordersRecorded === entries.length && !pendingCount && !hiddenMinutes;
   const paymentConditions = {
     status: hoursMet === false || paceMet === false ? 'risk' : hoursMet && paceMet && complete ? 'met' : 'unknown',
     minimumHours, hoursMet, paceMet,
-    missingHours: hours == null ? null : Math.max(0,Math.round(minimumHours * 100)-hoursHundredths)/100,
-    missingOrders: hours == null || orders == null ? null : Math.max(0,requiredOrderCount(hoursHundredths,terms.basePace)-orders), complete
+    missingHours: hours == null ? null : Math.max(0,Math.round(minimumHours * 3600)-hoursSeconds)/3600,
+    missingOrders: hours == null || orders == null ? null : Math.max(0,requiredOrderCountForSeconds(hoursSeconds,terms.basePace)-orders), complete
   };
   return paymentConditions;
 }
@@ -663,10 +667,10 @@ function periodCounterTotals(state,id,entries) {
   const hoursRecorded = entries.filter(e => e.dailyHours != null).length;
   const ordersRecorded = entries.filter(e => e.dailyOrders != null).length;
   const pendingCount = pendingLegacy(state, id).length;
-  const hoursHundredths = entries.reduce((acc, e) => acc + Math.round((e.dailyHours ?? 0) * 100), 0);
-  const hours = pendingCount || !hoursRecorded ? null : hoursHundredths / 100;
+  const hoursSeconds = entries.reduce((acc, e) => acc + Math.round((e.dailyHours ?? 0) * 3600), 0);
+  const hours = pendingCount || !hoursRecorded ? null : hoursSeconds / 3600;
   const orders = pendingCount || !ordersRecorded ? null : entries.reduce((acc, e) => acc + (e.dailyOrders ?? 0), 0);
-  return {hoursRecorded,ordersRecorded,pendingCount,hoursHundredths,hours,orders};
+  return {hoursRecorded,ordersRecorded,pendingCount,hoursSeconds,hours,orders};
 }
 
 function periodMoneyTotal(entries,key) {
@@ -675,7 +679,7 @@ function periodMoneyTotal(entries,key) {
 
 function periodRateAndRewardTotals(state,entries,latest,hours) {
   const rateBreakdown = hours == null ? [] : ratedHours(state, entries)
-    .map(part => ({ hourlyRate: part.hourlyRate, hours: part.hundredths / 100, base: part.base }));
+    .map(part => ({ hourlyRate: part.hourlyRate, hours: part.seconds / 3600, base: part.base }));
   const base = hours == null ? null : Math.round(rateBreakdown.reduce((sum, part) => sum + Math.round(part.base * 100), 0)) / 100;
   const paidReward = latest ? periodMoneyTotal(entries,'reward') : null;
   const tips = latest ? periodMoneyTotal(entries,'tips') : null;
@@ -688,12 +692,12 @@ function periodProgress(entries,counters,earnings,terms) {
   // Independent optional counters contribute to period totals; missing cells remain unknown.
   const pace = counters.hours > 0 && counters.orders != null ? counters.orders / counters.hours : null;
   // Compare integer counters rather than the displayed, rounded pace.
-  const pacePremium = pace == null ? null : reachesPace(counters.hoursHundredths,counters.orders,terms.premiumPace)
+  const pacePremium = pace == null ? null : counters.orders >= requiredOrderCountForSeconds(counters.hoursSeconds,terms.premiumPace)
     ? percentage(earnings.base,terms.paceBonusPercent) : 0;
   const hiddenMinutes = entries.some(e => e.legacyReading?.interpretation === 'cumulative' && !e.legacyReading.hoursEdited) ? 59 : 0;
   const paymentConditions = calculatePaymentConditions({
     entries, hoursRecorded:counters.hoursRecorded, ordersRecorded:counters.ordersRecorded,
-    pendingCount:counters.pendingCount, hiddenMinutes, hoursHundredths:counters.hoursHundredths,
+    pendingCount:counters.pendingCount, hiddenMinutes, hoursSeconds:counters.hoursSeconds,
     hours:counters.hours, orders:counters.orders, pace, terms
   });
   return {matchedCounters,pace,pacePremium,hiddenMinutes,paymentConditions};
@@ -721,7 +725,7 @@ export function calculate(state, id, asOf = null) {
   return {
     paymentConditions: progress.paymentConditions,
     entries, latest, hours: counters.hours, orders: counters.orders, pace: progress.pace, terms,
-    requiredOrders: counters.hours == null ? null : requiredOrderCount(counters.hoursHundredths,terms.basePace),
+    requiredOrders: counters.hours == null ? null : requiredOrderCountForSeconds(counters.hoursSeconds,terms.basePace),
     hoursRecorded: counters.hoursRecorded, ordersRecorded: counters.ordersRecorded,
     pendingCount: counters.pendingCount, matchedCounters: progress.matchedCounters,
     hiddenMinutes: progress.hiddenMinutes,
@@ -739,7 +743,9 @@ export function calculate(state, id, asOf = null) {
 export function calculatePeriodPayout(state, id, asOf = today()) {
   const window = periodFor(id);
   const result = calculate(state, id);
-  const periodHasEnded = dateMillis(asOf) > dateMillis(window.end);
+  return settlePeriod(state,window,result,dateMillis(asOf) > dateMillis(window.end));
+}
+function settlePeriod(state,window,result,periodHasEnded) {
   let pacePremium = 0, cyclePremium = 0;
 
   // Keep the bonus estimates out of an unfinished fortnight. A closed period
@@ -768,6 +774,40 @@ export function calculatePeriodPayout(state, id, asOf = today()) {
     premiumTotal,
     periodEnd: window.end
   };
+}
+// Compare all three scenarios at settlement, using the same effective date as Home.
+// A future slot assumes exactly the orders required for the period target.
+export function calculateRhythmFinances(state,id,{hoursSeconds,orders,slotHours},clockDate=today()) {
+  const period=periodFor(id);
+  const date=clockDate<period.start?period.start:clockDate>period.end?period.end:clockDate;
+  const actual=calculate(state,id,date);
+  if (!Number.isSafeInteger(hoursSeconds) || hoursSeconds<0 || !Number.isSafeInteger(orders) || orders<0)
+    throw new Error('Проверьте добавочные часы и заказы.');
+  const {targetOrdersNeeded:slotOrders}=calculateRhythmSlotPlan({
+    hoursSeconds:Math.round((actual.hours??0)*3600)+hoursSeconds,
+    orders:(actual.orders??0)+orders,slotHours,targetPace:actual.terms.basePace
+  });
+  const factIncome=actual.entries.length?actual.grossUserIncome:0;
+  function preview(seconds,additionalOrders) {
+    // Only the local calculation reads this transient row. No persistence or forecast sync.
+    const extra={periodId:id,date,createdAt:date,dailyHours:seconds/3600,dailyOrders:additionalOrders,
+      reward:0,tax:0,parkCommission:0,tips:0,separateBonus:0};
+    const source=seconds||additionalOrders?{...state,entries:[...state.entries,extra]}:state;
+    const result=source===state?actual:calculate(source,id,date);
+    const payment=settlePeriod(source,period,result,true);
+    const incomplete=result.entries.length>0&&!result.paymentConditions.complete;
+    const income=result.entries.length?result.grossUserIncome:0;
+    return {
+      income,delta:income==null||factIncome==null?null:accruedIncome(income,-factIncome),
+      payout:incomplete?null:payment.amount??0,
+      pacePremium:payment.pacePremium,cyclePremium:payment.cyclePremium,
+      separateBonus:result.separateBonus??0,pace:result.pace,
+      conditions:result.paymentConditions.status,closed:!!result.closure,incomplete
+    };
+  }
+  const fact=preview(0,0);
+  return {date,slotOrders,fact,simulation:hoursSeconds||orders?preview(hoursSeconds,orders):{...fact},
+    slot:preview(hoursSeconds+Math.round(slotHours*3600),orders+slotOrders)};
 }
 function calculateDayEntries(state, date, entries) {
   return calculate({ ...state, entries }, periodFor(date).id, date);
