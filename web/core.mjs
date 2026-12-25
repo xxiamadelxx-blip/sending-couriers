@@ -799,7 +799,8 @@ export function calculateRhythmFinances(state,id,{hoursSeconds,orders,slotHours}
     const income=result.entries.length?result.grossUserIncome:0;
     return {
       income,delta:income==null||factIncome==null?null:accruedIncome(income,-factIncome),
-      payout:incomplete?null:payment.amount??0,
+      payout:incomplete||result.closure?null:payment.amount??0,
+      finalAdjustment:result.closure?.finalAdjustment??null,
       pacePremium:payment.pacePremium,cyclePremium:payment.cyclePremium,
       separateBonus:result.separateBonus??0,pace:result.pace,
       conditions:result.paymentConditions.status,closed:!!result.closure,incomplete

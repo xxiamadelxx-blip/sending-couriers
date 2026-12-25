@@ -581,7 +581,9 @@ function constructorFinanceMarkup(finance,withSlot=false) {
     ${amountRow('Bonus','В том числе бонусы',values.separateBonus)}
     ${amountRow('PacePremium','Премия за темп',values.pacePremium)}
     ${amountRow('CyclePremium','Премия за 12 недель',values.cyclePremium)}
-    ${amountRow('Payout','К выплате ≈',values.payout,'sim-payout')}
+    ${values.closed
+      ?amountRow('FinalAdjustment','Зафиксированная доплата',values.finalAdjustment,'sim-payout')
+      :amountRow('Payout','К выплате ≈',values.payout,'sim-payout')}
     </dl><p>${status}</p>`;
 
 }

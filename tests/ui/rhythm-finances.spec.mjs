@@ -92,3 +92,19 @@ for (const width of [320, 360, 393, 412, 480]) {
     expect(errors).toEqual([]);
   });
 }
+
+test('closed period keeps the recorded adjustment separate from a virtual payout', async ({page}) => {
+  const state = fixture('dark');
+  state.closures['2026-11-27'] = {finalAdjustment: 100, closedAt: '2026-12-10T18:00:00Z', note: ''};
+  await page.setViewportSize({width: 320, height: 844});
+  await page.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'));
+  await page.addInitScript(saved => localStorage.setItem('courier-finance-v1', JSON.stringify(saved)), state);
+  await page.route('https://**', route => route.abort());
+  await page.goto('/');
+  await page.locator('#rhythmConstructor').tap();
+  await page.locator('#simHoursMore').tap();
+  await expect(page.locator('#simFinalAdjustment')).toContainText('100');
+  await expect(page.locator('#simSlotFinalAdjustment')).toContainText('100');
+  await expect(page.locator('#simPayout')).toHaveCount(0);
+  await expect(page.locator('#simSlotPayout')).toHaveCount(0);
+});

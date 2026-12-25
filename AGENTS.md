@@ -8,6 +8,8 @@
 
 ## Changes and tests
 
+- For changes to mobile interactions, apply the [Steady Income design profile](.agents/skills/steady-income-design/SKILL.md) with the existing UI audit.
+
 - Follow [bounded engineering workflow](docs/ENGINEERING_WORKFLOW.md) and [context maintenance](docs/DOCUMENTATION_MAP.md): one current checkpoint, exact evidence, owner decisions in the owning spec, archive history and keep startup <=12 KiB target. No new milestone, duplicated reports or obligatory research; continue independent authorized work instead of looping unchanged blockers.
 
 - Preserve existing behavior, user facts and settings. Never clear user data or weaken a failing test to obtain PASS.

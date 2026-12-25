@@ -176,9 +176,11 @@ test('constructor distinguishes empty, incomplete and closed periods',()=>{
   assert.equal(empty.slot.payout,1800);
   const partial=upsertEntry(emptyState(),{date:fortnight,dailyHours:3,dailyOrders:null});
   assert.equal(preview(partial,3600,3).simulation.payout,null);
-  const closed=upsertEntry(emptyState(),{date:fortnight,dailyHours:10,dailyOrders:28,reward:3600});
+  const closed=upsertEntry(emptyState(),{date:fortnight,dailyHours:10,dailyOrders:28,reward:3500});
   closed.closures[fortnight]={finalAdjustment:100};
-  assert.equal(preview(closed).fact.payout,0);
+  assert.equal(preview(closed).fact.payout,null);
+  assert.equal(preview(closed).fact.finalAdjustment,100);
+  assert.equal(preview(closed,3600,10).slot.payout,null);
   assert.equal(preview(closed).fact.closed,true);
   assert.equal(preview(closed,3600,10).simulation.pacePremium,0);
   assert.throws(()=>preview(closed,-1));
