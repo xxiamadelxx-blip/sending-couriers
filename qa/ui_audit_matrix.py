@@ -558,10 +558,14 @@ def main():
         reset_fields = [edit_text_value(node) for node in reset.iter('node')
                         if node.get('class') == 'android.widget.EditText']
         assert '0:00' in reset_fields and '0' in reset_fields, reset_text
+        # The financial summary now separates Reset from the future-slot controls.
+        # Bring the controls into the viewport before measuring their hitboxes.
+        device.tap_visible_node('Увеличить на 30 минут')
+        slot_controls = capture('rhythm-constructor-slot-finances')
         for label in ('Уменьшить на 30 минут', 'Увеличить на 30 минут'):
-            assert ensure_labelled_target(reset, label), (
+            assert ensure_labelled_target(slot_controls, label), (
                 f'Visible future-slot action must have a named 48dp touch target: {label}')
-        assert ensure_labelled_target(reset, 'Длительность будущего слота', role_name='SeekBar'), (
+        assert ensure_labelled_target(slot_controls, 'Длительность будущего слота', role_name='SeekBar'), (
             'Visible future-slot slider must meet the named 48dp touch target')
         checks.append({'check': 'Home rhythm constructor on Android WebView', 'status': 'PASS',
                        'device': 'Android 35 WebView UI', 'synthetic': True,
