@@ -23,3 +23,7 @@ Follow-up to signed 1.7.52: constructor fields now represent additions from zero
 Signed release **1.7.53 / versionCode 67**, application ID `ru.courier.finance.transfer`.
 
 Exact source `6b7b48e9d62b231c74653f622563dcefb4659d15` was built in run [#47913953834](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/47913953834), unsigned artifact 16101512394. Original certificate, package, code 67, 16 KiB alignment and 35 packaged web files were verified. Signed APK SHA-256 `f58fa614391434bdb81766b0bb171b4864bb35fe4765bca11315cbbb13a2b4bc`. The exact signed 1.7.52 → 1.7.53 in-place upgrade passed in an offline Android 34 guest: installed SHA, UID and saved backup bytes matched before first launch. Delivered privately.
+
+## Alpha.2 financial scenarios
+
+The constructor displays income from existing facts, income with virtual additions and the difference. Its future-slot scenario assumes the minimum orders needed to meet the period pace target. Both estimates use the period's tariff and the existing settlement rules. Previously paid rewards reduce the outstanding balance. Premiums are conditional on the scenario and absent when the settled period has a recorded adjustment, which is shown separately. Future tips, external bonuses and deductions remain unknown. Reset clears virtual additions and the existing slot control keeps its selected duration.

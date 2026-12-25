@@ -1,4 +1,19 @@
-# Verification — current documentation review
+# Verification
+
+## 2.0.0-alpha.2 / code 73
+
+Source `fbaa593b0bdf674eb35b272edc9ceac88907c6fc` on `codex/steady-income-alpha2`. Local results below cover the same application source and browser tests as that commit.
+
+| Check | Result | Scope |
+|---|---|---|
+| `CHROME_PATH=/usr/bin/chromium npm test` | PASS 362/362 | Finance, backups, capture, forecast, worker parity and UI source contracts. |
+| `python3 -m unittest discover -s tests -v` | PASS 185/185 | QA and release contracts. |
+| `npm run test:ui` | PASS 18/18 | Chromium, existing screen matrix, five constructor widths (320/360/393/412/480), Axe with no serious or critical findings in the new scenarios. |
+| Android 35, Gradle tests and unsigned APK | CI | [Run 51862118295](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/51862118295). Original-signer upgrade is a separate release gate. |
+
+Reviewed the constructor captures at 320 and 393 px in light and dark themes. Data in screenshots and UI tests is synthetic. The scenario and Reset preserve the full saved state, including financial facts and forecast data. The test covering a closed period distinguishes its recorded adjustment from any projected payout. [Screenshots](docs/ui-audit/alpha2).
+
+## Documentation baseline
 
 Baseline `014f4851a6645a6cee7a48161895539b1d999294` (main, 2026-12-20). GitHub tree enumerated: 501 entries, non-truncated; retrieved 354 text files including 88 initial documentation/config files, each returned blob SHA matched inventory. Local reconstruction excludes binaries and submodules; this is a repository-wide text inventory and targeted review, not exhaustive line-by-line certification of every source or native behavior. No confidential signing archive or private dataset accessed.
 
