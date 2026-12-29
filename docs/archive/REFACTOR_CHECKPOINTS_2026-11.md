@@ -22,7 +22,7 @@ The following active-context text was retained before compression so historical 
 - Accepted historical PR heads #1, #4–#9 and #14–#18 are ancestors. Other ahead-only branches remain historical and outside this cleanup line.
 
 ## Current implementation
-- A prior checkpoint reported active-context reduction from 239 lines / 5,696 words to 113 / 1,391. That baseline cannot be reproduced from the tracked files available in this checkout, so the percentage is unverified; see [the archive](archive/REFACTOR_CHECKPOINTS_2026-11.md) for the historical claim.
+- A prior checkpoint reported active-context reduction from 239 lines / 5,696 words to 113 / 1,391. That baseline cannot be reproduced from the tracked files available in this checkout, so the percentage is unverified; see [the archive](REFACTOR_CHECKPOINTS_2026-11.md) for the historical claim.
 - `SheetFactNormalizer.normalize` dispatches seven known sheet formats to helpers with existing mappings.
 - `validCountModel` delegates row, fit and validation checks without changing its API or acceptance rules. The generated worker bundle matches `tools/generate_forecast_worker.py`.
 - `normalizeForecast` delegates archive lists to `normalizeForecastArchive`; limits, field validation and duplicate rejection stay unchanged.

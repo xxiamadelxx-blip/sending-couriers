@@ -9,7 +9,7 @@
 - Courier shift and income tracker with history, bonuses, forecast, XLSX/JSON import and export.
 - Android Java host opens a local WebView. UI, persistence adapters and calculations are JavaScript ES modules; SQLite and SharedPreferences preserve app data.
 - Financial calculations work offline without generative AI, paid APIs or a permanent server. Network access is used for public weather.
-- See [README](../README.md) and [ARCHITECTURE](ARCHITECTURE.md).
+- See [README](../../README.md) and [ARCHITECTURE](../ARCHITECTURE.md).
 
 ## Confirmed cleanup state
 - Refactors through `countForecast` preserve validation order, saved facts, and active work time versus full-slot duration. `countForecast` now separates history aggregation, model evaluation, confidence/reason shaping and fallback result construction. Its peak CC fell from 39 to 18; aggregate complexity increased by 5.

@@ -1,0 +1,5 @@
+# Безопасность и данные Steady Income
+
+Сохраняйте финансовые данные локально; экспорт/импорт по пользовательскому выбору и проверке, не отправлять private facts в weather/network. [Architecture](ARCHITECTURE.md), [capture acceptance](LIVE_CAPTURE_ACCEPTANCE.md), [Android app manifest](../android/AndroidManifest.xml). Live capture только saved slot + MediaProjection consent; lock screen excluded, revoked permission requires fresh consent; manual stop не рестартовать. Не экспортировать скрины, OCR raw или личные контакты в непроверенное хранилище. JSON authoritativeness + SQLite mirror / verified migration; не тестировать на реальных owner facts.
+
+Production signing существует только в protected workflow: [runbook](../signing/README.md), [workflow](../.github/workflows/android-release.yml). Не искать, не выводить и не извлекать production archive/credentials; никогда не генерировать replacement signer. 403 не доказывает существование/отсутствие секрета; проверка только через approved runtime. Сигнатурный scan по исходникам не доказывает безопасную Git-history; [проверки](testing.md).
