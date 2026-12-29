@@ -1,7 +1,7 @@
 # Documentation map and context budget
 
 ## Startup (always)
-- [AGENTS](../AGENTS.md), [PROJECT_CONTEXT](PROJECT_CONTEXT.md) only. Then choose one task domain and load only its canonical files below. Reconcile source, branch SHA and owner-approved WIP; do not preload all historic reports.
+- [AGENTS](../AGENTS.md), [context entry](context.md) → [PROJECT_CONTEXT](PROJECT_CONTEXT.md), [milestones](milestones.md). Then choose one task domain and load only its canonical files below. Reconcile source, branch SHA and owner-approved WIP; do not preload all historic reports.
 - [MILESTONES](../MILESTONES.md) for active gates; [VERIFICATION](../VERIFICATION.md) for exact evidence; [CURRENT_DEFECTS](CURRENT_DEFECTS.md) for suspected/known issues. These have distinct responsibilities; do not repeat entire tables in context.
 
 | Domain | Active sources to read when needed |

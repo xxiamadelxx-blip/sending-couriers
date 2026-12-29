@@ -23,3 +23,15 @@ Courier-Finance-Transfer-Signing-PRIVATE-*.zip
 *.apk
 !/qa/Courier-Finance-1.7.8.apk
 !/qa/Courier-Finance-1.7.11.apk
+
+# Local build credentials/tool caches and editor state
+.env
+.env.*
+!.env.example
+local.properties
+*.p12
+*.pem
+*.log
+/playwright-report/
+/test-results/
+/docs/.obsidian/workspace*.json
