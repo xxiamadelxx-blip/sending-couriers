@@ -2,16 +2,19 @@
 
 ## 2.0.0-alpha.2 / code 73
 
-Source `fbaa593b0bdf674eb35b272edc9ceac88907c6fc` on `codex/steady-income-alpha2`. Local results below cover the same application source and browser tests as that commit.
+Source `5da2831066c8ad4ea24a194b9ca96573dcdde149` on `codex/steady-income-alpha2`. Full CI also ran the browser, JS and Python suites on that SHA.
 
 | Check | Result | Scope |
 |---|---|---|
 | `CHROME_PATH=/usr/bin/chromium npm test` | PASS 362/362 | Finance, backups, capture, forecast, worker parity and UI source contracts. |
 | `python3 -m unittest discover -s tests -v` | PASS 185/185 | QA and release contracts. |
 | `npm run test:ui` | PASS 18/18 | Chromium, existing screen matrix, five constructor widths (320/360/393/412/480), Axe with no serious or critical findings in the new scenarios. |
-| Android 35, Gradle tests and unsigned APK | CI | [Run 51862118295](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/51862118295). Original-signer upgrade is a separate release gate. |
+| Android 35 and Gradle transfer unit tests | PASS | [Run 51862416163](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/51862416163), [audit evidence](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/51862416163/artifacts/17880662960). Native matrix, action layout, field labels, XLSX, large text and QA upgrade all passed. |
+| QA upgrade 71 → 73 | PASS | Synthetic 1.7.57 fixture retained settings, one slot, 390-minute plan and original forecast journal under a shared test signer. Production certificate and owner device update remain untested. |
 
-Reviewed the constructor captures at 320 and 393 px in light and dark themes. Data in screenshots and UI tests is synthetic. The scenario and Reset preserve the full saved state, including financial facts and forecast data. The test covering a closed period distinguishes its recorded adjustment from any projected payout. [Screenshots](docs/ui-audit/alpha2).
+[Unsigned transfer APK archive](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/51862416163/artifacts/17880951001) contains `courier-transfer-unsigned.apk`, SHA-256 `4678cebe12ec2e8882532d6fb56a554c6bada98f7f197c7166b4d33335f13136` (APK only). Verified manifest package `ru.courier.finance.transfer`, code 73, version 2.0.0-alpha.2, archive CRC and all 36 bundled web files against source. Signature absent as expected. No production release.
+
+Reviewed [Android 35 captures](docs/ui-audit/alpha2/android-35.png) and browser captures at 320 and 393 px in light and dark themes. Data in screenshots and UI tests is synthetic. The scenario and Reset preserve the full saved state, including financial facts and forecast data. The test covering a closed period distinguishes its recorded adjustment from any projected payout. [Screenshots](docs/ui-audit/alpha2).
 
 ## Documentation baseline
 

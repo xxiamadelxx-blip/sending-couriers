@@ -1,4 +1,4 @@
-# Steady Income — active gates (2026-12-20)
+# Steady Income — active gates (2026-12-26)
 
 Source and release identities: [active context](docs/PROJECT_CONTEXT.md). A gate changes only with new, scoped evidence; historical milestone log: [archive](docs/archive/context-2026-12-20/MILESTONES.md).
 
@@ -8,10 +8,10 @@ Source and release identities: [active context](docs/PROJECT_CONTEXT.md). A gate
 | Latest privately signed baseline | HISTORICAL PASS (installation/storage scope) | 1.7.57/code71; exact APK and evidence in context. Verify the owner's actual installed build before device upgrade. |
 | Release Chromium setup | PASS historical | PR #21 merged; [#48160499431](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/48160499431) unsigned inputs job succeeded. |
 | Protected signing job / original key | BLOCKED/UNKNOWN | Job cancelled before steps. Earlier permission 403 did not prove missing secret. Owner-authorized protected environment and original signer runtime check only; see [runbook](signing/README.md). |
-| Alpha signed update, retention, publication | NOT RUN / unpublished | No GitHub Release listed, no new signed APK; do not generate or use a replacement key. |
-| JS/Python/browser checks of active source | PASS local | 362 JS, 185 Python and 18 Playwright. [Verification](VERIFICATION.md). |
-| Android 35 full UI / native behavior | CI running | [Run 51862118295](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/51862118295) for alpha.2, including Android unit tests and QA upgrade. |
+| Alpha signed update, retention, publication | NOT RUN / unpublished | No prior GitHub Release listed. The protected workflow requires a previous signed release tag for alpha.2. Only alpha.1 supports initial signing against 1.7.57. |
+| JS/Python/browser checks of active source | PASS local and CI | 362 JS, 185 Python and 18 Playwright. [Verification](VERIFICATION.md). |
+| Android 35 full UI / native behavior | PASS QA | [Run 51862416163](https://github.com/xxiamadelxx-blip/sending-couriers/actions/runs/51862416163) on `5da2831`, including Android unit tests and 71 → 73 upgrade with QA signer. |
 | Offline forecast and immutable journal | Static/targeted fixture PASS | Existing wiring and regression tests; actual confirmed real-history MAE target remains OPEN. |
 | Forecast Lab parity | OPEN | Distinct from CF accuracy; [domain contract](docs/OFFLINE_ADAPTIVE_FORECAST.md). |
 | OCR/live capture and manual review | Targeted synthetic PASS; real input OPEN | See [defect status](docs/CURRENT_DEFECTS.md) and [live acceptance](docs/LIVE_CAPTURE_ACCEPTANCE.md). Multi-order counting ambiguity is not resolved by synthetic distinct-ID tests. |
-| Visual approval / accessibility | Historical acceptance only | Preserve approved SHIFT CONTROL and brand. Verify current affected screen with normal input, 48px/48dp targets, Axe, actual Android captures; no automatic owner approval. |
+| Visual approval / accessibility | Automated PASS, owner review pending | [Android constructor](docs/ui-audit/alpha2/android-35.png), layout and field checks, browser Axe. TalkBack speech not tested. |
